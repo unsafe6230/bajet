@@ -1,0 +1,29 @@
+# deps & build output
+node_modules/
+/build/
+/dist/
+/public/build/
+/public/assets/
+vendor/
+tmp/
+coverage/
+*.test
+*.out
+
+# local state & secrets
+.env
+.env.*
+!.env.example
+/data/
+/storage/
+*.db
+*.db-wal
+*.db-shm
+
+# reference media, kept on this machine only
+/artifacts/
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
