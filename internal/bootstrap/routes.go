@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"bajet/internal/platform/access"
+	"bajet/internal/platform/csrf"
 	"bajet/internal/platform/httperror"
 
 	"github.com/gofiber/fiber/v3"
@@ -25,6 +26,11 @@ func (a *application) register(app *fiber.App) {
 	app.Get("/ready", a.ready)
 
 	api := app.Group("/api/v1")
+	api.Use(csrf.New(csrf.Config{
+		SessionCookie: sessionCookie,
+		Secure:        a.config.Security.CookieSecure,
+		SameSite:      a.config.Security.CookieSameSite,
+	}))
 	api.Use(fibersession.New(fibersession.Config{
 		Storage:        a.sessions,
 		Extractor:      extractors.FromCookie(sessionCookie),
@@ -34,13 +40,59 @@ func (a *application) register(app *fiber.App) {
 		CookieSameSite: a.config.Security.CookieSameSite,
 		CookiePath:     "/",
 	}))
-	api.Use(authentication(resolver{devices: a.devices}))
+	api.Use(authentication(resolver{users: a.accounts, devices: a.devices}))
+
+	api.Get("/setup", a.setup.Status)
+	api.Post("/setup", a.setup.Initialize)
+
+	api.Post("/auth/login", a.auth.Login)
+	api.Post("/auth/logout", a.auth.Logout)
+	api.Post("/auth/passkeys/register/begin", a.passkeys.BeginRegistration)
+	api.Post("/auth/passkeys/register/finish", a.passkeys.FinishRegistration)
+	api.Post("/auth/passkeys/login/begin", a.passkeys.BeginLogin)
+	api.Post("/auth/passkeys/login/finish", a.passkeys.FinishLogin)
 
 	api.Get("/me", a.me)
-	api.Post("/auth/login", a.login)
-	api.Post("/auth/logout", a.logout)
+	api.Patch("/me", a.users.UpdateProfile)
+	api.Post("/me/password", a.users.ChangeOwnPassword)
+	api.Get("/me/passkeys", a.passkeys.List)
+	api.Delete("/me/passkeys/:credentialID", a.passkeys.Delete)
+
+	api.Get("/budgets", a.budget.List)
+	api.Post("/budgets", a.budget.Create)
+	api.Get("/budgets/:id", a.budgetScope, a.budget.Get)
+	api.Patch("/budgets/:id", a.budgetScope, a.budget.Update)
+	api.Get("/budgets/:id/members", a.budgetScope, a.budget.ListMembers)
+	api.Post("/budgets/:id/members", a.budgetScope, a.budget.AddMember)
+	api.Delete("/budgets/:id/members/:userID", a.budgetScope, a.budget.RemoveMember)
+
+	admin := access.Require(access.Admin)
+	api.Get("/users", admin, a.users.List)
+	api.Get("/users/:publicID", admin, a.users.Get)
+	api.Post("/users", admin, a.users.Create)
+	api.Patch("/users/:publicID", admin, a.users.UpdateProfile)
+	api.Post("/users/:publicID/password", admin, a.users.SetPassword)
+	api.Post("/users/:publicID/active", admin, a.users.SetActive)
 
 	app.Get("/*", a.spa)
+}
+
+// budgetScope resolves membership once per budget route and attaches the tenant
+// to the principal. A non-member gets 404, never 403.
+func (a *application) budgetScope(c fiber.Ctx) error {
+	principal, ok := access.From(c)
+	if !ok {
+		return httperror.Write(c, fiber.StatusUnauthorized, "unauthorized", "Sesi tidak ditemukan.")
+	}
+	membership, err := a.scopes.Scope(c.Context(), c.Params("id"), principal.UserID)
+	if err != nil {
+		return httperror.Write(c, fiber.StatusNotFound, "not_found", "Anggaran tidak ditemukan.")
+	}
+	principal.BudgetID = membership.ID
+	principal.BudgetPublicID = membership.PublicID
+	principal.BudgetRole = access.BudgetRole(membership.Role)
+	access.Set(c, principal)
+	return c.Next()
 }
 
 func (a *application) health(c fiber.Ctx) error {
@@ -74,36 +126,19 @@ func (a *application) me(c fiber.Ctx) error {
 	if !ok {
 		return httperror.Write(c, fiber.StatusUnauthorized, "unauthorized", "Sesi tidak ditemukan.")
 	}
-	return c.JSON(meResponse{User: userResponse{
+	identity, _ := readIdentity(c)
+	response := meResponse{User: userResponse{
 		PublicID:    principal.PublicID,
 		Username:    principal.Username,
 		DisplayName: principal.DisplayName,
-	}})
-}
-
-// Login belongs to P1. The route exists so clients and the contract are fixed
-// before the credential store lands.
-func (a *application) login(c fiber.Ctx) error {
-	return httperror.Write(
-		c,
-		fiber.StatusNotImplemented,
-		"not_implemented",
-		"Login belum tersedia.",
-	)
-}
-
-func (a *application) logout(c fiber.Ctx) error {
-	if middleware := fibersession.FromContext(c); middleware != nil {
-		if err := middleware.Session.Destroy(); err != nil {
-			return httperror.Write(
-				c,
-				fiber.StatusInternalServerError,
-				"internal",
-				"Gagal mengakhiri sesi.",
-			)
-		}
+		Locale:      principal.Locale,
+		IsAdmin:     principal.IsAdmin,
+	}}
+	if identity.BudgetPublicID != "" {
+		budgetPublicID := identity.BudgetPublicID
+		response.DefaultBudgetPublic = &budgetPublicID
 	}
-	return c.SendStatus(fiber.StatusNoContent)
+	return c.JSON(response)
 }
 
 type healthResponse struct {
@@ -125,10 +160,13 @@ type userResponse struct {
 	PublicID    string `json:"public_id"`
 	Username    string `json:"username"`
 	DisplayName string `json:"display_name"`
+	Locale      string `json:"locale"`
+	IsAdmin     bool   `json:"is_admin"`
 }
 
 type meResponse struct {
-	User userResponse `json:"user"`
+	User                userResponse `json:"user"`
+	DefaultBudgetPublic *string      `json:"default_budget_public_id"`
 }
 
 func handleError(c fiber.Ctx, err error) error {

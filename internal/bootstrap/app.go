@@ -5,10 +5,17 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"bajet/config"
 	"bajet/internal/features/apitoken"
+	"bajet/internal/features/auth"
+	"bajet/internal/features/budget"
+	"bajet/internal/features/passkeys"
+	"bajet/internal/features/setup"
+	"bajet/internal/features/users"
 	"bajet/internal/pkg/log"
+	"bajet/internal/platform/clock"
 	"bajet/internal/platform/database"
 	"bajet/internal/platform/sessionstore"
 
@@ -43,6 +50,9 @@ type Dependencies struct {
 	SessionStore *sessionstore.Store
 	Devices      *apitoken.Service
 	Readiness    ReadinessChecks
+
+	// Now overrides the wall clock; nil uses the system clock. Tests pin it.
+	Now func() time.Time
 }
 
 type application struct {
@@ -51,21 +61,41 @@ type application struct {
 	db        *sql.DB
 	sessions  *sessionstore.Store
 	devices   *apitoken.Service
+	now       func() time.Time
 	readiness ReadinessChecks
 	publicDir string
+
+	users    *users.Handler
+	auth     *auth.Handler
+	passkeys *passkeys.Handler
+	budget   *budget.Handler
+	setup    *setup.Handler
+	scopes   budgetScoper
+	accounts *users.Service
+}
+
+// budgetScoper resolves the membership a budget route runs under.
+type budgetScoper interface {
+	Scope(ctx context.Context, budgetPublicID string, userID int64) (budget.Membership, error)
 }
 
 // NewApp composes the HTTP surface. The caller owns closing the database.
 func NewApp(dependencies Dependencies) *fiber.App {
+	now := dependencies.Now
+	if now == nil {
+		now = clock.System
+	}
 	app := &application{
 		config:    dependencies.Config,
 		log:       dependencies.Log,
 		db:        dependencies.Database.DB,
 		sessions:  dependencies.SessionStore,
 		devices:   dependencies.Devices,
+		now:       now,
 		readiness: dependencies.Readiness,
 		publicDir: "public",
 	}
+	app.buildFeatures(dependencies)
 	fiberApp := fiber.New(fiber.Config{
 		AppName:      dependencies.Config.App.Name,
 		BodyLimit:    int(dependencies.Config.Ingest.MaxBytes),

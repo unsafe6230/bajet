@@ -1,0 +1,94 @@
+package bootstrap
+
+import (
+	"context"
+	"net/url"
+
+	"bajet/internal/features/apitoken"
+	"bajet/internal/features/auth"
+	"bajet/internal/features/budget"
+	"bajet/internal/features/passkeys"
+	"bajet/internal/features/setup"
+	"bajet/internal/features/users"
+
+	"github.com/go-webauthn/webauthn/webauthn"
+)
+
+func (a *application) buildFeatures(dependencies Dependencies) {
+	userService := users.NewService(users.NewSQLRepository(a.db), a.now)
+	authService := auth.NewService(
+		auth.NewSQLRepository(a.db),
+		auth.NewLockout(a.now, auth.MaxFailures, auth.Window),
+		a.now,
+	)
+	passkeyService := passkeys.NewService(passkeys.NewSQLRepository(a.db), a.now)
+	budgetService := budget.NewService(budget.NewSQLRepository(a.db), a.now)
+	setupService := setup.NewService(setup.NewSQLRepository(a.db), a.now)
+
+	signer := sessionSigner{users: userService, budgets: budgetService}
+	webAuthn := newWebAuthn(dependencies)
+
+	a.users = users.NewHandler(userService, a.log)
+	a.auth = auth.NewHandler(authService, signer, a.log)
+	if a.devices != nil {
+		a.auth.WithDevices(deviceIssuer{devices: a.devices})
+	}
+	a.passkeys = passkeys.NewHandler(
+		passkeyService,
+		webAuthn,
+		signer,
+		ceremonyStore{},
+		a.log,
+		a.now,
+	)
+	a.budget = budget.NewHandler(budgetService, a.log)
+	a.setup = setup.NewHandler(setupService, signer, a.log)
+	a.scopes = budgetService
+	a.accounts = userService
+}
+
+func newWebAuthn(dependencies Dependencies) *webauthn.WebAuthn {
+	parsed := mustParseBaseURL(dependencies.Config.App.BaseURL)
+	origin := parsed.Scheme + "://" + parsed.Host
+	displayName := dependencies.Config.App.Name
+	if displayName == "" {
+		displayName = "Bajet"
+	}
+	created, err := webauthn.New(&webauthn.Config{
+		RPDisplayName: displayName,
+		RPID:          parsed.Hostname(),
+		RPOrigins:     []string{origin},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return created
+}
+
+func mustParseBaseURL(raw string) *url.URL {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Hostname() == "" {
+		panic("APP_BASE_URL must be an absolute URL for passkeys")
+	}
+	return parsed
+}
+
+// deviceIssuer adapts the device token slice to the auth handler's contract.
+type deviceIssuer struct {
+	devices *apitoken.Service
+}
+
+func (d deviceIssuer) IssuePasswordLogin(
+	ctx context.Context,
+	userID int64,
+	platform string,
+) (string, error) {
+	created, err := d.devices.Create(ctx, userID, apitoken.CreateRequest{
+		Name:     "Login " + platform,
+		Platform: platform,
+	})
+	if err != nil {
+		return "", err
+	}
+	return created.Token, nil
+}

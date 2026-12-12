@@ -43,11 +43,38 @@ CREATE TABLE sessions (
 
 CREATE INDEX sessions_expires_at ON sessions (expires_at);
 
--- 202601010004_create_budget_assignments.sql
-CREATE TABLE budget_assignments (
-    month       TEXT    NOT NULL,
-    category_id INTEGER NOT NULL,
-    amount_minor INTEGER NOT NULL DEFAULT 0,
-    updated_at  TEXT    NOT NULL,
-    PRIMARY KEY (month, category_id)
+-- 202601010004_create_budgets.sql
+CREATE TABLE budgets (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id   TEXT    NOT NULL UNIQUE,
+    name        TEXT    NOT NULL,
+    currency    TEXT    NOT NULL DEFAULT 'IDR' CHECK (length(currency) = 3),
+    timezone    TEXT    NOT NULL DEFAULT 'Asia/Jakarta',
+    first_month TEXT    NOT NULL,
+    created_by  INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    created_at  TEXT    NOT NULL,
+    updated_at  TEXT    NOT NULL
 );
+
+CREATE TABLE budget_members (
+    budget_id  INTEGER NOT NULL REFERENCES budgets (id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    role       TEXT    NOT NULL CHECK (role IN ('owner', 'member')),
+    created_at TEXT    NOT NULL,
+    PRIMARY KEY (budget_id, user_id)
+);
+
+CREATE INDEX budget_members_user_id ON budget_members (user_id);
+
+-- 202601010005_create_auth_passkeys.sql
+CREATE TABLE auth_passkeys (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    credential_id   BLOB    NOT NULL UNIQUE,
+    name            TEXT    NOT NULL,
+    credential_json TEXT    NOT NULL,
+    created_at      TEXT    NOT NULL,
+    last_used_at    TEXT
+);
+
+CREATE INDEX auth_passkeys_user_id ON auth_passkeys (user_id);

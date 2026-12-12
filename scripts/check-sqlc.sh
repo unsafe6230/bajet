@@ -17,7 +17,7 @@ trap 'rm -rf "$snapshot"' EXIT
 
 mapfile -t generated < <(
   printf 'db/schema.sql\n'
-  find internal -type d \( -name sqlc -o -name sqlcprobe \) -print
+  find internal -type d -name sqlc -print
 )
 
 for path in "${generated[@]}"; do

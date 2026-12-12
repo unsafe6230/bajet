@@ -2,7 +2,7 @@
 // versions:
 //   sqlc v1.31.1
 
-package sqlcprobe
+package setupsqlc
 
 import (
 	"context"
@@ -24,33 +24,41 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
-	if q.getAssignmentStmt, err = db.PrepareContext(ctx, getAssignment); err != nil {
-		return nil, fmt.Errorf("error preparing query GetAssignment: %w", err)
+	if q.countSetupUsersStmt, err = db.PrepareContext(ctx, countSetupUsers); err != nil {
+		return nil, fmt.Errorf("error preparing query CountSetupUsers: %w", err)
 	}
-	if q.listAssignmentsStmt, err = db.PrepareContext(ctx, listAssignments); err != nil {
-		return nil, fmt.Errorf("error preparing query ListAssignments: %w", err)
+	if q.setupInsertBudgetStmt, err = db.PrepareContext(ctx, setupInsertBudget); err != nil {
+		return nil, fmt.Errorf("error preparing query SetupInsertBudget: %w", err)
 	}
-	if q.upsertAssignmentStmt, err = db.PrepareContext(ctx, upsertAssignment); err != nil {
-		return nil, fmt.Errorf("error preparing query UpsertAssignment: %w", err)
+	if q.setupInsertMemberStmt, err = db.PrepareContext(ctx, setupInsertMember); err != nil {
+		return nil, fmt.Errorf("error preparing query SetupInsertMember: %w", err)
+	}
+	if q.setupInsertUserStmt, err = db.PrepareContext(ctx, setupInsertUser); err != nil {
+		return nil, fmt.Errorf("error preparing query SetupInsertUser: %w", err)
 	}
 	return &q, nil
 }
 
 func (q *Queries) Close() error {
 	var err error
-	if q.getAssignmentStmt != nil {
-		if cerr := q.getAssignmentStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing getAssignmentStmt: %w", cerr)
+	if q.countSetupUsersStmt != nil {
+		if cerr := q.countSetupUsersStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing countSetupUsersStmt: %w", cerr)
 		}
 	}
-	if q.listAssignmentsStmt != nil {
-		if cerr := q.listAssignmentsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listAssignmentsStmt: %w", cerr)
+	if q.setupInsertBudgetStmt != nil {
+		if cerr := q.setupInsertBudgetStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setupInsertBudgetStmt: %w", cerr)
 		}
 	}
-	if q.upsertAssignmentStmt != nil {
-		if cerr := q.upsertAssignmentStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing upsertAssignmentStmt: %w", cerr)
+	if q.setupInsertMemberStmt != nil {
+		if cerr := q.setupInsertMemberStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setupInsertMemberStmt: %w", cerr)
+		}
+	}
+	if q.setupInsertUserStmt != nil {
+		if cerr := q.setupInsertUserStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setupInsertUserStmt: %w", cerr)
 		}
 	}
 	return err
@@ -90,19 +98,21 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db                   DBTX
-	tx                   *sql.Tx
-	getAssignmentStmt    *sql.Stmt
-	listAssignmentsStmt  *sql.Stmt
-	upsertAssignmentStmt *sql.Stmt
+	db                    DBTX
+	tx                    *sql.Tx
+	countSetupUsersStmt   *sql.Stmt
+	setupInsertBudgetStmt *sql.Stmt
+	setupInsertMemberStmt *sql.Stmt
+	setupInsertUserStmt   *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:                   tx,
-		tx:                   tx,
-		getAssignmentStmt:    q.getAssignmentStmt,
-		listAssignmentsStmt:  q.listAssignmentsStmt,
-		upsertAssignmentStmt: q.upsertAssignmentStmt,
+		db:                    tx,
+		tx:                    tx,
+		countSetupUsersStmt:   q.countSetupUsersStmt,
+		setupInsertBudgetStmt: q.setupInsertBudgetStmt,
+		setupInsertMemberStmt: q.setupInsertMemberStmt,
+		setupInsertUserStmt:   q.setupInsertUserStmt,
 	}
 }

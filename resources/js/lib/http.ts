@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { errorEnvelopeSchema, type Problem } from "./contracts/error";
+import { csrfHeaders } from "./csrf";
 
 export class RequestError extends Error {
   readonly status: number;
@@ -47,19 +48,17 @@ function failure(status: number, payload: unknown): RequestError {
  * into `RequestError`.
  */
 export async function requestJson<T>(path: string, schema: z.ZodType<T>, options: RequestJsonOptions = {}): Promise<T> {
+  const method = options.method ?? (options.body === undefined ? "GET" : "POST");
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
+  if (method !== "GET") {
+    Object.assign(headers, csrfHeaders());
+  }
   const body = options.body === undefined ? undefined : JSON.stringify(options.body);
   if (body !== undefined && headers["Content-Type"] === undefined) {
     headers["Content-Type"] = "application/json";
   }
 
-  const response = await fetch(path, {
-    method: options.method ?? (body === undefined ? "GET" : "POST"),
-    headers,
-    body,
-    credentials: "same-origin",
-    signal: options.signal,
-  });
+  const response = await fetch(path, { method, headers, body, credentials: "same-origin", signal: options.signal });
 
   const payload = await parsePayload(response);
   if (!response.ok) {

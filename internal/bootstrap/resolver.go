@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"bajet/internal/features/apitoken"
+	"bajet/internal/features/users"
 	"bajet/internal/platform/access"
 
 	"github.com/gofiber/fiber/v3"
@@ -13,7 +14,16 @@ import (
 
 const identityKey = "identity"
 
+// sessionIdentity is all the cookie carries: who signed in and which budget the
+// UI should open. Roles are read from the database per request so a revoked
+// membership takes effect immediately.
+type sessionIdentity struct {
+	UserPublicID   string `json:"user_public_id"`
+	BudgetPublicID string `json:"budget_public_id,omitempty"`
+}
+
 type resolver struct {
+	users   *users.Service
 	devices *apitoken.Service
 }
 
@@ -21,35 +31,38 @@ func (r resolver) Resolve(c fiber.Ctx) (access.Principal, bool) {
 	if principal, ok := access.From(c); ok {
 		return principal, true
 	}
-	if principal, ok := sessionPrincipal(c); ok {
+	if principal, ok := r.sessionPrincipal(c); ok {
 		return principal, true
 	}
-	return bearerPrincipal(c, r.devices)
+	return r.bearerPrincipal(c)
 }
 
-func sessionPrincipal(c fiber.Ctx) (access.Principal, bool) {
-	middleware := fibersession.FromContext(c)
-	if middleware == nil {
+func (r resolver) sessionPrincipal(c fiber.Ctx) (access.Principal, bool) {
+	identity, ok := readIdentity(c)
+	if !ok || r.users == nil {
 		return access.Principal{}, false
 	}
-	raw, ok := middleware.Session.Get(identityKey).([]byte)
-	if !ok {
+	user, err := r.users.Get(c.Context(), identity.UserPublicID)
+	if err != nil || !user.IsActive {
 		return access.Principal{}, false
 	}
-	var principal access.Principal
-	if err := json.Unmarshal(raw, &principal); err != nil {
-		return access.Principal{}, false
-	}
-	return principal, principal.PublicID != ""
+	return access.Principal{
+		UserID:      user.ID,
+		PublicID:    user.PublicID,
+		Username:    user.Username,
+		DisplayName: user.DisplayName,
+		IsAdmin:     user.IsAdmin,
+		Locale:      user.Locale,
+	}, true
 }
 
-func bearerPrincipal(c fiber.Ctx, devices *apitoken.Service) (access.Principal, bool) {
+func (r resolver) bearerPrincipal(c fiber.Ctx) (access.Principal, bool) {
 	header := c.Get(fiber.HeaderAuthorization)
 	scheme, secret, found := strings.Cut(header, " ")
-	if !found || !strings.EqualFold(scheme, "Bearer") || devices == nil {
+	if !found || !strings.EqualFold(scheme, "Bearer") || r.devices == nil {
 		return access.Principal{}, false
 	}
-	device, err := devices.Authenticate(c.Context(), strings.TrimSpace(secret))
+	device, err := r.devices.Authenticate(c.Context(), strings.TrimSpace(secret))
 	if err != nil {
 		return access.Principal{}, false
 	}
@@ -62,9 +75,25 @@ func bearerPrincipal(c fiber.Ctx, devices *apitoken.Service) (access.Principal, 
 	}, true
 }
 
-func authentication(resolveResolver access.Resolver) fiber.Handler {
+func readIdentity(c fiber.Ctx) (sessionIdentity, bool) {
+	store := fibersession.FromContext(c)
+	if store == nil {
+		return sessionIdentity{}, false
+	}
+	raw, ok := store.Get(identityKey).([]byte)
+	if !ok || len(raw) == 0 {
+		return sessionIdentity{}, false
+	}
+	var identity sessionIdentity
+	if err := json.Unmarshal(raw, &identity); err != nil {
+		return sessionIdentity{}, false
+	}
+	return identity, identity.UserPublicID != ""
+}
+
+func authentication(userResolver access.Resolver) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if principal, ok := resolveResolver.Resolve(c); ok {
+		if principal, ok := userResolver.Resolve(c); ok {
 			access.Set(c, principal)
 		}
 		return c.Next()

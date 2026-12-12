@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Bajet API
-  version: 0.1.0
+  version: 0.2.0
   description: |
-    Kontrak transport untuk web, desktop, dan mobile. P0 hanya memuat endpoint
-    fondasi; fitur anggaran menyusul di fase berikutnya.
+    Kontrak transport untuk web, desktop, dan mobile. P1 memuat identitas,
+    passkey, sesi cookie, device token, dan tenancy anggaran.
   license:
     name: Private
 servers:
@@ -12,8 +12,12 @@ servers:
     description: Local development
 tags:
   - name: system
+  - name: setup
   - name: auth
   - name: account
+  - name: members
+  - name: budgets
+  - name: users
 paths:
   /health:
     get:
@@ -45,11 +49,224 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Ready"
+  /api/v1/setup:
+    get:
+      tags: [setup]
+      operationId: getSetupStatus
+      summary: Apakah instalasi masih butuh penyiapan
+      responses:
+        "200":
+          description: Status penyiapan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupStatus"
+    post:
+      tags: [setup]
+      operationId: postSetup
+      summary: Buat admin pertama, anggaran pertama, dan membership owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupRequest"
+      responses:
+        "201":
+          description: Instalasi siap dan pemanggil sudah masuk
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupResult"
+        "400":
+          description: Masukan tidak valid, termasuk kata sandi pendek
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Instalasi sudah punya pengguna
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: postLogin
+      summary: Masuk dengan nama pengguna dan kata sandi
+      description: |
+        Platform `web` (default) menerima cookie sesi. Platform lain menerima
+        device token di field `token`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Kredensial benar
+          headers:
+            Set-Cookie:
+              description: Cookie `bajet_session` untuk klien web
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Nama pengguna atau kata sandi kosong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Kredensial salah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Akun dinonaktifkan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "423":
+          description: Pasangan (pengguna, IP) terkunci sementara
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: postLogout
+      summary: Hapus sesi di server dan cookie
+      security:
+        - cookieAuth: []
+      responses:
+        "204":
+          description: Sesi diakhiri (atau memang tidak ada)
+  /api/v1/auth/passkeys/register/begin:
+    post:
+      tags: [auth]
+      operationId: postPasskeyRegisterBegin
+      summary: Mulai pendaftaran passkey untuk pemanggil
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Opsi WebAuthn untuk browser
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/auth/passkeys/register/finish:
+    post:
+      tags: [auth]
+      operationId: postPasskeyRegisterFinish
+      summary: Simpan credential hasil pendaftaran
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "201":
+          description: Daftar passkey setelah credential tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyList"
+        "400":
+          description: Credential tidak valid atau nama kosong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Credential sudah terdaftar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Sesi WebAuthn kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/auth/passkeys/login/begin:
+    post:
+      tags: [auth]
+      operationId: postPasskeyLoginBegin
+      summary: Mulai login passkey tanpa sesi
+      responses:
+        "200":
+          description: Opsi WebAuthn untuk browser
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v1/auth/passkeys/login/finish:
+    post:
+      tags: [auth]
+      operationId: postPasskeyLoginFinish
+      summary: Verifikasi assertion dan mulai sesi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Passkey terverifikasi, cookie sesi dipasang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyLoginResult"
+        "401":
+          description: Assertion tidak terverifikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Sesi WebAuthn kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/me:
     get:
       tags: [account]
       operationId: getMe
-      summary: Identitas pemanggil
+      summary: Identitas pemanggil dan anggaran default
       security:
         - cookieAuth: []
         - bearerAuth: []
@@ -66,38 +283,580 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-  /api/v1/auth/login:
-    post:
-      tags: [auth]
-      operationId: postLogin
-      summary: Masuk dengan nama pengguna dan kata sandi
-      description: |
-        Skema sudah ditetapkan. P0 belum menyimpan kredensial, sehingga handler
-        selalu menjawab 501 dengan kode `not_implemented`.
+    patch:
+      tags: [account]
+      operationId: patchMe
+      summary: Ubah nama tampilan dan bahasa pemanggil
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LoginRequest"
+              $ref: "#/components/schemas/ProfileRequest"
       responses:
-        "501":
-          description: Belum diimplementasikan pada fase ini
+        "200":
+          description: Profil setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Nama atau bahasa tidak valid
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-  /api/v1/auth/logout:
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/me/password:
     post:
-      tags: [auth]
-      operationId: postLogout
-      summary: Akhiri sesi web
+      tags: [account]
+      operationId: postMyPassword
+      summary: Ganti kata sandi sendiri
       security:
         - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
       responses:
         "204":
-          description: Sesi diakhiri (atau memang tidak ada)
+          description: Kata sandi diganti
+        "400":
+          description: Kata sandi lama salah atau kata sandi baru terlalu pendek
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/me/passkeys:
+    get:
+      tags: [account]
+      operationId: getMyPasskeys
+      summary: Daftar passkey pemanggil
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Daftar passkey
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyList"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/me/passkeys/{credentialID}:
+    delete:
+      tags: [account]
+      operationId: deleteMyPasskey
+      summary: Hapus satu passkey
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: credentialID
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "204":
+          description: Passkey dihapus
+        "400":
+          description: Identitas credential tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Passkey tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets:
+    get:
+      tags: [budgets]
+      operationId: getBudgets
+      summary: Anggaran tempat pemanggil menjadi anggota
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Daftar anggaran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetList"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [budgets]
+      operationId: postBudget
+      summary: Buat anggaran baru; pemanggil menjadi owner
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetCreateRequest"
+      responses:
+        "201":
+          description: Anggaran dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+        "400":
+          description: Nama, bulan, mata uang, atau zona waktu tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}:
+    get:
+      tags: [budgets]
+      operationId: getBudget
+      summary: Satu anggaran
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Anggaran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags: [budgets]
+      operationId: patchBudget
+      summary: Ubah nama atau zona waktu; hanya owner
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetUpdateRequest"
+      responses:
+        "200":
+          description: Anggaran setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+        "400":
+          description: Nama atau zona waktu tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Pemanggil anggota, bukan owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/members:
+    get:
+      tags: [members]
+      operationId: getBudgetMembers
+      summary: Daftar anggota anggaran
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Daftar anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [members]
+      operationId: postBudgetMember
+      summary: Tambah anggota; hanya owner
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberCreateRequest"
+      responses:
+        "201":
+          description: Daftar anggota setelah perubahan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberList"
+        "400":
+          description: Pengguna atau peran tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Pemanggil anggota, bukan owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Pengguna tidak ditemukan atau tidak aktif
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/members/{user_id}:
+    delete:
+      tags: [members]
+      operationId: deleteBudgetMember
+      summary: Hapus anggota; hanya owner, minimal satu owner tersisa
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Daftar anggota setelah perubahan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberList"
+        "400":
+          description: Identitas pengguna tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Pemanggil anggota, bukan owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Anggaran harus punya minimal satu owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/users:
+    get:
+      tags: [users]
+      operationId: getUsers
+      summary: Daftar semua pengguna; hanya admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Daftar pengguna
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Pemanggil bukan admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [users]
+      operationId: postUser
+      summary: Buat pengguna; hanya admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserCreateRequest"
+      responses:
+        "201":
+          description: Pengguna dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Masukan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Pemanggil bukan admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Nama pengguna sudah dipakai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/users/{public_id}:
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: Satu pengguna; hanya admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserPublicID"
+      responses:
+        "200":
+          description: Pengguna
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "403":
+          description: Pemanggil bukan admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pengguna tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags: [users]
+      operationId: patchUser
+      summary: Ubah profil pengguna; admin atau pemilik akun
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserPublicID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileRequest"
+      responses:
+        "200":
+          description: Profil setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Nama atau bahasa tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Bukan admin dan bukan akun sendiri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pengguna tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/users/{public_id}/password:
+    post:
+      tags: [users]
+      operationId: postUserPassword
+      summary: Setel ulang kata sandi; hanya admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserPublicID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPasswordRequest"
+      responses:
+        "204":
+          description: Kata sandi diganti
+        "400":
+          description: Kata sandi terlalu pendek atau terlalu panjang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Pemanggil bukan admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pengguna tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/users/{public_id}/active:
+    post:
+      tags: [users]
+      operationId: postUserActive
+      summary: Aktifkan atau nonaktifkan pengguna; hanya admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserPublicID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetActiveRequest"
+      responses:
+        "204":
+          description: Status berubah
+        "403":
+          description: Pemanggil bukan admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pengguna tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Menonaktifkan admin aktif terakhir
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 components:
+  parameters:
+    BudgetID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    UserPublicID:
+      name: public_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
   securitySchemes:
     cookieAuth:
       type: apiKey
@@ -151,13 +910,140 @@ components:
         display_name:
           type: string
           minLength: 1
+        locale:
+          type: string
+        is_admin:
+          type: boolean
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+    UserList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+    ProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [display_name]
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        locale:
+          type: string
+          enum: [id, en]
+    UserCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [username, display_name, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        password:
+          type: string
+          minLength: 12
+          maxLength: 200
+        locale:
+          type: string
+          enum: [id, en]
+        is_admin:
+          type: boolean
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+          maxLength: 200
+        new_password:
+          type: string
+          minLength: 12
+          maxLength: 200
+    SetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 12
+          maxLength: 200
+    SetActiveRequest:
+      type: object
+      additionalProperties: false
+      required: [is_active]
+      properties:
+        is_active:
+          type: boolean
     Me:
       type: object
       additionalProperties: false
-      required: [user]
+      required: [user, default_budget_public_id]
       properties:
         user:
           $ref: "#/components/schemas/User"
+        default_budget_public_id:
+          type: [string, "null"]
+    SetupStatus:
+      type: object
+      additionalProperties: false
+      required: [required]
+      properties:
+        required:
+          type: boolean
+    SetupRequest:
+      type: object
+      additionalProperties: false
+      required: [username, display_name, password, budget_name]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        password:
+          type: string
+          minLength: 12
+          maxLength: 200
+        budget_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        first_month:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+        timezone:
+          type: string
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+    SetupResult:
+      type: object
+      additionalProperties: false
+      required: [user, budget]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        budget:
+          $ref: "#/components/schemas/Budget"
     LoginRequest:
       type: object
       additionalProperties: false
@@ -175,6 +1061,135 @@ components:
           type: string
           enum: [web, desktop, android, ios, cli]
           default: web
+    LoginResponse:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        token:
+          type: string
+    Passkey:
+      type: object
+      additionalProperties: false
+      required: [id, name, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: integer
+        last_used_at:
+          type: [integer, "null"]
+    PasskeyList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Passkey"
+    PasskeyLoginResult:
+      type: object
+      additionalProperties: false
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+    Budget:
+      type: object
+      additionalProperties: false
+      required: [public_id, name, currency, timezone, first_month, role]
+      properties:
+        public_id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        currency:
+          type: string
+        timezone:
+          type: string
+        first_month:
+          type: string
+        role:
+          type: string
+          enum: [owner, member]
+    BudgetList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Budget"
+    BudgetCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, first_month]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        timezone:
+          type: string
+        first_month:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+    BudgetUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        timezone:
+          type: string
+    Member:
+      type: object
+      additionalProperties: false
+      required: [user_public_id, username, display_name, role]
+      properties:
+        user_public_id:
+          type: string
+        username:
+          type: string
+        display_name:
+          type: string
+        role:
+          type: string
+          enum: [owner, member]
+    MemberList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+    MemberCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [user_public_id]
+      properties:
+        user_public_id:
+          type: string
+          minLength: 1
+        role:
+          type: string
+          enum: [owner, member]
     Error:
       type: object
       additionalProperties: false

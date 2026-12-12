@@ -27,7 +27,7 @@ func (c *AppConfig) Load() {
 	c.Name = env("APP_NAME", "Bajet")
 	c.Env = strings.ToLower(strings.TrimSpace(env("APP_ENV", "development")))
 	c.Addr = env("APP_ADDR", ":8080")
-	c.BaseURL = env("APP_BASE_URL", "http://localhost:8080")
+	c.BaseURL = env("APP_BASE_URL", defaultBaseURL(c.Env))
 	c.DataDir = strings.TrimSuffix(env("APP_DATA_DIR", "data"), "/")
 	c.TrustProxy = assert.OK(envBool("APP_TRUST_PROXY", false))
 	c.TimeZone = env("APP_TIMEZONE", "Asia/Jakarta")
@@ -57,6 +57,15 @@ func (c AppConfig) Validate() error {
 		return fmt.Errorf("APP_TIMEZONE %q is not a known location: %w", c.TimeZone, err)
 	}
 	return nil
+}
+
+// defaultBaseURL is the browser origin that WebAuthn checks against. In
+// development the SPA is served by Vite on 5173 and proxies /api to the app.
+func defaultBaseURL(environment string) string {
+	if environment == "production" || environment == "staging" {
+		return "http://localhost:8080"
+	}
+	return "http://localhost:5173"
 }
 
 func isProduction() bool {

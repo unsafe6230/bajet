@@ -14,19 +14,57 @@ sql:
         emit_prepared_queries: true
         omit_unused_structs: true
 
-  # PLAN §11-1 spike: proves the per-column money override works with SQLite.
   - engine: sqlite
     schema: db/schema.sql
-    queries: internal/platform/sqlcprobe/queries.sql
+    queries: internal/features/users/queries.sql
     gen:
       go:
-        package: sqlcprobe
-        out: internal/platform/sqlcprobe
+        package: userssqlc
+        out: internal/features/users/sqlc
         sql_package: database/sql
         emit_prepared_queries: true
         omit_unused_structs: true
-        overrides:
-          - column: budget_assignments.amount_minor
-            go_type:
-              import: bajet/internal/platform/money
-              type: Amount
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/auth/queries.sql
+    gen:
+      go:
+        package: authsqlc
+        out: internal/features/auth/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/passkeys/queries.sql
+    gen:
+      go:
+        package: passkeyssqlc
+        out: internal/features/passkeys/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/budget/queries.sql
+    gen:
+      go:
+        package: budgetsqlc
+        out: internal/features/budget/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/setup/queries.sql
+    gen:
+      go:
+        package: setupsqlc
+        out: internal/features/setup/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true

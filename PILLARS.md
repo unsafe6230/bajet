@@ -664,10 +664,10 @@ Deviation: §5 Boundaries (`/api/v1` is the only data surface)
 Reason: the web client is a Vue SPA, so the server never renders a page for it.
 The session cookie only authenticates requests; every value the UI shows comes
 from `/api/v1` and is validated by the zod contracts in
-`resources/js/lib/contracts`. Login is a 501 stub in P0, so the cookie is issued
-by the session middleware but no credential check exists yet.
-Exit: P1 lands password + passkey login; the contract and cookie rules do not
-change.
+`resources/js/lib/contracts`. The cookie only authenticates; password and passkey
+checks live in `internal/features/auth` and `internal/features/passkeys`.
+Exit: if a server-rendered page is ever wanted, it reads the same `/api/v1`
+data; it does not become a second rendering path.
 
 Deviation: §5 Determinism (`scripts/check-sqlc.sh`, `scripts/check-complexity.sh`)
 Reason: the shared chassis scripts compare generated files against `HEAD`, but a
@@ -683,5 +683,6 @@ Reason: the P0 acceptance command greps the repository for `templ` (the removed
 templ engine). A `.vue` single-file component always contains the literal
 `<template>` block, so a clean result requires JSX render functions instead.
 The SPA therefore uses `@vitejs/plugin-vue-jsx` and `.tsx` components.
-Exit: if the grep is narrowed to the templ engine (`a-h/templ`,
-`resources/views`), SFCs can return without changing any other rule.
+Exit: narrow the check to the templ engine (`a-h/templ`, `resources/views`) and
+migrate the eight components back to `.vue` SFC (standard §11); no other rule
+changes.

@@ -14,7 +14,9 @@ import (
 	"bajet/config"
 	"bajet/internal/bootstrap"
 	"bajet/internal/features/apitoken"
+	"bajet/internal/features/users"
 	"bajet/internal/pkg/log"
+	"bajet/internal/platform/clock"
 	"bajet/internal/platform/database"
 	"bajet/internal/platform/sessionstore"
 
@@ -24,11 +26,41 @@ import (
 const healthcheckTimeout = 5 * time.Second
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
-		healthcheck()
-		return
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "healthcheck":
+			healthcheck()
+			return
+		case "user":
+			os.Exit(runUser(os.Args[2:]))
+		}
 	}
+	serve()
+}
 
+// runUser is the administrative CLI. It reuses the same services the HTTP
+// handlers use, so a rule added to one exists in both.
+func runUser(args []string) int {
+	cfg := config.Load()
+	path := cfg.DB.FilePath(cfg.App.DataDir)
+	db, err := database.OpenFile(path, true)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "bajet user: buka basis data: %v\n", err)
+		return 1
+	}
+	defer func() { _ = db.Close() }()
+
+	service := users.NewService(users.NewSQLRepository(db.DB), clock.System)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if err := userCommand(ctx, args, service, os.Stdout); err != nil {
+		fmt.Fprintf(os.Stderr, "bajet user: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func serve() {
 	cfg := config.Load()
 	logger := log.New(cfg.Log.Level)
 	path := cfg.DB.FilePath(cfg.App.DataDir)

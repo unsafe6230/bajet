@@ -20,14 +20,26 @@ const (
 	BudgetMember BudgetRole = "member"
 )
 
-// Principal is the identity attached to a request by the resolver.
+// Principal is the identity attached to a request by the resolver. The budget
+// fields are filled only once a budget route has proved the caller's membership.
 type Principal struct {
 	UserID      int64
 	PublicID    string
 	Username    string
 	DisplayName string
 	IsAdmin     bool
-	Roles       map[int64]BudgetRole
+	Locale      string
+
+	BudgetID       int64
+	BudgetPublicID string
+	BudgetRole     BudgetRole
+}
+
+// Budget is the tenant scope of the current request, if any.
+type Budget struct {
+	ID       int64
+	PublicID string
+	Role     BudgetRole
 }
 
 type Resolver interface {
@@ -39,14 +51,22 @@ func Allows(principal Principal, requirement Requirement) bool {
 	case Authenticated:
 		return principal.PublicID != ""
 	case Admin:
-		return principal.IsAdmin
+		return principal.IsAdmin && principal.PublicID != ""
 	}
 	return false
 }
 
-func RoleIn(principal Principal, budgetID int64) (BudgetRole, bool) {
-	role, ok := principal.Roles[budgetID]
-	return role, ok
+// InBudget reports the tenant the caller was verified against. It fails closed:
+// no resolved membership means no budget access.
+func InBudget(principal Principal) (Budget, bool) {
+	if principal.BudgetID <= 0 || principal.BudgetRole == "" {
+		return Budget{}, false
+	}
+	return Budget{
+		ID:       principal.BudgetID,
+		PublicID: principal.BudgetPublicID,
+		Role:     principal.BudgetRole,
+	}, true
 }
 
 const principalKey = "bajet.principal"
@@ -58,4 +78,23 @@ func Set(c fiber.Ctx, principal Principal) {
 func From(c fiber.Ctx) (Principal, bool) {
 	principal, ok := c.Locals(principalKey).(Principal)
 	return principal, ok && principal.PublicID != ""
+}
+
+// Require is the middleware form of Allows. It answers 401 for a missing
+// session and 403 for an authenticated caller without the requirement.
+func Require(requirement Requirement) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		principal, ok := From(c)
+		if !ok {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"error": fiber.Map{"code": "unauthorized", "message": "Sesi tidak ditemukan."},
+			})
+		}
+		if !Allows(principal, requirement) {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+				"error": fiber.Map{"code": "forbidden", "message": "Akses ditolak."},
+			})
+		}
+		return c.Next()
+	}
 }
