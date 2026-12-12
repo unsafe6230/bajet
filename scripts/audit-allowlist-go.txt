@@ -1,0 +1,4 @@
+# govulncheck allow-list (PILLARS.md §5).
+#
+# Every entry needs a recorded deviation in PILLARS.md. An advisory that is not
+# listed fails the gate, and an entry that stops being reported is a stale excuse.

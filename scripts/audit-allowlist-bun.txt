@@ -1,0 +1,4 @@
+# bun audit allow-list (PILLARS.md §5).
+#
+# High and critical always fail. Anything not listed here fails; a listed
+# advisory that stops being reported must be removed.

@@ -1,0 +1,32 @@
+version: "2"
+
+# Every SQL statement is generated from db/schema.sql, which cmd/schema renders
+# from the goose migrations. SQLite is the only engine.
+sql:
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/apitoken/queries.sql
+    gen:
+      go:
+        package: apitokensqlc
+        out: internal/features/apitoken/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+
+  # PLAN §11-1 spike: proves the per-column money override works with SQLite.
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/platform/sqlcprobe/queries.sql
+    gen:
+      go:
+        package: sqlcprobe
+        out: internal/platform/sqlcprobe
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+        overrides:
+          - column: budget_assignments.amount_minor
+            go_type:
+              import: bajet/internal/platform/money
+              type: Amount

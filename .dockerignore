@@ -1,0 +1,16 @@
+.git
+.gitignore
+.github
+node_modules
+build
+public
+data
+storage
+tmp
+artifacts
+docs
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*

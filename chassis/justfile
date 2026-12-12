@@ -1,0 +1,296 @@
+# Shared recipes for the Bonkos repositories.
+#
+# Imported by ../justfile and byte-identical in erp/ and control-plane/;
+# scripts/chassis.manifest pins that. Application identity lives in
+# scripts/chassis.env, so nothing here names the application.
+#
+# Run `just --list` from the repository root for the complete list.
+
+# --- Bootstrap --------------------------------------------------------------
+
+[doc('Install JS dependencies and generate local secrets.')]
+[group('setup')]
+setup:
+    bun install
+
+# --- Development ------------------------------------------------------------
+
+[doc('Run the Go application and the Vite dev server together.')]
+[group('dev')]
+[parallel]
+dev: dev-app dev-assets
+
+[doc('Run the Go application with live reload.')]
+[group('dev')]
+dev-app:
+    go tool air
+
+[doc('Run the Vite dev server.')]
+[group('dev')]
+dev-assets:
+    bun x vite
+
+# --- Build ------------------------------------------------------------------
+
+[doc('Build assets and the application binary.')]
+[group('build')]
+build: assets build-app
+
+[doc('Build the application binary into build/.')]
+[group('build')]
+build-app:
+    ./scripts/build-app.sh
+
+[doc('Build frontend assets; also writes the *.d.ts files vue-tsc needs.')]
+[group('build')]
+assets:
+    bun x vite build
+
+# vite build writes auto-imports.d.ts and components.d.ts (both gitignored),
+# which is why type-check and a fresh clone both depend on this one recipe.
+alias build-assets := assets
+alias generate-types := assets
+
+[doc('Compile every package. Fastest check that the tree still builds.')]
+[group('build')]
+compile:
+    go build ./...
+
+# --- Format and lint --------------------------------------------------------
+
+[doc('Format Vue/TS and Go sources.')]
+[group('quality')]
+format:
+    bun x oxfmt resources/
+    just format-go
+
+[doc('Format Go sources.')]
+[group('quality')]
+format-go:
+    git ls-files -z --cached --others --exclude-standard -- '*.go' ':!*/sqlc/*.go' | xargs -0 -r go tool goimports -w
+    git ls-files -z --cached --others --exclude-standard -- '*.go' ':!*/sqlc/*.go' | xargs -0 -r go tool gofumpt -w
+    go tool golines -w --ignore-generated .
+
+[doc('Check Vue/TS formatting without rewriting anything.')]
+[group('quality')]
+format-check:
+    bun x oxfmt --check resources/
+
+[doc('Check Go formatting; fix with `just format-go`.')]
+[group('quality')]
+format-go-check:
+    ./scripts/check-go-format.sh
+
+[doc('Format both justfiles.')]
+[group('quality')]
+format-just:
+    just --fmt --justfile justfile
+    just --fmt --justfile chassis/justfile
+
+[doc('Check both justfiles are formatted.')]
+[group('quality')]
+format-just-check:
+    just --fmt --check --justfile justfile
+    just --fmt --check --justfile chassis/justfile
+
+[doc('Lint Vue/TS sources.')]
+[group('quality')]
+lint-check:
+    bun x oxlint resources
+
+[doc('Lint Go sources.')]
+[group('quality')]
+lint-go:
+    go vet ./...
+    go tool staticcheck ./...
+
+[doc('Type-check the frontend dashboard.')]
+[group('quality')]
+type-check: assets
+    bun x vue-tsc --build
+
+# sqlc parses db/schema.sql, rendered from the goose migrations: a migration
+# file holds both directions, so sqlc cannot read db/migrations directly.
+[doc('Regenerate db/schema.sql and the sqlc output.')]
+[group('quality')]
+sqlc-generate:
+    go run ./cmd/schema
+    go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
+
+# --- Tests ------------------------------------------------------------------
+
+[doc('Run the whole suite: types, Go tests, frontend tests.')]
+[group('test')]
+test: type-check test-go test-frontend
+
+[doc('Run Go tests with the race detector.')]
+[group('test')]
+test-go:
+    go test -race ./...
+
+[doc('Run frontend unit tests.')]
+[group('test')]
+test-frontend:
+    bun test resources/js
+
+[doc('Coverage-guided fuzzing. Runs until interrupted; never part of verify.')]
+[group('test')]
+fuzz:
+    go test -run=NONE -fuzz=FuzzSplitToken -fuzztime 30s ./internal/features/apitoken
+    go test -run=NONE -fuzz=FuzzParseRequest -fuzztime 30s ./internal/pkg/pagination
+
+[doc('Print a local Go coverage summary. Informational, not a gate.')]
+[group('test')]
+coverage:
+    mkdir -p build
+    go test ./... -coverprofile=build/cover.out
+    @go tool cover -func=build/cover.out | tail -n 1
+
+# --- Gates ------------------------------------------------------------------
+#
+# `verify` is the contract: it is the only definition of "this change is clean".
+# CI calls these same recipes, so a gate cannot exist in one place and be missing
+# in the other. `verify-full` adds the checks that need external tooling.
+
+[doc('Gate before committing: types, tests, lint, format, structure.')]
+[group('gate')]
+verify: verify-frontend verify-go verify-hygiene
+
+[doc('verify plus the secret scan and the dependency audit.')]
+[group('gate')]
+verify-full: verify check-secrets audit
+
+[doc('Frontend half of the gate.')]
+[group('gate')]
+verify-frontend: type-check test-frontend lint-check format-check check-icons
+
+[doc('Go half of the gate.')]
+[group('gate')]
+verify-go: format-go-check compile test-go lint-go check-sqlc check-feature-slices check-complexity check-determinism check-observability check-modules check-api check-money check-sqlite
+
+[doc('Repository hygiene: justfile formatting and shared-file drift.')]
+[group('gate')]
+verify-hygiene: format-just-check check-chassis
+
+[doc('The generated SQL matches the committed queries.')]
+[group('gate')]
+check-sqlc:
+    ./scripts/check-sqlc.sh
+
+[doc('api/openapi.yaml parses and validates.')]
+[group('gate')]
+check-api:
+    ./scripts/check-api.sh
+
+[doc('Money stays integer in migrations and money.Amount in sqlc output.')]
+[group('gate')]
+check-money:
+    ./scripts/check-money.sh
+
+[doc('SQLite DSN keeps WAL + busy_timeout; feature code injects the clock.')]
+[group('gate')]
+check-sqlite:
+    ./scripts/check-sqlite.sh
+
+[doc('Every feature slice ships its canonical files and logs unexpected errors.')]
+[group('gate')]
+check-feature-slices:
+    ./scripts/check-feature-slices.sh
+
+[doc('Cognitive complexity and nesting ceilings, ratcheted by the baseline.')]
+[group('gate')]
+check-complexity:
+    ./scripts/check-complexity.sh
+
+[doc('Icon names live in resources/js/lib/icons.ts, never in components.')]
+[group('gate')]
+check-icons:
+    ./scripts/check-icons.sh
+
+[doc('No direct time or randomness in feature code, ratcheted by the baseline.')]
+[group('gate')]
+check-determinism:
+    ./scripts/check-determinism.sh
+
+[doc('Every log line written during a request names that request.')]
+[group('gate')]
+check-observability:
+    ./scripts/check-observability.sh
+
+[doc('go.mod must match the imports; an unused dependency is load (Pillars §2).')]
+[group('gate')]
+check-modules:
+    go mod tidy -diff
+
+[doc('Secret scan over the committed tree. Needs gitleaks on PATH.')]
+[group('gate')]
+check-secrets:
+    ./scripts/check-secrets.sh
+
+[doc('Dependency audits. No advisory is ignored unless PILLARS.md records it.')]
+[group('gate')]
+audit: check-bun-audit check-vuln
+
+[doc('Frontend dependency audit against scripts/audit-allowlist-bun.txt.')]
+[group('gate')]
+check-bun-audit:
+    ./scripts/check-bun-audit.sh
+
+[doc('Reachable Go vulnerabilities against scripts/audit-allowlist-go.txt.')]
+[group('gate')]
+check-vuln:
+    ./scripts/check-vuln.sh
+
+[doc('Shared chassis files match scripts/chassis.manifest.')]
+[group('gate')]
+check-chassis:
+    ./scripts/check-chassis.sh
+
+[doc('Rewrite scripts/chassis.manifest after mirroring a shared change.')]
+[group('gate')]
+chassis-refresh:
+    ./scripts/chassis-refresh.sh
+
+[doc('Structural drift report. Informational only; never fails.')]
+[group('gate')]
+shape:
+    ./scripts/shape.sh
+
+[doc('CSP smoke test with the real binary. Needs a production build.')]
+[group('gate')]
+smoke-csp:
+    ./scripts/smoke-csp.sh
+
+# --- Database ---------------------------------------------------------------
+
+[doc('Apply all migrations.')]
+[group('db')]
+migrate:
+    go run ./cmd/migrate up
+
+[doc('Roll migrations back one step.')]
+[group('db')]
+migrate-down:
+    go run ./cmd/migrate down
+
+[doc('Show the migration status.')]
+[group('db')]
+migrate-status:
+    go run ./cmd/migrate status
+
+[doc('Append checksums for migrations that are not sealed yet.')]
+[group('db')]
+migrations-seal:
+    go run ./cmd/seal
+
+# --- Release ----------------------------------------------------------------
+
+[doc('Next release tag for the current UTC ISO week: v<YEAR>.<WEEK>.<PATCH>.')]
+[group('release')]
+next-version:
+    ./scripts/next-version.sh
+
+[doc('Create that tag locally; CI publishes the image once it is pushed.')]
+[group('release')]
+tag:
+    ./scripts/next-version.sh --create

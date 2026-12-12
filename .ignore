@@ -1,0 +1,4 @@
+# Third-party lockfile: it lists every transitive package name, including old
+# peer dependencies of packages we use. Search tools skip it; the build still
+# installs from it.
+bun.lock

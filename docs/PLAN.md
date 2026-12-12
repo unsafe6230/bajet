@@ -27,7 +27,7 @@ Satu server, empat target klien (iOS ditahan, arsitekturnya tetap disiapkan):
 | Klien | Status | Teknologi | Konsumsi |
 | --- | --- | --- | --- |
 | Web (PWA) | v1 | Vue 3 SPA + Vue Router + TanStack Query | HTTP JSON `/api/v1` + cookie session |
-| Desktop | v2 | GPUI (Rust) di repo terpisah | HTTP JSON `/api/v1` + device token |
+| Desktop | v2 | **Tauri 2** + UI SPA yang sama (Rust hanya shell) | HTTP JSON `/api/v1` + device token di OS keychain |
 | Mobile (Android) | v3, aktif | Expo React Native | HTTP JSON `/api/v1` + device token |
 | Mobile (iOS) | hold — target arsitektur, bukan target rilis | Expo React Native | HTTP JSON `/api/v1` + device token |
 
@@ -81,7 +81,7 @@ Bulan mengikuti `budget.timezone` (`Asia/Jakarta` default), bukan jam server.
 | A6 | Hapus: Postgres, Valkey, RustFS/S3, Gotenberg, SMTP/email, OAuth, SAML, TOTP/2FA | semuanya layanan/permukaan yang tidak dipakai produk ini | `go.mod` turun ~60 baris; `config/` turun 6 seksi |
 | A7 | Session store SQLite (`fiber.Storage` ~80 baris di `internal/platform/sessionstore`) | session harus selamat dari restart, tanpa Valkey | satu penulis; pakai satu koneksi tulis |
 | A8 | Lampiran (PDF statement) di disk `DATA_DIR/attachments/`, metadata di DB | streaming file, DB tetap kecil | backup butuh DB + direktori; sediakan `bajet backup` |
-| A9 | Auth: username+password (argon2id, `platform/password` dari chassis) + **passkey** (WebAuthn) untuk web; **device token** untuk klien native | tanpa OAuth; passkey tidak bisa dipanggil dari GPUI | token disimpan sebagai hash, per-device, bisa dicabut |
+| A9 | Auth: username+password (argon2id, `platform/password` dari chassis) + **passkey** (WebAuthn) untuk web & desktop (Tauri WebView = browser context); **device token** untuk Expo | tanpa OAuth; passkey jalan di WebView, tidak di GPUI (karena itu GPUI dibuang) | token disimpan sebagai hash, per-device, bisa dicabut |
 | A10 | Otorisasi: `platform/access` kecil (`Authenticated`, `Admin`, `BudgetRole`) menggantikan `platform/authz` + tabel role/permission | 2 pengguna, bukan multi-tenant enterprise; ~2.500 baris kode chassis tidak terpakai | **deviasi PILLARS §11** (routePolicy → permission code) dicatat di PILLARS |
 | A11 | **SPA, tanpa Inertia**: Vue 3 + Vue Router + TanStack Query; satu-satunya permukaan data adalah `/api/v1` | web, desktop, mobile memakai kontrak yang sama; PWA/offline butuh cache di klien, bukan props server | `platform/inertia`, `resources/views` (templ), adapter Vite-Go dihapus; auth web = cookie httpOnly + CSRF, native = bearer |
 | A12 | `api/openapi.yaml` sebagai kontrak transport; klien TS & Rust digenerate | satu definisi untuk 3 klien | gate `just check-api` (lihat §9) |
@@ -89,7 +89,7 @@ Bulan mengikuti `budget.timezone` (`Asia/Jakarta` default), bukan jam server.
 | A14 | Waktu = `TEXT` RFC3339 UTC (`*_at`), clock diinjeksi | SQLite tidak punya tipe waktu; determinisme | semua insert lewat service, bukan `CURRENT_TIMESTAMP` |
 | A15 | PDF: `pdfx` (pdf_oxide, cgo) + `pdfcpu` untuk dekripsi, disalin dari omniscan | sudah punya parser 12 bank + corpus parity | build butuh cgo + Rust static lib; image builder bukan distroless-static |
 | A16 | Parser statement berjalan **di server saja** | satu implementasi, desktop/mobile tidak mengirim PDF ke pihak lain | desktop cukup upload multipart |
-| A17 | Desktop di repo terpisah `bajet-desktop`, crate `core` bebas GPUI | GPUI pra-1.0, mudah berubah | logika (API client, model, format uang) bisa diuji tanpa UI |
+| A17 | Desktop = **Tauri 2** di dalam repo ini (`desktop/`), memuat build SPA yang sama | 95% UI dipakai ulang; Rust hanya untuk keychain, file dialog, updater, window | tidak ada UI kedua yang harus dijaga; hanya Expo (RN) yang menulis UI sendiri |
 | A18 | **Tidak ada linked account / bank sync**. Semua transaksi datang dari input manual atau import PDF | agregasi bank menambah vendor, kredensial, dan mode gagal yang tidak sepadan | tidak ada tabel kredensial bank; `statement_imports` adalah satu-satunya jalur masuk non-manual |
 | A19 | Kartu kredit masuk v1 (float, pembayaran, overspending non-tunai → utang) | ini bagian metode yang tidak bisa ditunda tanpa membuat saldo salah | butuh kategori pembayaran per kartu dan dua aturan overspending (§2) |
 | A20 | Split transaksi dan transaksi terjadwal masuk v1 | keduanya murah sekarang, mahal sebagai migrasi data nanti | `transactions.parent_id` + tabel `schedules`, satu tabel `transaction_splits` |
@@ -310,26 +310,26 @@ Vue 3 + Vue Router + TanStack Query + Nuxt UI. Tidak ada Inertia.
 - A11y: satu `<main>`, skip link, focus terlihat, `prefers-reduced-motion`, angka
   `font-variant-numeric: tabular-nums`.
 
-### Desktop — GPUI (v2, repo `bajet-desktop`)
-Workspace Rust:
+### Desktop — Tauri 2 (v2, `desktop/` di repo ini)
+Desktop adalah **shell**, bukan aplikasi kedua. UI yang dimuat adalah build SPA
+yang sama dengan web (`public/`), dibungkus Tauri.
 
 ```
-crates/core     model, API client (reqwest), format uang/tanggal, state machine  (tanpa GPUI)
-crates/ui       komponen GPUI, tema, keyboard-first
-crates/app      binary: window, routing, keychain
+desktop/            src-tauri/ (Rust, tipis) + build SPA yang sama
+  src-tauri/src     commands: simpan/ambil token dari OS keychain, file dialog PDF,
+                    deep link pairing, updater; tanpa logika bisnis
 ```
 
-- GPUI dipin ke satu git revision (`gpui = { git = "...", rev = "..." }`); upgrade
-  adalah pekerjaan terjadwal, bukan `cargo update` bebas.
-- Auth: username+password → device token; disimpan di OS keychain (`keyring`),
-  bukan file. Passkey tidak dipakai di desktop (tidak ada WebAuthn native);
-  pairing lewat browser (buka `/settings/devices`, setujui kode) sebagai alternatif.
-- Tidak ada parsing PDF di desktop. Upload file → server.
-- Keyboard-first (GPUI kuat di sini): `j/k`, `a` assign, `t` transaksi baru,
-  `i` import, `/` cari, `?` help. Setiap shortcut bisa dimatikan.
-- Uang: newtype `Minor(i64)`, parse dari string API; tidak ada `f64`.
-- Risiko: GPUI pra-1.0, Linux butuh X11/Wayland + GPU driver, aksesibilitas
-  sebagian. Karena `core` bebas GPUI, biaya pindah toolkit = tulis ulang `ui` saja.
+- Tidak ada komponen UI baru. Perbedaan web vs desktop ditekan ke dua tempat:
+  `lib/platform.ts` (deteksi `window.__TAURI__`) dan satu provider auth
+  (`cookie` di web, `bearer` + keychain di desktop).
+- Passkey berjalan karena WebView punya WebAuthn; tidak perlu alur login khusus.
+- File PDF dipilih lewat `tauri-plugin-dialog`, dibaca, lalu di-`POST` multipart ke
+  server — tidak ada parsing di klien.
+- Update: `tauri-plugin-updater` menunjuk rilis di Forgejo; build ditandatangani.
+- Target: macOS (universal), Linux (AppImage), Windows (MSI). Tauri 2 stabil;
+  risiko jauh lebih kecil dari GPUI dan tidak ada UI baru untuk ditulis.
+- Keyboard shortcut tetap sama dengan web; tidak ada shortcut eksklusif desktop.
 
 ### Mobile — Expo React Native (v3, Android aktif · iOS hold)
 Mobile adalah target rilis, bukan rencana jauh: Android dibangun lebih dulu,
@@ -385,7 +385,7 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
 | **P4** | UI budget (tabel 3 kolom, panel kategori), transaksi, akun, rekonsiliasi; i18n id/en | alur harian: catat transaksi < 10 detik; axe bersih untuk halaman utama |
 | **P5** | import: porting `pdfx` + **12 parser bank** + corpus; upload/poll/review/commit; deteksi bank; dedupe; hapus lampiran (satu/beberapa/semua) | seluruh corpus lulus; commit idempoten; statement bersaldo tidak cocok ditolak |
 | **P6** | pairing perangkat lewat browser, scopes, rotasi token; audit akses | desktop bisa login tanpa mengetik password berulang |
-| **P7** | `bajet-desktop` (GPUI): core, API client, 4 layar | build di macOS/Linux; Windows menyusul; core punya test tanpa UI |
+| **P7** | Desktop Tauri 2: shell SPA, keychain token, file dialog, updater; build macOS/Windows/Linux | installer ketiga OS dari satu build SPA; tidak ada komponen UI baru |
 | **P8** | operasi: `bajet backup` (`VACUUM INTO` + tar lampiran), `bajet restore`, export CSV/JSON, upgrade notes, seed demo | backup → restore di mesin lain menghasilkan data identik |
 | **P9** | Mobile Expo (Android rilis, iOS menyusul): login device token, budget bulan, transaksi, upload statement, review import | APK bisa dipakai harian untuk mencatat transaksi; kode iOS tidak di-fork
 
@@ -404,9 +404,9 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
 4. **pdfcpu dekripsi** (sebelum P5): fixture berpassword (BNI, Danamon, Mandiri)
    yang di omniscan pernah "unopenable". Exit: kode error membedakan
    `password_required` vs `password_incorrect`.
-5. **GPUI di tiga OS** (sebelum P7): hello world + text input + file dialog.
-   Exit: daftar batasan platform ditulis; kalau Linux tidak layak, desktop
-   Linux ditunda tanpa mengubah `core`.
+5. **Tauri 2 di tiga OS** (sebelum P7): shell memuat build SPA, keychain, file
+   dialog. Exit: daftar batasan WebView per OS ditulis (cookie SameSite, WebAuthn
+   origin `tauri://localhost`), build CI hijau untuk ketiga target.
 
 ## 12. Keputusan dari review (2025-12-12)
 

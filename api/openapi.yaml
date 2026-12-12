@@ -1,0 +1,197 @@
+openapi: 3.1.0
+info:
+  title: Bajet API
+  version: 0.1.0
+  description: |
+    Kontrak transport untuk web, desktop, dan mobile. P0 hanya memuat endpoint
+    fondasi; fitur anggaran menyusul di fase berikutnya.
+  license:
+    name: Private
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: system
+  - name: auth
+  - name: account
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Proses hidup
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /ready:
+    get:
+      tags: [system]
+      operationId: getReady
+      summary: Readiness probe
+      responses:
+        "200":
+          description: Semua dependensi siap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ready"
+        "503":
+          description: Minimal satu dependensi tidak siap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ready"
+  /api/v1/me:
+    get:
+      tags: [account]
+      operationId: getMe
+      summary: Identitas pemanggil
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Pemanggil terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          description: Tidak ada sesi atau token yang sah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: postLogin
+      summary: Masuk dengan nama pengguna dan kata sandi
+      description: |
+        Skema sudah ditetapkan. P0 belum menyimpan kredensial, sehingga handler
+        selalu menjawab 501 dengan kode `not_implemented`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "501":
+          description: Belum diimplementasikan pada fase ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: postLogout
+      summary: Akhiri sesi web
+      security:
+        - cookieAuth: []
+      responses:
+        "204":
+          description: Sesi diakhiri (atau memang tidak ada)
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: bajet_session
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          const: ok
+        version:
+          type: string
+          examples: ["dev"]
+    Ready:
+      type: object
+      additionalProperties: false
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, unavailable]
+        checks:
+          type: object
+          additionalProperties: false
+          required: [database, sessions]
+          properties:
+            database:
+              type: string
+              enum: [ok, error]
+            sessions:
+              type: string
+              enum: [ok, error]
+    User:
+      type: object
+      additionalProperties: false
+      required: [public_id, username, display_name]
+      properties:
+        public_id:
+          type: string
+          minLength: 1
+        username:
+          type: string
+          minLength: 1
+        display_name:
+          type: string
+          minLength: 1
+    Me:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 80
+        password:
+          type: string
+          minLength: 1
+          maxLength: 200
+        platform:
+          type: string
+          enum: [web, desktop, android, ios, cli]
+          default: web
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+        message:
+          type: string
+          minLength: 1
+        field:
+          type: string
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/Error"
