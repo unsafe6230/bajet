@@ -50,7 +50,8 @@ type UpdateRequest struct {
 }
 
 type AddMemberRequest struct {
-	UserPublicID string `json:"user_public_id"`
+	UserPublicID string `json:"user_public_id,omitempty"`
+	Username     string `json:"username,omitempty"`
 	Role         string `json:"role,omitempty"`
 }
 

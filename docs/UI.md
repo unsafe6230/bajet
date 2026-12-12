@@ -1,0 +1,162 @@
+# Standar UI
+
+Berlaku untuk semua layar Bajet (web, Tauri, dan nanti Expo memakai dokumen ini
+sebagai acuan perilaku, bukan komponen).
+
+Sumber kebenaran komponen: Nuxt UI 4 (`U*`). Sebelum menulis markup, cari
+komponennya di MCP Nuxt UI (`search_components`, `get_component`,
+`get_example`) atau di template resmi (`list_templates` → repo-nya).
+
+## 1. Prinsip
+
+1. **Tampilkan, jangan jelaskan.** Angka, label, dan warna cukup. Tidak ada
+   paragraf pengantar, tidak ada tooltip yang mengulang label, tidak ada
+   onboarding tour.
+2. **Satu aksi utama per layar.** Sisanya `variant="ghost"` atau masuk menu baris.
+3. **Angka adalah isi.** Rata kanan, `tabular-nums`, satuan di belakang
+   (`Rp1.043.912`), tidak pernah lewat `toLocaleString` langsung — selalu
+   `lib/money.ts`.
+4. **Status punya bentuk, bukan hanya warna.** Kurang = badge `Kurang Rp50.000`,
+   lewat = `Lewat Rp50.000`, penuh = centang. Warna hanya penguat.
+5. **Edit di tempat.** Nominal dan kategori diubah di baris tabel, bukan di
+   halaman form terpisah.
+
+## 2. Peta komponen (wajib)
+
+| Kebutuhan | Komponen |
+| --- | --- |
+| Shell aplikasi | `UApp` (BaseLayout) |
+| Layout beranda | `UDashboardGroup` + `UDashboardSidebar` + `UDashboardPanel` + `UDashboardNavbar` + `UDashboardToolbar` |
+| Sidebar/nav | `UNavigationMenu` di dalam `UDashboardSidebar`, `UDashboardSidebarToggle` |
+| Konten terpusat (auth, setup) | `UContainer` + `UCard` |
+| Tabel data | `UTable` (`v-model:row-selection`, `#<kolom>-cell` slot, `:loading`) |
+| Baris kosong | `UEmpty` (icon, title, action) |
+| Tombol | `UButton` (+ `UButtonGroup`, `UButtonGroup` untuk tombol bulan) |
+| Input teks/uang | `UInput` (`inputmode="decimal"`, model `string`) |
+| Input angka non-uang | `UInputNumber` |
+| Tanggal | `UInputDate` |
+| Pilih satu dari banyak | `USelectMenu` (`:search-input`, `:filter-fields`) |
+| Pilih banyak | `USelectMenu multiple` |
+| Form | `UForm` + `UFormField` (`:error`, `#hint`) — validasi zod di `:schema` |
+| Modal | `UModal` (`v-model:open`, `#header` `#body` `#footer`, `:dismissible="false"` untuk form kotor) |
+| Panel samping (detail pos) | `USlideover` (mobile) / `UCard` (desktop ≥ xl) |
+| Menu aksi baris | `UDropdownMenu` |
+| Konfirmasi destruktif | `UModal` + `UButton color="error"` yang menyebut apa yang hilang |
+| Notifikasi hasil | `useToast()` (`UApp` sudah menyediakan) |
+| Error halaman | `UAlert` (inline) / `UError` (404, 500) |
+| Badge status | `UBadge` (color + variant `subtle`) |
+| Progres target | `UProgress` + label `terkumpul/butuh` |
+| Tab pengaturan | `UTabs` / `UNavigationMenu orientation="vertical"` |
+| Paginasi | `UPagination` (`v-model:page`, `:total`, `:items-per-page`) |
+| Cari cepat / command | `UCommandPalette` (`Cmd+K`) |
+| Petunjuk shortcut | `UKbd` |
+| Ikon | `UIcon` via `lib/icons.ts` (kunci semantik, bukan nama ikon) |
+| Anggota | `UUser` / `UAvatarGroup` |
+| Import PDF (P5) | `UFileUpload` + `UProgress` |
+| Skeleton saat memuat | `USkeleton` (bukan teks "Memuat…") |
+
+## 3. Pola wajib
+
+### Tabel anggaran
+
+```vue
+<UTable
+  :data="rows"
+  :columns="columns"
+  :loading="query.isPending.value"
+  v-model:expanded="expanded"
+  @select="select"
+>
+  <template #name-cell="{ row }">
+    <span :class="{ 'opacity-50': row.original.isHidden }">{{ row.original.name }}</span>
+    <UBadge v-if="row.original.target" ... />
+  </template>
+  <template #assigned-cell="{ row }">
+    <InlineAmount :value="row.original.assignedMinor" @save="assign(row.original, $event)" />
+  </template>
+</UTable>
+```
+
+Baris grup memakai `expanded` + `row.original.children`; subtotal grup dihitung
+di `queries/budget.ts`, bukan di template.
+
+### Form dalam modal
+
+```vue
+<UModal v-model:open="open" :dismissible="!dirty">
+  <template #header><h2 class="text-base font-semibold">{{ t('transaction.new') }}</h2></template>
+  <template #body>
+    <UForm :schema="schema" :state="state" class="space-y-4" @submit="submit">
+      <UFormField :label="t('field.amount')" name="amount" required>
+        <UInput v-model="state.amount" inputmode="decimal" autofocus />
+      </UFormField>
+      <UFormField :label="t('field.account')" name="accountId">
+        <USelectMenu v-model="state.accountId" :items="accounts" label-key="name" />
+      </UFormField>
+    </UForm>
+  </template>
+  <template #footer>
+    <div class="flex w-full justify-end gap-2">
+      <UButton variant="ghost" @click="open = false">{{ t('action.cancel') }}</UButton>
+      <UButton type="submit" :loading="saving">{{ t('action.save') }}</UButton>
+    </div>
+  </template>
+</UModal>
+```
+
+### Umpan balik
+
+- Mutasi sukses yang tidak mengubah fokus: tidak ada toast (angka sudah berubah).
+- Mutasi sukses destruktif: toast dengan `actions: [{ label: 'Urungkan', onClick: restore }]`
+  selama 5 detik. Tidak ada dialog konfirmasi untuk hapus satu baris.
+- Gagal: `UAlert` di atas form (bukan toast) untuk error yang butuh perbaikan;
+  toast hanya untuk kegagalan jaringan.
+
+### Keadaan kosong
+
+`UEmpty` dengan satu aksi. Tidak ada ilustrasi copy panjang.
+
+## 4. Larangan (digate `just check-ui`)
+
+- Markup mentah untuk elemen interaktif atau tabular:
+  `<table> <thead> <tbody> <tr> <th> <td> <button> <input> <select> <textarea> <dialog>`.
+- Warna literal (`#rrggbb`, `rgb()`, `hsl()`) dan kelas warna mentah
+  (`bg-white`, `text-gray-500`); warna lewat token tema Nuxt UI (`text-muted`,
+  `bg-elevated`, `color="primary|error|warning|success|neutral"`).
+- Lebar/tinggi tetap untuk kontainer data (`w-[...px]`) kecuali kolom sempit
+  (angka, tanggal).
+- Teks UI di luar `i18n/id.ts`.
+- `fetch` di komponen; semua lewat `lib/http.ts` + TanStack Query.
+- Tiga level `<div>` berturut-turut tanpa alasan layout (pakai `UCard`,
+  `UContainer`, `USeparator`).
+
+## 5. Ikon, shortcut, aksesibilitas
+
+- Ikon dari `resources/js/lib/icons.ts`; nama ikon tidak muncul di komponen.
+- Shortcut: `/` cari, `n` baru, `j`/`k` baris, `Esc` tutup, `Cmd+K` palette,
+  `Cmd+Z` urungkan. Semua bisa dimatikan di Preferensi (localStorage
+  `bajet.shortcuts`), dan tidak aktif saat fokus di input.
+- Satu `<main id="main-content">`; skip link di `BaseLayout`; fokus kembali ke
+  pemicu setelah modal/slideover ditutup; `aria-live="polite"` pada angka RTA.
+- Kontras ≥ 4.5:1 untuk teks, ≥ 3:1 untuk batas kontrol.
+
+## 6. Verifikasi
+
+```bash
+just check-ui        # gate: markup, warna, teks, ikon
+just demo-seed       # data untuk dilihat
+just dev             # API 8080 + Vite 5173
+```
+
+Lalu dengan `playwright-cli`:
+
+```bash
+playwright-cli open http://localhost:5173/budget/2026-01
+playwright-cli snapshot                # struktur + label terbaca
+playwright-cli resize 1440 900         # desktop
+playwright-cli resize 390 844          # mobile
+```
+
+Yang diperiksa di snapshot, bukan selera: semua kontrol punya nama aksesibel,
+angka punya satuan, tidak ada teks "memuat", tabel bisa dioperasikan keyboard,
+dan panel detail tidak menutupi tombol simpan.

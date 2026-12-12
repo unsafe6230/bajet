@@ -131,11 +131,14 @@ func (s *Service) AddMember(
 	if _, ok := roles[role]; !ok {
 		return nil, ErrInvalid
 	}
-	userPublicID := strings.TrimSpace(request.UserPublicID)
-	if userPublicID == "" {
+	userRef := strings.TrimSpace(request.UserPublicID)
+	if userRef == "" {
+		userRef = strings.TrimSpace(request.Username)
+	}
+	if userRef == "" {
 		return nil, ErrInvalid
 	}
-	if err := s.repo.AddMember(ctx, membership.ID, userPublicID, role, s.now().UTC()); err != nil {
+	if err := s.repo.AddMember(ctx, membership.ID, userRef, role, s.now().UTC()); err != nil {
 		return nil, err
 	}
 	return s.repo.ListMembers(ctx, membership.ID)

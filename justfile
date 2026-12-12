@@ -15,3 +15,8 @@ default:
     @just --list
 
 import 'chassis/justfile'
+
+[doc('Seed the demo household; --reset wipes the configured database first.')]
+[group('dev')]
+demo-seed *args:
+    ./scripts/demo-seed.sh {{ args }}

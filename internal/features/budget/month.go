@@ -105,6 +105,7 @@ type MonthTarget struct {
 type MonthCategory struct {
 	PublicID  string
 	Name      string
+	SortOrder int
 	Assigned  money.Amount
 	Activity  money.Amount
 	Available money.Amount
@@ -188,11 +189,12 @@ func Month(input MonthInput) (MonthResult, error) {
 		for _, category := range input.Categories {
 			carry := positive(previous[category.ID])
 			column := MonthCategory{
-				PublicID: category.PublicID,
-				Name:     category.Name,
-				Assigned: amountFor(assigned[month], category.ID),
-				Activity: amountFor(activity[month], category.ID),
-				IsHidden: category.IsHidden,
+				PublicID:  category.PublicID,
+				Name:      category.Name,
+				SortOrder: category.SortOrder,
+				Assigned:  amountFor(assigned[month], category.ID),
+				Activity:  amountFor(activity[month], category.ID),
+				IsHidden:  category.IsHidden,
 			}
 			column.Available = mustAdd(mustAdd(column.Assigned, column.Activity), carry)
 			current[category.ID] = column.Available
@@ -245,6 +247,9 @@ func groupsFor(
 			entry.Categories = append(entry.Categories, column)
 		}
 		sort.SliceStable(entry.Categories, func(left, right int) bool {
+			if entry.Categories[left].SortOrder != entry.Categories[right].SortOrder {
+				return entry.Categories[left].SortOrder < entry.Categories[right].SortOrder
+			}
 			return entry.Categories[left].Name < entry.Categories[right].Name
 		})
 		result = append(result, entry)
@@ -258,8 +263,12 @@ func creditAccountsFor(
 	assigned map[int64]money.Amount,
 	activity map[int64]money.Amount,
 ) []CreditAccount {
+	lastDay := input.Month + "-" + strconv.Itoa(daysInMonth(input.Month))
 	balances := make(map[int64]money.Amount, len(input.Accounts))
 	for _, transaction := range input.Transactions {
+		if transaction.OccurredOn > lastDay {
+			continue
+		}
 		balances[transaction.AccountID] = mustAdd(balances[transaction.AccountID],
 			transaction.Amount)
 	}

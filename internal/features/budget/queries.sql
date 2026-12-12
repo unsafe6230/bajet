@@ -45,7 +45,7 @@ WHERE public_id = sqlc.arg(public_id);
 INSERT INTO budget_members (budget_id, user_id, role, created_at)
 SELECT sqlc.arg(budget_id), u.id, sqlc.arg(role), sqlc.arg(created_at)
 FROM users u
-WHERE u.public_id = sqlc.arg(user_public_id)
+WHERE (u.public_id = sqlc.arg(user_ref) OR lower(u.username) = lower(sqlc.arg(user_ref)))
   AND u.deleted_at IS NULL
   AND u.is_active = 1
 ON CONFLICT (budget_id, user_id) DO UPDATE SET role = excluded.role;

@@ -82,6 +82,7 @@ type application struct {
 	payees       *payees.Handler
 	transactions *transactions.Handler
 	schedules    *schedules.Handler
+	deviceTokens *apitoken.Handler
 }
 
 // budgetScoper resolves the membership a budget route runs under.

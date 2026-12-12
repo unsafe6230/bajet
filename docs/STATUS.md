@@ -1,8 +1,8 @@
 # Status — Bajet
 
-Tanggal: 2026-12-13. Fase terakhir yang selesai: **P3 (mesin anggaran bulanan:
-assignment, RTA, target, snooze, rollover, kartu kredit)**. Import PDF dan UI
-budget belum dikerjakan.
+Tanggal: 2026-12-13. Fase terakhir yang selesai: **P4 (UI Nuxt UI, i18n, gate
+`check-ui`, demo seed)**. P0–P4 ter-commit di `075c2e6` kecuali pekerjaan P4 yang
+masih di working tree. Import PDF/OCR (P5) belum dikerjakan.
 
 ## Aturan migrasi
 
@@ -293,6 +293,132 @@ migrasi 0014 dan pos pembayaran dibuat otomatis (kelompok "Pembayaran Kartu")
 saat akun kartu dibuat; blok skema PLAN sudah diperbarui. / Exit: bila UI P4
 ingin memilih pos pembayaran sendiri, tambahkan field di endpoint akun dan
 pertahankan auto-create sebagai default.
+
+## P4 — UI Nuxt UI, i18n, gate `check-ui`, demo (selesai)
+
+### Selesai
+
+- Mesin: `creditAccountsFor` menjumlahkan kartu hanya sampai akhir bulan
+  terpilih (`occurred_on <= <month>-<lastDay>`); `groupsFor` mengurutkan
+  kategori dengan `SortOrder` lalu `Name`.
+- Gate baru `just check-ui` (`scripts/check-ui.sh`, allowlist
+  `scripts/ui-allowlist.txt`), masuk `verify-frontend`; recipe ditambahkan di
+  `chassis/justfile` dan `scripts/chassis.manifest` disegel ulang.
+- Seluruh layar memakai Nuxt UI: `AppLayout` (`UDashboardGroup` +
+  `UDashboardSidebar` + `UNavigationMenu` + `UDashboardPanel` +
+  `UDashboardNavbar` + `UDashboardToolbar` + `UDropdownMenu`/`UUser` +
+  `UCommandPalette`), `AuthLayout`/`LoginView`/`SetupView` (`UContainer` +
+  `UCard` + `UForm`/`UFormField` + zod + `UAlert`), `BudgetView` (`UTable` dengan
+  baris grup lewat `expanded` + `getSubRows`, `UTabs` filter, `UButtonGroup`
+  navigator bulan, `InlineAmount` di sel, `USlideover` mobile / `UCard` desktop,
+  `UModal` + `UForm` untuk Alokasikan/Pindah dana/Rencana), `CategoryPanel`
+  (`UCard` + `UProgress`), `TransactionModal`/`TransferModal` (`UModal` + `UForm` +
+  `UInput` nominal string + `USelectMenu` searchable + `USwitch` + split baris
+  `UButton` + `UAlert` selisih), `TransactionsView` (`UTable` + `UPagination` +
+  toolbar filter + `UDropdownMenu` aksi baris), `AccountsView` (`UCard` per
+  kelompok + `UModal` rekonsiliasi menampilkan selisih + `UModal` tutup rekening),
+  `SettingsView` (`UNavigationMenu orientation="vertical"`; kategori/pos
+  `UTable` + `UModal` CRUD + tombol urutan; target `UTable` + `UModal`; anggota
+  `UUser` + `USelectMenu`; perangkat `UTable` + `UModal` token sekali; cadangan;
+  preferensi `USwitch`/`USelectMenu`/`UKbd`), `ImportView` (`UEmpty` + tombol
+  nonaktif), `NotFoundView` (`UError`).
+- `lib/money.ts` (formatter `Rp1.043.912`/`Rp1.043.912,50`, negatif
+  `-Rp50.000`), `lib/dates.ts`, `lib/icons.ts` (kunci semantik), `lib/shortcuts.ts`
+  (tabel shortcut + toggle Preferensi), `i18n/id.ts` (semua teks, istilah §13).
+- Mutasi optimistis `queries/budget.ts` (`onMutate` + rollback `onError` + toast)
+  dan invalidasi kunci di `queries/keys.ts`.
+- `just demo-seed` → `scripts/demo-seed.sh` → `bajet demo seed|reset`: 1 user,
+  1 anggaran, 5 grup/14 pos, 2 rekening + 1 kartu, 24 transaksi dua bulan,
+  3 target; `seed` idempoten, `reset` idempoten.
+
+### Perintah dan hasil
+
+| Perintah | Hasil |
+| --- | --- |
+| `just verify` | exit 0 (termasuk `check-ui`, `type-check`, `test-frontend`, `lint-check`, `format-check`, `check-icons`, `check-chassis`, `check-complexity`) |
+| `bun run test` | 19 test lulus (money 5, dates 4, query keys 3, contracts 7) |
+| `just check-ui` | `ui markup matches docs/UI.md` |
+| `rg -c '<(table\|thead\|tbody\|tr\|th\|td\|button\|input\|select\|textarea\|dialog)\b' resources/js --glob '*.vue'` | 0 file |
+| `rg -n "Rp[0-9]" resources/js --glob '!*.test.ts' --glob '!i18n/**'` | kosong |
+| `rg -n "\bany\b" resources/js --glob '!*.d.ts'` | kosong |
+| `go test ./internal/features/budget/ -run 'TestCardBalanceStopsAtSelectedMonthEnd\|TestGroupsSortByOrderThenName'` | `ok` |
+| revert `month.go` lalu test yang sama | `FAIL january card balance=-125000.00, want -100000` dan `categories=[Anggur Apel Zebra], want [Anggur Zebra Apel]`; fix dipulihkan → `ok` |
+| `APP_DATA_DIR=/tmp/bajet-demo ./build/bajet demo seed` (dua kali) | seed pertama membuat data, kedua `demo: already seeded (user demo)` |
+| `APP_DATA_DIR=/tmp/bajet-demo ./build/bajet demo reset` (dua kali) | `demo: database removed` keduanya |
+| `GET /api/v1/budgets/:id/months/2026-01` | `rta_minor = "880000.00"` |
+| `playwright-cli` `/budget/2026-01` | RTA di layar `Rp880.000` — sama dengan API |
+
+### Temuan playwright dan perbaikan
+
+- `UDashboardPanel` dengan default slot tidak merender `#header`; navbar dan
+  toolbar dipindah ke dalam default slot panel.
+- `UTable` merender satu `<tr>` detail kosong per baris yang di-expand; baris itu
+  disembunyikan lewat `:ui="{ td: '... empty:hidden' }"` sehingga subtotal grup
+  langsung diikuti pos anaknya tanpa celah.
+- Sel `available` sempat memakai nilai yang sudah diformat lalu di-parse ulang
+  (`invalid money: -Rp15.000`); baris tabel sekarang menyimpan wire amount dan
+  format hanya terjadi di template.
+- Toolbar (bulan + filter + RTA + Alokasikan) meluber di 390×844; toolbar diberi
+  `flex-wrap` dan isi tiap sisi dibungkus `flex flex-wrap`. Kolom `Terpakai`
+  (anggaran) dan `Rekening`/`Status` (transaksi) disembunyikan di layar sempit,
+  tabel tetap bisa digeser mendatar.
+- Teks RTA "Belum dialokasikanRp880.000" tanpa spasi di pohon aksesibilitas;
+  paragraf RTA sekarang punya `aria-label` dari `budget.ariaTotal`.
+- Nama grup diulang dua kali di pohon aksesibilitas karena `aria-label` tombol
+  expand sama dengan nama grup; tombol memakai `Buka atau tutup {name}`.
+- Tombol ikon tanpa nama di `AccountsView` diberi `UTooltip` + `aria-label`.
+- String bawaan Nuxt UI berbahasa Inggris ("Close"); `UApp` memakai locale resmi
+  `id` dari `@nuxt/ui/locale`.
+
+### Perbaikan cacat review UI
+
+| Cacat | Perbaikan |
+| --- | --- |
+| `/budget/:month` rusak di mobile | Satu pola per lebar layar: `UTable` hanya dirender pada `min-width: 768px`; di bawahnya daftar `UCard` per grup (subtotal grup rata kanan, nama pos, `Sisa` besar, `Dialokasikan`/`Terpakai` kecil, badge `Lewat`/`Kurang`). Tidak ada tabel yang digeser mendatar di mobile. |
+| Teks "Tidak ada" salah konteks di `/transactions` | Penerima kosong `—`; pos kosong dengan `amount > 0` menampilkan `Siap dialokasikan` + badge `Uang masuk`; pos kosong pengeluaran `—`; badge status tetap. Panel detail pos dan `TransactionModal` memakai `—`/`Uang masuk` dan placeholder (`Pilih penerima`, `Siap dialokasikan`), bukan nilai bawaan. |
+| Kolom `Aksi` di `/budget` | `header: ''` + `meta: { class: { th: 'w-10', td: 'w-10' } }`; `UDropdownMenu` + `UButton variant="ghost"` ikon yang selalu terlihat; `aria-label` `Aksi untuk {nama}`. `Enter` pada baris terfokus membuka menu (capture handler memanggil trigger baris; `UTable` sendiri memakai `@keydown.self` + `stopPropagation`). |
+| Kontrol bulan tampak seperti input teks | `UDropdownMenu` bertrigger `UButton variant="ghost"` + `trailing-icon` chevron; isi: 12 bulan tahun berjalan (centang bulan aktif), navigasi tahun ±1, `Bulan ini`. `‹`/`›` tetap `UButton` di `UButtonGroup`. |
+
+`meta.class` ditulis `{ th, td }` karena tipe `ColumnMeta` Nuxt UI 4.13.2 hanya
+menerima objek per sel, bukan string.
+
+Bukti (2026-12-13):
+
+| Perintah | Hasil |
+| --- | --- |
+| `just verify` | exit 0 |
+| `playwright-cli` `budget-360.png`, `budget-390.png`, `budget-768.png`, `budget-1440.png` | 360/390 memakai kartu, 768/1440 memakai tabel; `document.documentElement.scrollWidth == innerWidth`; 0 elemen dengan `right > innerWidth` |
+| `playwright-cli eval` cek teks terpotong di `/budget/2026-01` 390 | `{ clipped: [], unnamed: 0, buttons: 42 }` |
+| `playwright-cli find "Rp"` di `budget-390.png` | `Rp880.000`, `Rp40.000`, `Rp25.000`, `Rp15.000`, `-Rp15.000` — nominal penuh, bukan "Rp" saja |
+| `playwright-cli` fokus `tr` baris `Sewa` + `Enter` | menu `Aksi untuk Sewa` terbuka (`aria-expanded=true`), tanpa slideover |
+| `playwright-cli` klik trigger bulan | menu `Pilih bulan`: 12 bulan + `2025`/`2027` + `Bulan ini`; `Bulan ini` → `/budget/2026-12` |
+| `playwright-cli` snapshot `/transactions` 390 | sel penerima `—`, sel pos `Siap dialokasikan Uang masuk`, badge status tetap; `{ clipped: [], unnamed: [] }` |
+| `playwright-cli` modal transaksi | combobox `Pilih penerima` dan `Siap dialokasikan`; pos tidak lagi terisi otomatis |
+| `bun run test` | 19 lulus (dates menambah assertion `monthName`) |
+
+### Deviasi
+
+Deviation: docs/UI.md §2 (UInputDate) / Reason: `UInputDate` di Nuxt UI 4.13.2
+mengetik `modelValue` sebagai `DateFieldRootProps['modelValue']` yang hanya
+menerima `ZonedDateTime`, sehingga `CalendarDate` dari `@internationalized/date`
+ditolak `vue-tsc` (dua percobaan: model `CalendarDate` langsung dan lewat
+state). Tanggal transaksi/pindah dana memakai `UInput type="date"` dengan model
+`string` ISO, yang juga menghindari dependensi tambahan. / Exit: kembali ke
+`UInputDate` setelah tipe model Nuxt UI menerima `CalendarDate`, atau setelah
+`reka-ui` dan `@internationalized/date` dipin ke versi yang sama.
+
+Deviation: docs/UI.md §3 (baris grup `expanded`) / Reason: `UTable` selalu
+merender `<tr>` detail untuk baris yang di-expand, termasuk saat slot `expanded`
+kosong; baris kosong itu ditutup lewat utility `empty:hidden` pada `ui.td` alih-alih
+menambah komponen tabel sendiri. / Exit: hapus bila Nuxt UI berhenti merender baris
+detail saat slot `expanded` tidak dipakai.
+
+### Sisa P5
+
+- Impor PDF/OCR: unggah, ekstraksi, pencocokan, antrean perbaikan; `ImportView`
+  masih `UEmpty` + tombol nonaktif.
+- `UFileUpload` + `UProgress`, `GET /imports`, dan skema `imports` di
+  `api/openapi.yaml`.
 
 ## P0 — fondasi chassis SQLite + SPA (selesai, jangan diulang)
 

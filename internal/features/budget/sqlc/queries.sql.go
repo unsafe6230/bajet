@@ -16,17 +16,17 @@ const addBudgetMember = `-- name: AddBudgetMember :execrows
 INSERT INTO budget_members (budget_id, user_id, role, created_at)
 SELECT ?1, u.id, ?2, ?3
 FROM users u
-WHERE u.public_id = ?4
+WHERE (u.public_id = ?4 OR lower(u.username) = lower(?4))
   AND u.deleted_at IS NULL
   AND u.is_active = 1
 ON CONFLICT (budget_id, user_id) DO UPDATE SET role = excluded.role
 `
 
 type AddBudgetMemberParams struct {
-	BudgetID     int64
-	Role         string
-	CreatedAt    string
-	UserPublicID string
+	BudgetID  int64
+	Role      string
+	CreatedAt string
+	UserRef   string
 }
 
 func (q *Queries) AddBudgetMember(ctx context.Context, arg AddBudgetMemberParams) (int64, error) {
@@ -34,7 +34,7 @@ func (q *Queries) AddBudgetMember(ctx context.Context, arg AddBudgetMemberParams
 		arg.BudgetID,
 		arg.Role,
 		arg.CreatedAt,
-		arg.UserPublicID,
+		arg.UserRef,
 	)
 	if err != nil {
 		return 0, err

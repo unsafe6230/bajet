@@ -1,0 +1,5 @@
+P4 selesai: mesin kartu/sort, gate `just check-ui`, seluruh layar Nuxt UI, i18n, demo seed.
+Review UI: budget mobile memakai kartu per grup (<768) dan tabel di ≥768; tidak ada sel terpotong di 360/390/768/1440.
+Transaksi: penerima kosong `—`, pos kosong inflow `Siap dialokasikan` + badge `Uang masuk`, pengeluaran `—`; modal pakai placeholder.
+Aksi baris `UDropdownMenu` selalu terlihat dengan `aria-label` bernama; `Enter` pada baris fokus membuka menu. Bulan lewat `UDropdownMenu` (12 bulan + tahun ±1 + `Bulan ini`).
+`just verify` exit 0; `bun run test` 19 lulus; bukti screenshot dan snapshot di `artifacts/ui/` serta `docs/STATUS.md`.

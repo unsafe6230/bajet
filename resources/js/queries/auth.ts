@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { useRouter } from "vue-router";
+import { z } from "zod";
 
 import { loginResponseSchema, setupResultSchema, setupStatusSchema, type SetupResult } from "@/lib/contracts/auth";
 import { meSchema } from "@/lib/contracts/me";
@@ -30,6 +32,19 @@ export function useLoginMutation() {
     onSuccess: async () => {
       resetSession();
       await client.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
+export function useLogoutMutation() {
+  const client = useQueryClient();
+  const router = useRouter();
+  return useMutation({
+    mutationFn: () => requestJson("/api/v1/auth/logout", z.unknown(), { method: "POST" }),
+    onSuccess: async () => {
+      resetSession();
+      client.clear();
+      await router.push("/login");
     },
   });
 }

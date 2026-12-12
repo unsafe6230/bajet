@@ -201,3 +201,55 @@ func TestTargetCadencesAndSnooze(t *testing.T) {
 }
 
 var _ = groupText
+
+func TestCardBalanceStopsAtSelectedMonthEnd(t *testing.T) {
+	input := baseInput("2026-01", 10, 20)
+	input.Accounts[1].PaymentCategoryID = categoryID(20)
+	appendSpend(&input, "2026-01", 2, 10, units(-100_000))
+	appendSpend(&input, "2026-02", 2, 10, units(-25_000))
+
+	january, err := Month(input)
+	if err != nil {
+		t.Fatalf("january: %v", err)
+	}
+	if january.CreditAccounts[0].Balance != units(-100_000) {
+		t.Fatalf("january card balance=%s, want -100000", january.CreditAccounts[0].Balance)
+	}
+
+	input.Month = "2026-02"
+	february, err := Month(input)
+	if err != nil {
+		t.Fatalf("february: %v", err)
+	}
+	if february.CreditAccounts[0].Balance != units(-125_000) {
+		t.Fatalf("february card balance=%s, want -125000", february.CreditAccounts[0].Balance)
+	}
+}
+
+func TestGroupsSortByOrderThenName(t *testing.T) {
+	input := baseInput("2026-01", 10, 20, 30)
+	input.Categories[0].Name = "Apel"
+	input.Categories[0].SortOrder = 2
+	input.Categories[1].Name = "Zebra"
+	input.Categories[1].SortOrder = 1
+	input.Categories[2].Name = "Anggur"
+	input.Categories[2].SortOrder = 1
+
+	result, err := Month(input)
+	if err != nil {
+		t.Fatalf("month: %v", err)
+	}
+	got := make([]string, 0, len(result.Groups[0].Categories))
+	for _, category := range result.Groups[0].Categories {
+		got = append(got, category.Name)
+	}
+	want := []string{"Anggur", "Zebra", "Apel"}
+	if len(got) != len(want) {
+		t.Fatalf("categories=%v", got)
+	}
+	for index := range want {
+		if got[index] != want[index] {
+			t.Fatalf("categories=%v, want %v", got, want)
+		}
+	}
+}

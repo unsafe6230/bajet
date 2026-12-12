@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { RouterLink } from "vue-router";
-
+import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
+import { currentMonth } from "@/lib/dates";
+import { icons } from "@/lib/icons";
+
+const error = { statusCode: 404, statusMessage: t("notFound.title"), message: t("notFound.body") };
 </script>
 
 <template>
-  <AppLayout>
-    <h1 class="text-highlighted text-2xl font-semibold tracking-tight">Halaman tidak ditemukan</h1>
-    <p class="text-muted mt-2 text-sm">Alamat ini tidak ada.</p>
-    <RouterLink to="/" class="text-primary mt-6 inline-block text-sm font-medium"> Kembali ke anggaran </RouterLink>
+  <AppLayout :title="t('notFound.title')">
+    <div class="p-4">
+      <UError :error="error" :icon="icons.error">
+        <template #links>
+          <UButton :to="`/budget/${currentMonth()}`" :icon="icons.budget" :label="t('notFound.back')" />
+        </template>
+      </UError>
+    </div>
   </AppLayout>
 </template>

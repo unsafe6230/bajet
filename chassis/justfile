@@ -162,7 +162,7 @@ verify-full: verify check-secrets audit
 
 [doc('Frontend half of the gate.')]
 [group('gate')]
-verify-frontend: type-check test-frontend lint-check format-check check-icons
+verify-frontend: type-check test-frontend lint-check format-check check-icons check-ui
 
 [doc('Go half of the gate.')]
 [group('gate')]
@@ -206,6 +206,11 @@ check-complexity:
 [group('gate')]
 check-icons:
     ./scripts/check-icons.sh
+
+[doc('Dashboard markup uses Nuxt UI components; copy lives in i18n.')]
+[group('gate')]
+check-ui:
+    ./scripts/check-ui.sh
 
 [doc('No direct time or randomness in feature code, ratcheted by the baseline.')]
 [group('gate')]

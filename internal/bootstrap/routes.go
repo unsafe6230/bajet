@@ -55,6 +55,9 @@ func (a *application) register(app *fiber.App) {
 	api.Get("/me", a.me)
 	api.Patch("/me", a.users.UpdateProfile)
 	api.Post("/me/password", a.users.ChangeOwnPassword)
+	if a.deviceTokens != nil {
+		a.deviceTokens.Register(api)
+	}
 	api.Get("/me/passkeys", a.passkeys.List)
 	api.Delete("/me/passkeys/:credentialID", a.passkeys.Delete)
 

@@ -1,0 +1,69 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+
+import { formatAmountInput, formatMoney, minorFromWire, parseAmountInput } from "@/lib/money";
+
+const props = defineProps<{ value: string; label: string; disabled?: boolean }>();
+const emit = defineEmits<{ save: [minor: number] }>();
+
+const editing = ref(false);
+const draft = ref("");
+const displayed = computed(() => formatMoney(props.value));
+
+function start(): void {
+  if (props.disabled) {
+    return;
+  }
+  draft.value = formatAmountInput(minorFromWire(props.value));
+  editing.value = true;
+}
+
+function commit(): void {
+  if (!editing.value) {
+    return;
+  }
+  const parsed = parseAmountInput(draft.value);
+  editing.value = false;
+  if (parsed !== null && parsed !== minorFromWire(props.value)) {
+    emit("save", parsed);
+  }
+}
+
+function cancel(): void {
+  editing.value = false;
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    commit();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    cancel();
+  }
+}
+</script>
+
+<template>
+  <UInput
+    v-if="editing"
+    v-model="draft"
+    :aria-label="label"
+    inputmode="decimal"
+    autofocus
+    size="sm"
+    class="w-full text-right tabular-nums"
+    @keydown="onKeydown"
+    @blur="commit" />
+  <UButton
+    v-else
+    color="neutral"
+    variant="ghost"
+    size="sm"
+    block
+    class="justify-end tabular-nums"
+    :aria-label="label"
+    :disabled="disabled"
+    :label="displayed"
+    @click="start" />
+</template>

@@ -403,6 +403,70 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/devices:
+    get:
+      tags: [devices]
+      operationId: getDevices
+      summary: Daftar token perangkat milik pemanggil
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Daftar perangkat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceList"
+    post:
+      tags: [devices]
+      operationId: postDevice
+      summary: Buat token perangkat baru
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCreateRequest"
+      responses:
+        "201":
+          description: Token dibuat; token hanya tampil sekali
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedDevice"
+        "422":
+          description: Nama, platform, atau scope tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/devices/{device_id}:
+    delete:
+      tags: [devices]
+      operationId: deleteDevice
+      summary: Cabut token perangkat
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Token dicabut
+        "404":
+          description: Perangkat tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/budgets:
     get:
       tags: [budgets]
@@ -2909,9 +2973,11 @@ components:
     MemberCreateRequest:
       type: object
       additionalProperties: false
-      required: [user_public_id]
       properties:
         user_public_id:
+          type: string
+          minLength: 1
+        username:
           type: string
           minLength: 1
         role:
@@ -2937,6 +3003,62 @@ components:
       properties:
         error:
           $ref: "#/components/schemas/Error"
+    Device:
+      type: object
+      additionalProperties: false
+      required: [public_id, name, platform, scopes, created_at, last_used_at, revoked_at]
+      properties:
+        public_id:
+          type: string
+        name:
+          type: string
+        platform:
+          type: string
+          enum: [web, desktop, android, ios, cli]
+        scopes:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+        last_used_at:
+          type: [string, "null"]
+        revoked_at:
+          type: [string, "null"]
+    DeviceList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Device"
+    DeviceCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, platform]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        platform:
+          type: string
+          enum: [web, desktop, android, ios, cli]
+        scopes:
+          type: array
+          items:
+            type: string
+    CreatedDevice:
+      type: object
+      additionalProperties: false
+      required: [token, device]
+      properties:
+        token:
+          type: string
+        device:
+          $ref: "#/components/schemas/Device"
     MonthTarget:
       type: object
       additionalProperties: false

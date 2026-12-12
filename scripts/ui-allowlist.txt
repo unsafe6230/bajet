@@ -1,0 +1,4 @@
+# Exceptions for scripts/check-ui.sh: "path|regex|reason".
+#
+# Empty for interactive tags on purpose. The only entries allowed here are
+# non-interactive elements Nuxt UI does not provide, and each one names why.

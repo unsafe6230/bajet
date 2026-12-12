@@ -142,14 +142,14 @@ func (r *SQLRepository) Update(
 func (r *SQLRepository) AddMember(
 	ctx context.Context,
 	budgetID int64,
-	userPublicID, role string,
+	userRef, role string,
 	at time.Time,
 ) error {
 	affected, err := r.queries.AddBudgetMember(ctx, budgetsqlc.AddBudgetMemberParams{
-		BudgetID:     budgetID,
-		Role:         role,
-		CreatedAt:    sqltime.Format(at),
-		UserPublicID: userPublicID,
+		BudgetID:  budgetID,
+		Role:      role,
+		CreatedAt: sqltime.Format(at),
+		UserRef:   userRef,
 	})
 	if err != nil {
 		return err

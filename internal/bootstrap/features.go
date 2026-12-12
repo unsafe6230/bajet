@@ -58,6 +58,9 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	a.payees = payees.NewHandler(payeeService, a.log)
 	a.transactions = transactions.NewHandler(transactionService, a.log)
 	a.schedules = schedules.NewHandler(scheduleService, a.log)
+	if dependencies.Devices != nil {
+		a.deviceTokens = apitoken.NewHandler(dependencies.Devices, a.log)
+	}
 	a.scopes = budgetService
 	a.accounts = userService
 }

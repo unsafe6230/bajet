@@ -64,5 +64,8 @@ export async function requestJson<T>(path: string, schema: z.ZodType<T>, options
   if (!response.ok) {
     throw failure(response.status, payload);
   }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return schema.parse(payload);
 }

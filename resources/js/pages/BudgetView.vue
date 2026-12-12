@@ -1,25 +1,822 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { useToast } from "@nuxt/ui/composables/useToast";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { z } from "zod";
 
+import CategoryPanel from "@/components/budget/CategoryPanel.vue";
+import InlineAmount from "@/components/budget/InlineAmount.vue";
+import { useShortcuts } from "@/composables/useShortcuts";
+import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
+import type { MonthCategory, MonthView } from "@/lib/contracts/budget";
+import { currentMonth, monthLabel, monthName, shiftMonth } from "@/lib/dates";
+import { icons } from "@/lib/icons";
+import { formatAmountInput, formatMinor, formatMoney, minorFromWire, minorToWire, parseAmountInput } from "@/lib/money";
+import {
+  useAssignmentMutation,
+  useBulkAssignmentMutation,
+  useBudgetsQuery,
+  useMonthQuery,
+  useMoveMutation,
+  useSnoozeMutation,
+  useTargetMutation,
+} from "@/queries/budget";
+import { useTransactionsQuery } from "@/queries/ledger";
 
-const props = defineProps<{ month: string }>();
+type Filter = "all" | "under" | "left" | "over" | "skipped";
 
-const label = computed(() => {
-  const [year, month] = props.month.split("-");
-  return `${month ?? ""}/${year ?? ""}`;
+interface BudgetRow {
+  id: string;
+  name: string;
+  assigned: string;
+  activity: string;
+  available: string;
+  target: MonthView["groups"][number]["categories"][number]["target"];
+  snoozed: boolean;
+  category: MonthCategory | null;
+  children: BudgetRow[];
+}
+
+interface BudgetColumn {
+  id: string;
+  header: string;
+  accessorKey?: string;
+  meta?: { class?: { th?: string; td?: string } };
+}
+
+const filters = computed(() => [
+  { value: "all", label: t("budget.filterAll") },
+  { value: "under", label: t("budget.filterUnder") },
+  { value: "left", label: t("budget.filterLeft") },
+  { value: "over", label: t("budget.filterOver") },
+  { value: "skipped", label: t("budget.filterSkipped") },
+]);
+
+const columns: BudgetColumn[] = [
+  { id: "name", header: t("budget.group"), accessorKey: "name" },
+  { id: "assigned", header: t("budget.columnAssigned"), meta: { class: { th: "text-right", td: "text-right" } } },
+  {
+    id: "activity",
+    header: t("budget.columnActivity"),
+    meta: { class: { th: "hidden text-right sm:table-cell", td: "hidden text-right sm:table-cell" } },
+  },
+  { id: "available", header: t("budget.columnAvailable"), meta: { class: { th: "text-right", td: "text-right" } } },
+  { id: "actions", header: "", meta: { class: { th: "w-10", td: "w-10" } } },
+];
+
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
+const budgets = useBudgetsQuery();
+const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
+const month = computed(() => String(route.params.month));
+const view = useMonthQuery(budgetId, month);
+const assignment = useAssignmentMutation();
+const bulkAssignment = useBulkAssignmentMutation();
+const movement = useMoveMutation();
+const snooze = useSnoozeMutation();
+const target = useTargetMutation();
+
+const expanded = ref<Record<string, boolean>>({});
+const isDesktop = ref(false);
+const isWide = ref(false);
+const selectedId = ref<string | null>(null);
+
+const filter = computed<Filter>({
+  get() {
+    const value = String(route.query.filter ?? "all");
+    return filters.value.some((entry) => entry.value === value) ? (value as Filter) : "all";
+  },
+  set(value) {
+    void router.replace({
+      query: value === "all" ? { ...route.query, filter: undefined } : { ...route.query, filter: value },
+    });
+  },
 });
+
+const categories = computed<MonthCategory[]>(() =>
+  (view.data.value?.groups ?? []).flatMap((group) => group.categories),
+);
+
+const selected = computed(() => categories.value.find((category) => category.id === selectedId.value) ?? null);
+
+function statusOf(category: MonthCategory): Filter {
+  if (category.target?.snoozed) {
+    return "skipped";
+  }
+  const available = minorFromWire(category.available_minor);
+  if (available < 0) {
+    return "over";
+  }
+  if (category.target && minorFromWire(category.target.underfunded_minor) > 0) {
+    return "under";
+  }
+  return available > 0 ? "left" : "all";
+}
+
+function matches(category: MonthCategory): boolean {
+  return filter.value === "all" || statusOf(category) === filter.value;
+}
+
+function sumOf(items: MonthCategory[], field: "assigned_minor" | "activity_minor" | "available_minor"): string {
+  return minorToWire(items.reduce((total, category) => total + minorFromWire(category[field]), 0));
+}
+
+const rows = computed<BudgetRow[]>(() => {
+  const groups = view.data.value?.groups ?? [];
+  return groups
+    .map((group) => ({ group, categories: group.categories.filter(matches) }))
+    .filter((entry) => entry.categories.length > 0)
+    .map((entry) => ({
+      id: entry.group.id,
+      name: entry.group.name,
+      assigned: sumOf(entry.categories, "assigned_minor"),
+      activity: sumOf(entry.categories, "activity_minor"),
+      available: sumOf(entry.categories, "available_minor"),
+      target: null,
+      snoozed: false,
+      category: null,
+      children: entry.categories.map((category) => ({
+        id: category.id,
+        name: category.name,
+        assigned: category.assigned_minor,
+        activity: category.activity_minor,
+        available: category.available_minor,
+        target: category.target,
+        snoozed: category.target?.snoozed ?? false,
+        category,
+        children: [],
+      })),
+    }));
+});
+
+const visibleCategories = computed(() =>
+  rows.value.flatMap((row) =>
+    row.children.filter((child) => child.category).map((child) => child.category as MonthCategory),
+  ),
+);
+
+watch(
+  rows,
+  (value) => {
+    const next: Record<string, boolean> = {};
+    for (const row of value) {
+      next[row.id] = expanded.value[row.id] ?? true;
+    }
+    expanded.value = next;
+  },
+  { immediate: true },
+);
+
+const recent = useTransactionsQuery(
+  budgetId,
+  computed(() => ({ category: selectedId.value ?? "", month: month.value, page: 1 })),
+);
+const recentItems = computed(() => (recent.data.value?.items ?? []).slice(0, 5));
+
+const rtaMinor = computed(() => minorFromWire(view.data.value?.rta_minor ?? "0.00"));
+const rta = computed(() => formatMoney(view.data.value?.rta_minor ?? "0.00"));
+const hasBudget = computed(() => budgetId.value.length > 0);
+
+function rowId(row: BudgetRow): string {
+  return row.id;
+}
+
+function subRows(row: BudgetRow): BudgetRow[] {
+  return row.children;
+}
+
+function absolute(wire: string): string {
+  return formatMinor(Math.abs(minorFromWire(wire)));
+}
+
+function assignRow(row: { original: BudgetRow }, minor: number): void {
+  if (row.original.category) {
+    assign(row.original.category, minor);
+  }
+}
+
+function selectRow(_event: Event, row: { original: BudgetRow }): void {
+  if (row.original.category) {
+    selectedId.value = row.original.category.id;
+  }
+}
+
+function moveSelection(delta: number): void {
+  if (visibleCategories.value.length === 0) {
+    return;
+  }
+  const currentIndex = visibleCategories.value.findIndex((category) => category.id === selectedId.value);
+  const nextIndex = Math.min(Math.max(currentIndex + delta, 0), visibleCategories.value.length - 1);
+  selectedId.value = visibleCategories.value[nextIndex]?.id ?? null;
+}
+
+function goMonth(delta: number): void {
+  void router.push(`/budget/${shiftMonth(month.value, delta)}`);
+}
+
+function goToMonth(value: string): void {
+  void router.push(`/budget/${value}`);
+}
+
+function openActiveRowMenu(event: KeyboardEvent): void {
+  if (event.key !== "Enter") {
+    return;
+  }
+  const target = event.target as HTMLElement | null;
+  if (!target || target.closest("button, input, a, [contenteditable]")) {
+    return;
+  }
+  const trigger = target.closest("tr")?.querySelector<HTMLButtonElement>("[data-row-actions]");
+  if (!trigger) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  trigger.click();
+}
+
+const monthMenuItems = computed(() => {
+  const [yearPart, monthPart] = month.value.split("-");
+  const year = Number(yearPart);
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const value = `${yearPart}-${String(index + 1).padStart(2, "0")}`;
+    return {
+      label: monthName(value),
+      icon: value === month.value ? icons.check : undefined,
+      onSelect: () => goToMonth(value),
+    };
+  });
+  return [
+    months,
+    [
+      { label: String(year - 1), icon: icons.previous, onSelect: () => goToMonth(`${year - 1}-${monthPart}`) },
+      { label: String(year + 1), icon: icons.next, onSelect: () => goToMonth(`${year + 1}-${monthPart}`) },
+    ],
+    [{ label: t("budget.monthThis"), icon: icons.calendar, onSelect: () => goToMonth(currentMonth()) }],
+  ];
+});
+
+function assign(category: MonthCategory, minor: number): void {
+  assignment.mutate({ budgetId: budgetId.value, month: month.value, categoryId: category.id, amountMinor: minor });
+}
+
+function assignSelected(minor: number): void {
+  if (selected.value) {
+    assign(selected.value, minor);
+  }
+}
+
+function snoozeSelected(): void {
+  if (selected.value) {
+    toggleSnooze(selected.value);
+  }
+}
+
+function moveSelected(): void {
+  if (selected.value) {
+    openMove(selected.value.id);
+  }
+}
+
+function targetSelected(): void {
+  if (selected.value) {
+    openTarget(selected.value);
+  }
+}
+
+function toggleSnooze(category: MonthCategory): void {
+  snooze.mutate({
+    budgetId: budgetId.value,
+    month: month.value,
+    categoryId: category.id,
+    snoozed: !category.target?.snoozed,
+  });
+}
+
+const assignOpen = ref(false);
+const assignDrafts = ref<Record<string, string>>({});
+
+const underfunded = computed(() =>
+  categories.value
+    .filter(
+      (category) => category.target && minorFromWire(category.target.underfunded_minor) > 0 && !category.target.snoozed,
+    )
+    .map((category) => ({ category, underfundedMinor: minorFromWire(category.target?.underfunded_minor ?? "0.00") })),
+);
+
+function fillDrafts(): void {
+  assignDrafts.value = Object.fromEntries(
+    underfunded.value.map((entry) => [entry.category.id, formatAmountInput(entry.underfundedMinor)]),
+  );
+}
+
+function openAssign(): void {
+  fillDrafts();
+  assignOpen.value = true;
+}
+
+function submitAssign(): void {
+  const items = underfunded.value.flatMap((entry) => {
+    const parsed = parseAmountInput(assignDrafts.value[entry.category.id] ?? "");
+    const original = minorFromWire(entry.category.assigned_minor);
+    return parsed === null ? [] : [{ categoryId: entry.category.id, amountMinor: original + parsed }];
+  });
+  if (items.length === 0) {
+    assignOpen.value = false;
+    return;
+  }
+  bulkAssignment.mutate(
+    { budgetId: budgetId.value, month: month.value, items },
+    { onSuccess: () => (assignOpen.value = false) },
+  );
+}
+
+const moveSchema = z.object({
+  from: z.string().min(1, t("budget.moveSelect")),
+  to: z.string().min(1, t("budget.moveSelect")),
+  amount: z.string().min(1, t("budget.amountRequired")),
+});
+
+const moveOpen = ref(false);
+const moveState = ref({ from: "", to: "", amount: "" });
+
+const categoryOptions = computed(() =>
+  categories.value.map((category) => ({ label: category.name, value: category.id })),
+);
+
+function openMove(fromId?: string): void {
+  moveState.value = {
+    from: fromId ?? selectedId.value ?? categories.value[0]?.id ?? "",
+    to: categories.value.find((category) => category.id !== (fromId ?? selectedId.value))?.id ?? "",
+    amount: "",
+  };
+  moveOpen.value = true;
+}
+
+function submitMove(): void {
+  const parsed = parseAmountInput(moveState.value.amount);
+  if (parsed === null || parsed <= 0 || moveState.value.from === moveState.value.to) {
+    toast.add({ title: t("budget.moveInvalid"), color: "error", duration: 4000 });
+    return;
+  }
+  movement.mutate(
+    {
+      budgetId: budgetId.value,
+      month: month.value,
+      fromCategoryId: moveState.value.from,
+      toCategoryId: moveState.value.to,
+      amountMinor: parsed,
+    },
+    { onSuccess: () => (moveOpen.value = false) },
+  );
+}
+
+const targetSchema = z.object({
+  cadence: z.string().min(1),
+  behavior: z.string().min(1),
+  amount: z.string().min(1, t("budget.amountRequired")),
+});
+
+const targetOpen = ref(false);
+const targetState = ref({ cadence: "monthly", behavior: "set_aside", amount: "" });
+
+const cadenceOptions = computed(() => [
+  { label: t("budget.cadenceMonthly"), value: "monthly" },
+  { label: t("budget.cadenceWeekly"), value: "weekly" },
+  { label: t("budget.cadenceYearly"), value: "yearly" },
+  { label: t("budget.cadenceCustom"), value: "custom" },
+  { label: t("budget.cadenceByDate"), value: "by_date" },
+]);
+
+const behaviorOptions = computed(() => [
+  { label: t("budget.behaviorSetAside"), value: "set_aside" },
+  { label: t("budget.behaviorRefill"), value: "refill" },
+  { label: t("budget.behaviorHaveBalance"), value: "have_balance" },
+]);
+
+function openTarget(category: MonthCategory): void {
+  selectedId.value = category.id;
+  targetState.value = {
+    cadence: category.target?.cadence ?? "monthly",
+    behavior: category.target?.behavior ?? "set_aside",
+    amount: formatAmountInput(minorFromWire(category.target?.amount_minor ?? "0.00")),
+  };
+  targetOpen.value = true;
+}
+
+function submitTarget(): void {
+  const parsed = parseAmountInput(targetState.value.amount);
+  if (parsed === null || parsed <= 0 || selectedId.value === null) {
+    return;
+  }
+  target.mutate(
+    {
+      budgetId: budgetId.value,
+      categoryId: selectedId.value,
+      cadence: targetState.value.cadence,
+      behavior: targetState.value.behavior,
+      amountMinor: parsed,
+    },
+    { onSuccess: () => (targetOpen.value = false) },
+  );
+}
+
+watch(month, () => {
+  selectedId.value = null;
+});
+
+const desktopQuery = window.matchMedia("(min-width: 1024px)");
+const wideQuery = window.matchMedia("(min-width: 768px)");
+
+function syncDesktop(): void {
+  isDesktop.value = desktopQuery.matches;
+  isWide.value = wideQuery.matches;
+}
+
+onMounted(() => {
+  syncDesktop();
+  desktopQuery.addEventListener("change", syncDesktop);
+  wideQuery.addEventListener("change", syncDesktop);
+});
+
+onUnmounted(() => {
+  desktopQuery.removeEventListener("change", syncDesktop);
+  wideQuery.removeEventListener("change", syncDesktop);
+});
+
+useShortcuts({
+  search: () => router.push("/transactions"),
+  add: () => router.push("/transactions"),
+  next: () => moveSelection(1),
+  previous: () => moveSelection(-1),
+  escape: () => {
+    selectedId.value = null;
+  },
+});
+
+function rowMenuFor(row: BudgetRow) {
+  return [
+    { label: t("budget.move"), icon: icons.move, onSelect: () => openMove(row.id) },
+    {
+      label: t("budget.plan"),
+      icon: icons.preferences,
+      onSelect: () => (row.category ? openTarget(row.category) : undefined),
+    },
+    {
+      label: t("budget.snooze"),
+      icon: icons.snooze,
+      onSelect: () => (row.category ? toggleSnooze(row.category) : undefined),
+    },
+  ];
+}
+
+function selectChild(row: BudgetRow): void {
+  if (row.category) {
+    selectedId.value = row.category.id;
+  }
+}
 </script>
 
 <template>
-  <AppLayout>
-    <header class="mb-8">
-      <p class="text-muted text-sm">Anggaran</p>
-      <h1 class="text-highlighted text-2xl font-semibold tracking-tight">{{ label }}</h1>
-    </header>
-    <section class="border-default rounded-lg border border-dashed p-8 text-center">
-      <p class="text-highlighted font-medium">Belum ada data</p>
-      <p class="text-muted mt-1 text-sm">Pos dan transaksi bulan ini akan muncul di sini.</p>
-    </section>
+  <AppLayout :title="monthLabel(month)">
+    <template #toolbar>
+      <UDashboardToolbar class="flex-wrap">
+        <template #left>
+          <div class="flex flex-wrap items-center gap-2">
+            <UButtonGroup>
+              <UButton
+                :icon="icons.previous"
+                color="neutral"
+                variant="outline"
+                :aria-label="t('budget.monthPrev')"
+                @click="goMonth(-1)" />
+              <UDropdownMenu :items="monthMenuItems" :content="{ align: 'start' }">
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  :label="monthLabel(month)"
+                  :trailing-icon="icons.chevronDown"
+                  :aria-label="t('budget.pickMonth')" />
+              </UDropdownMenu>
+              <UButton
+                :icon="icons.next"
+                color="neutral"
+                variant="outline"
+                :aria-label="t('budget.monthNext')"
+                @click="goMonth(1)" />
+            </UButtonGroup>
+            <UTabs
+              :items="filters"
+              :model-value="filter"
+              :content="false"
+              size="sm"
+              :aria-label="t('budget.filterAria')"
+              @update:model-value="(value: string | number) => (filter = String(value) as Filter)" />
+          </div>
+        </template>
+        <template #right>
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="text-sm" aria-live="polite" :aria-label="t('budget.ariaTotal', { amount: rta })">
+              <span class="text-muted">{{ t("budget.rta") }}</span>
+              <span class="ml-2 font-medium tabular-nums" :class="rtaMinor < 0 ? 'text-error' : 'text-highlighted'">{{
+                rta
+              }}</span>
+            </p>
+            <UButton
+              :label="t('budget.assign')"
+              :icon="icons.add"
+              :disabled="!hasBudget || underfunded.length === 0"
+              @click="openAssign" />
+          </div>
+        </template>
+      </UDashboardToolbar>
+    </template>
+
+    <div class="grid gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div v-if="isWide" class="min-w-0 overflow-x-auto" @keydown.capture="openActiveRowMenu">
+        <UTable
+          v-model:expanded="expanded"
+          :data="rows"
+          :columns="columns"
+          :loading="view.isPending.value"
+          :get-row-id="rowId"
+          :get-sub-rows="subRows"
+          :on-select="selectRow"
+          :empty="t('common.empty')"
+          :ui="{ td: 'px-3 py-2 empty:hidden', th: 'px-3' }">
+          <template #name-cell="{ row }">
+            <div class="flex items-center gap-2">
+              <UButton
+                v-if="row.original.children.length > 0"
+                :icon="icons.next"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('budget.toggleGroup', { name: row.original.name })"
+                :class="row.getIsExpanded() ? 'rotate-90' : ''"
+                @click="row.toggleExpanded()" />
+              <span :class="row.original.children.length > 0 ? 'text-highlighted font-medium' : 'text-default'">
+                {{ row.original.name }}
+              </span>
+              <UBadge
+                v-if="row.original.snoozed"
+                color="warning"
+                variant="subtle"
+                size="sm"
+                :label="t('budget.snoozed')" />
+              <UBadge
+                v-else-if="row.original.target"
+                color="neutral"
+                variant="subtle"
+                size="sm"
+                :label="formatMoney(row.original.target.amount_minor)" />
+            </div>
+          </template>
+
+          <template #assigned-cell="{ row }">
+            <span v-if="!row.original.category" class="tabular-nums">{{ formatMoney(row.original.assigned) }}</span>
+            <InlineAmount
+              v-else
+              :value="row.original.category.assigned_minor"
+              :label="`${t('budget.columnAssigned')} ${row.original.name}`"
+              @save="(minor: number) => assignRow(row, minor)" />
+          </template>
+
+          <template #activity-cell="{ row }">
+            <span class="tabular-nums" :class="!row.original.category ? 'text-highlighted font-medium' : 'text-muted'">
+              {{ formatMoney(row.original.activity) }}
+            </span>
+          </template>
+
+          <template #available-cell="{ row }">
+            <div class="flex flex-col items-end gap-1">
+              <span
+                class="tabular-nums"
+                :class="minorFromWire(row.original.available) < 0 ? 'text-error font-medium' : 'text-highlighted'">
+                {{ formatMoney(row.original.available) }}
+              </span>
+              <UBadge
+                v-if="minorFromWire(row.original.available) < 0"
+                color="error"
+                variant="subtle"
+                size="sm"
+                :label="t('budget.statusOver', { amount: absolute(row.original.available) })" />
+              <UBadge
+                v-else-if="row.original.target && minorFromWire(row.original.target.underfunded_minor) > 0"
+                color="warning"
+                variant="subtle"
+                size="sm"
+                :label="t('budget.statusUnder', { amount: formatMoney(row.original.target.underfunded_minor) })" />
+              <UIcon
+                v-else-if="row.original.target"
+                :name="icons.check"
+                class="text-success size-4"
+                :aria-label="t('budget.statusFull')" />
+            </div>
+          </template>
+
+          <template #actions-cell="{ row }">
+            <UDropdownMenu v-if="row.original.category" :items="rowMenuFor(row.original)" :content="{ align: 'end' }">
+              <UButton
+                :icon="icons.more"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                data-row-actions
+                :aria-label="t('budget.actionsFor', { name: row.original.name })" />
+            </UDropdownMenu>
+          </template>
+        </UTable>
+      </div>
+
+      <div v-else class="min-w-0 space-y-3">
+        <UCard v-for="group in rows" :key="group.id">
+          <div class="flex items-baseline justify-between gap-2">
+            <h2 class="text-highlighted text-sm font-medium">{{ group.name }}</h2>
+            <span
+              class="text-sm font-medium tabular-nums"
+              :class="minorFromWire(group.available) < 0 ? 'text-error' : 'text-highlighted'">
+              {{ formatMoney(group.available) }}
+            </span>
+          </div>
+
+          <ul class="divide-default mt-2 divide-y">
+            <li v-for="row in group.children" :key="row.id" class="flex items-start justify-between gap-3 py-3">
+              <div class="min-w-0">
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  class="max-w-full justify-start px-0"
+                  :label="row.name"
+                  @click="selectChild(row)" />
+                <p class="text-muted mt-1 text-xs">
+                  {{ t("budget.columnAssigned") }}
+                  <span class="whitespace-nowrap tabular-nums">{{ formatMoney(row.assigned) }}</span>
+                  · {{ t("budget.columnActivity") }}
+                  <span class="whitespace-nowrap tabular-nums">{{ formatMoney(row.activity) }}</span>
+                </p>
+              </div>
+
+              <div class="flex shrink-0 flex-col items-end gap-1">
+                <span
+                  class="text-base tabular-nums"
+                  :class="minorFromWire(row.available) < 0 ? 'text-error font-medium' : 'text-highlighted'">
+                  {{ formatMoney(row.available) }}
+                </span>
+                <UBadge v-if="row.snoozed" color="warning" variant="subtle" size="sm" :label="t('budget.snoozed')" />
+                <UBadge
+                  v-else-if="minorFromWire(row.available) < 0"
+                  color="error"
+                  variant="subtle"
+                  size="sm"
+                  :label="t('budget.statusOver', { amount: absolute(row.available) })" />
+                <UBadge
+                  v-else-if="row.target && minorFromWire(row.target.underfunded_minor) > 0"
+                  color="warning"
+                  variant="subtle"
+                  size="sm"
+                  :label="t('budget.statusUnder', { amount: formatMoney(row.target.underfunded_minor) })" />
+              </div>
+
+              <UDropdownMenu :items="rowMenuFor(row)" :content="{ align: 'end' }">
+                <UButton
+                  :icon="icons.more"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="t('budget.actionsFor', { name: row.name })" />
+              </UDropdownMenu>
+            </li>
+          </ul>
+        </UCard>
+        <UEmpty v-if="rows.length === 0" :title="t('common.empty')" :icon="icons.empty" />
+      </div>
+
+      <aside v-if="isDesktop" class="hidden lg:block">
+        <CategoryPanel
+          v-if="selected"
+          :category="selected"
+          :transactions="recentItems"
+          @assign="assignSelected"
+          @snooze="snoozeSelected"
+          @move="moveSelected"
+          @target="targetSelected" />
+        <UEmpty v-else :title="t('budget.panelEmpty')" :icon="icons.target" />
+      </aside>
+    </div>
+
+    <USlideover
+      :open="!isDesktop && selected !== null"
+      :title="selected?.name ?? t('budget.panelTitle')"
+      @update:open="
+        (value: boolean) => {
+          if (!value) selectedId = null;
+        }
+      ">
+      <template #body>
+        <CategoryPanel
+          v-if="selected"
+          :category="selected"
+          :transactions="recentItems"
+          @assign="assignSelected"
+          @snooze="snoozeSelected"
+          @move="moveSelected"
+          @target="targetSelected" />
+      </template>
+    </USlideover>
+
+    <UModal v-model:open="assignOpen" :title="t('budget.assignTitle')" :dismissible="false">
+      <template #body>
+        <UEmpty v-if="underfunded.length === 0" :title="t('budget.assignEmpty')" :icon="icons.check" size="sm" />
+        <UFormField
+          v-for="entry in underfunded"
+          :key="entry.category.id"
+          :label="entry.category.name"
+          :hint="t('budget.statusUnder', { amount: formatMinor(entry.underfundedMinor) })">
+          <UInput
+            v-model="assignDrafts[entry.category.id]"
+            inputmode="decimal"
+            class="w-full text-right tabular-nums" />
+        </UFormField>
+      </template>
+      <template #footer>
+        <div class="flex w-full items-center justify-between gap-2">
+          <UButton color="neutral" variant="outline" :label="t('budget.fillAll')" @click="fillDrafts" />
+          <div class="flex gap-2">
+            <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="assignOpen = false" />
+            <UButton :label="t('common.save')" @click="submitAssign" />
+          </div>
+        </div>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="moveOpen" :title="t('budget.moveTitle')" :dismissible="false">
+      <template #body>
+        <UForm :schema="moveSchema" :state="moveState" class="space-y-4" @submit="submitMove">
+          <UFormField :label="t('budget.moveFrom')" name="from" required>
+            <USelectMenu
+              v-model="moveState.from"
+              :items="categoryOptions"
+              label-key="label"
+              value-key="value"
+              search-input
+              class="w-full" />
+          </UFormField>
+          <UFormField :label="t('budget.moveTo')" name="to" required>
+            <USelectMenu
+              v-model="moveState.to"
+              :items="categoryOptions"
+              label-key="label"
+              value-key="value"
+              search-input
+              class="w-full" />
+          </UFormField>
+          <UFormField :label="t('common.amount')" name="amount" required>
+            <UInput v-model="moveState.amount" inputmode="decimal" class="w-full text-right tabular-nums" />
+          </UFormField>
+        </UForm>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="moveOpen = false" />
+          <UButton :label="t('budget.move')" :loading="movement.isPending.value" @click="submitMove" />
+        </div>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="targetOpen" :title="t('budget.planTitle')" :dismissible="false">
+      <template #body>
+        <UForm :schema="targetSchema" :state="targetState" class="space-y-4" @submit="submitTarget">
+          <UFormField :label="t('budget.planCadence')" name="cadence">
+            <USelectMenu
+              v-model="targetState.cadence"
+              :items="cadenceOptions"
+              label-key="label"
+              value-key="value"
+              class="w-full" />
+          </UFormField>
+          <UFormField :label="t('budget.planBehavior')" name="behavior">
+            <USelectMenu
+              v-model="targetState.behavior"
+              :items="behaviorOptions"
+              label-key="label"
+              value-key="value"
+              class="w-full" />
+          </UFormField>
+          <UFormField :label="t('settings.targetAmount')" name="amount" required>
+            <UInput v-model="targetState.amount" inputmode="decimal" class="w-full text-right tabular-nums" />
+          </UFormField>
+        </UForm>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="targetOpen = false" />
+          <UButton :label="t('common.save')" :loading="target.isPending.value" @click="submitTarget" />
+        </div>
+      </template>
+    </UModal>
   </AppLayout>
 </template>
