@@ -30,6 +30,12 @@ type Repository interface {
 	) (Reconciliation, error)
 	SetAdjustment(ctx context.Context, reconciliationID int64, transactionPublicID string) error
 	AdjustmentCategory(ctx context.Context, budgetID int64, at time.Time) (int64, error)
+	EnsurePaymentCategory(
+		ctx context.Context,
+		budgetID, accountID int64,
+		name string,
+		at time.Time,
+	) (int64, error)
 	CreateAdjustment(
 		ctx context.Context,
 		budgetID, accountID, categoryID, userID int64,

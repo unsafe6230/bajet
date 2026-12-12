@@ -10,20 +10,6 @@ import (
 	"bajet/internal/platform/money"
 )
 
-type Account struct {
-	ID                  int64
-	PublicID            string
-	BudgetID            int64
-	Name                string
-	Kind                string
-	OpeningBalanceMinor money.Amount
-	IsOnBudget          int64
-	IsClosed            int64
-	SortOrder           int64
-	CreatedAt           string
-	UpdatedAt           string
-}
-
 type Reconciliation struct {
 	ID                      int64
 	PublicID                string

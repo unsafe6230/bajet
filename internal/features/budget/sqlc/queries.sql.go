@@ -7,6 +7,9 @@ package budgetsqlc
 
 import (
 	"context"
+	"database/sql"
+
+	"bajet/internal/platform/money"
 )
 
 const addBudgetMember = `-- name: AddBudgetMember :execrows
@@ -60,6 +63,50 @@ func (q *Queries) AddBudgetMemberByUserID(ctx context.Context, arg AddBudgetMemb
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const assignmentAmount = `-- name: AssignmentAmount :one
+SELECT amount_minor FROM budget_assignments
+WHERE budget_id = ?1
+  AND month = ?2
+  AND category_id = ?3
+`
+
+type AssignmentAmountParams struct {
+	BudgetID   int64
+	Month      string
+	CategoryID int64
+}
+
+func (q *Queries) AssignmentAmount(ctx context.Context, arg AssignmentAmountParams) (money.Amount, error) {
+	row := q.queryRow(ctx, q.assignmentAmountStmt, assignmentAmount, arg.BudgetID, arg.Month, arg.CategoryID)
+	var amount_minor money.Amount
+	err := row.Scan(&amount_minor)
+	return amount_minor, err
+}
+
+const categoryRef = `-- name: CategoryRef :one
+SELECT id, public_id FROM categories
+WHERE budget_id = ?1
+  AND public_id = ?2
+  AND is_deleted = 0
+`
+
+type CategoryRefParams struct {
+	BudgetID int64
+	PublicID string
+}
+
+type CategoryRefRow struct {
+	ID       int64
+	PublicID string
+}
+
+func (q *Queries) CategoryRef(ctx context.Context, arg CategoryRefParams) (CategoryRefRow, error) {
+	row := q.queryRow(ctx, q.categoryRefStmt, categoryRef, arg.BudgetID, arg.PublicID)
+	var i CategoryRefRow
+	err := row.Scan(&i.ID, &i.PublicID)
+	return i, err
 }
 
 const countBudgetOwners = `-- name: CountBudgetOwners :one
@@ -137,6 +184,105 @@ func (q *Queries) CreateBudget(ctx context.Context, arg CreateBudgetParams) (Cre
 	return i, err
 }
 
+const createTarget = `-- name: CreateTarget :exec
+INSERT INTO category_targets (category_id, cadence, behavior, amount_minor,
+                              due_day, due_month, due_date, repeat_months,
+                              start_month, end_month, created_at, updated_at)
+VALUES (
+    ?1, ?2, ?3,
+    ?4, ?5, ?6,
+    ?7, ?8, ?9,
+    ?10, ?11, ?12
+)
+`
+
+type CreateTargetParams struct {
+	CategoryID   int64
+	Cadence      string
+	Behavior     string
+	AmountMinor  money.Amount
+	DueDay       sql.NullInt64
+	DueMonth     sql.NullInt64
+	DueDate      sql.NullString
+	RepeatMonths sql.NullInt64
+	StartMonth   sql.NullString
+	EndMonth     sql.NullString
+	CreatedAt    string
+	UpdatedAt    string
+}
+
+func (q *Queries) CreateTarget(ctx context.Context, arg CreateTargetParams) error {
+	_, err := q.exec(ctx, q.createTargetStmt, createTarget,
+		arg.CategoryID,
+		arg.Cadence,
+		arg.Behavior,
+		arg.AmountMinor,
+		arg.DueDay,
+		arg.DueMonth,
+		arg.DueDate,
+		arg.RepeatMonths,
+		arg.StartMonth,
+		arg.EndMonth,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const deleteActiveTarget = `-- name: DeleteActiveTarget :exec
+DELETE FROM category_targets
+WHERE category_id = ?1
+  AND end_month IS NULL
+`
+
+func (q *Queries) DeleteActiveTarget(ctx context.Context, categoryID int64) error {
+	_, err := q.exec(ctx, q.deleteActiveTargetStmt, deleteActiveTarget, categoryID)
+	return err
+}
+
+const deleteAssignment = `-- name: DeleteAssignment :exec
+DELETE FROM budget_assignments
+WHERE budget_id = ?1
+  AND month = ?2
+  AND category_id = ?3
+`
+
+type DeleteAssignmentParams struct {
+	BudgetID   int64
+	Month      string
+	CategoryID int64
+}
+
+func (q *Queries) DeleteAssignment(ctx context.Context, arg DeleteAssignmentParams) error {
+	_, err := q.exec(ctx, q.deleteAssignmentStmt, deleteAssignment, arg.BudgetID, arg.Month, arg.CategoryID)
+	return err
+}
+
+const deleteSnooze = `-- name: DeleteSnooze :exec
+DELETE FROM target_snoozes
+WHERE category_id = ?1
+  AND month = ?2
+`
+
+type DeleteSnoozeParams struct {
+	CategoryID int64
+	Month      string
+}
+
+func (q *Queries) DeleteSnooze(ctx context.Context, arg DeleteSnoozeParams) error {
+	_, err := q.exec(ctx, q.deleteSnoozeStmt, deleteSnooze, arg.CategoryID, arg.Month)
+	return err
+}
+
+const deleteTargets = `-- name: DeleteTargets :exec
+DELETE FROM category_targets WHERE category_id = ?1
+`
+
+func (q *Queries) DeleteTargets(ctx context.Context, categoryID int64) error {
+	_, err := q.exec(ctx, q.deleteTargetsStmt, deleteTargets, categoryID)
+	return err
+}
+
 const getBudgetByPublicID = `-- name: GetBudgetByPublicID :one
 SELECT id, public_id, name, currency, timezone, first_month, created_at, updated_at
 FROM budgets
@@ -195,6 +341,23 @@ func (q *Queries) GetMembership(ctx context.Context, arg GetMembershipParams) (G
 	var i GetMembershipRow
 	err := row.Scan(&i.ID, &i.PublicID, &i.Role)
 	return i, err
+}
+
+const insertSnooze = `-- name: InsertSnooze :exec
+INSERT INTO target_snoozes (category_id, month, created_at)
+VALUES (?1, ?2, ?3)
+ON CONFLICT (category_id, month) DO NOTHING
+`
+
+type InsertSnoozeParams struct {
+	CategoryID int64
+	Month      string
+	CreatedAt  string
+}
+
+func (q *Queries) InsertSnooze(ctx context.Context, arg InsertSnoozeParams) error {
+	_, err := q.exec(ctx, q.insertSnoozeStmt, insertSnooze, arg.CategoryID, arg.Month, arg.CreatedAt)
+	return err
 }
 
 const listBudgetMembers = `-- name: ListBudgetMembers :many
@@ -296,6 +459,473 @@ func (q *Queries) ListBudgetsForMember(ctx context.Context, userID int64) ([]Lis
 	return items, nil
 }
 
+const listTargets = `-- name: ListTargets :many
+SELECT t.id, t.category_id, c.public_id AS category_public_id, t.cadence, t.behavior,
+       t.amount_minor, t.due_day, t.due_month, t.due_date, t.repeat_months,
+       t.start_month, t.end_month, t.created_at, t.updated_at
+FROM category_targets t
+JOIN categories c ON c.id = t.category_id
+WHERE c.budget_id = ?1
+  AND c.is_deleted = 0
+  AND t.end_month IS NULL
+ORDER BY t.category_id
+`
+
+type ListTargetsRow struct {
+	ID               int64
+	CategoryID       int64
+	CategoryPublicID string
+	Cadence          string
+	Behavior         string
+	AmountMinor      money.Amount
+	DueDay           sql.NullInt64
+	DueMonth         sql.NullInt64
+	DueDate          sql.NullString
+	RepeatMonths     sql.NullInt64
+	StartMonth       sql.NullString
+	EndMonth         sql.NullString
+	CreatedAt        string
+	UpdatedAt        string
+}
+
+func (q *Queries) ListTargets(ctx context.Context, budgetID int64) ([]ListTargetsRow, error) {
+	rows, err := q.query(ctx, q.listTargetsStmt, listTargets, budgetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTargetsRow
+	for rows.Next() {
+		var i ListTargetsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CategoryID,
+			&i.CategoryPublicID,
+			&i.Cadence,
+			&i.Behavior,
+			&i.AmountMinor,
+			&i.DueDay,
+			&i.DueMonth,
+			&i.DueDate,
+			&i.RepeatMonths,
+			&i.StartMonth,
+			&i.EndMonth,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthAccounts = `-- name: MonthAccounts :many
+SELECT id, public_id, name, kind, is_on_budget, opening_balance_minor,
+       payment_category_id
+FROM accounts
+WHERE budget_id = ?1
+ORDER BY sort_order, name
+`
+
+type MonthAccountsRow struct {
+	ID                  int64
+	PublicID            string
+	Name                string
+	Kind                string
+	IsOnBudget          int64
+	OpeningBalanceMinor money.Amount
+	PaymentCategoryID   sql.NullInt64
+}
+
+func (q *Queries) MonthAccounts(ctx context.Context, budgetID int64) ([]MonthAccountsRow, error) {
+	rows, err := q.query(ctx, q.monthAccountsStmt, monthAccounts, budgetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MonthAccountsRow
+	for rows.Next() {
+		var i MonthAccountsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.Name,
+			&i.Kind,
+			&i.IsOnBudget,
+			&i.OpeningBalanceMinor,
+			&i.PaymentCategoryID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthAssignments = `-- name: MonthAssignments :many
+SELECT a.month, a.category_id, a.amount_minor
+FROM budget_assignments a
+JOIN categories c ON c.id = a.category_id
+WHERE a.budget_id = ?1
+  AND a.month <= ?2
+  AND c.is_deleted = 0
+`
+
+type MonthAssignmentsParams struct {
+	BudgetID int64
+	Month    string
+}
+
+type MonthAssignmentsRow struct {
+	Month       string
+	CategoryID  int64
+	AmountMinor money.Amount
+}
+
+func (q *Queries) MonthAssignments(ctx context.Context, arg MonthAssignmentsParams) ([]MonthAssignmentsRow, error) {
+	rows, err := q.query(ctx, q.monthAssignmentsStmt, monthAssignments, arg.BudgetID, arg.Month)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MonthAssignmentsRow
+	for rows.Next() {
+		var i MonthAssignmentsRow
+		if err := rows.Scan(&i.Month, &i.CategoryID, &i.AmountMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthCategories = `-- name: MonthCategories :many
+SELECT id, public_id, group_id, name, sort_order, is_hidden
+FROM categories
+WHERE budget_id = ?1
+  AND is_deleted = 0
+ORDER BY sort_order, id
+`
+
+type MonthCategoriesRow struct {
+	ID        int64
+	PublicID  string
+	GroupID   int64
+	Name      string
+	SortOrder int64
+	IsHidden  int64
+}
+
+func (q *Queries) MonthCategories(ctx context.Context, budgetID int64) ([]MonthCategoriesRow, error) {
+	rows, err := q.query(ctx, q.monthCategoriesStmt, monthCategories, budgetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MonthCategoriesRow
+	for rows.Next() {
+		var i MonthCategoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.GroupID,
+			&i.Name,
+			&i.SortOrder,
+			&i.IsHidden,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthGroups = `-- name: MonthGroups :many
+SELECT id, public_id, name, sort_order, is_hidden
+FROM category_groups
+WHERE budget_id = ?1
+ORDER BY sort_order, id
+`
+
+type MonthGroupsRow struct {
+	ID        int64
+	PublicID  string
+	Name      string
+	SortOrder int64
+	IsHidden  int64
+}
+
+func (q *Queries) MonthGroups(ctx context.Context, budgetID int64) ([]MonthGroupsRow, error) {
+	rows, err := q.query(ctx, q.monthGroupsStmt, monthGroups, budgetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MonthGroupsRow
+	for rows.Next() {
+		var i MonthGroupsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.Name,
+			&i.SortOrder,
+			&i.IsHidden,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthSnoozes = `-- name: MonthSnoozes :many
+SELECT s.category_id, s.month, s.created_at
+FROM target_snoozes s
+JOIN categories c ON c.id = s.category_id
+WHERE c.budget_id = ?1
+  AND s.month <= ?2
+`
+
+type MonthSnoozesParams struct {
+	BudgetID int64
+	Month    string
+}
+
+func (q *Queries) MonthSnoozes(ctx context.Context, arg MonthSnoozesParams) ([]TargetSnooze, error) {
+	rows, err := q.query(ctx, q.monthSnoozesStmt, monthSnoozes, arg.BudgetID, arg.Month)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TargetSnooze
+	for rows.Next() {
+		var i TargetSnooze
+		if err := rows.Scan(&i.CategoryID, &i.Month, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthSplits = `-- name: MonthSplits :many
+SELECT s.transaction_id, s.category_id, s.amount_minor
+FROM transaction_splits s
+JOIN transactions t ON t.id = s.transaction_id
+WHERE t.budget_id = ?1
+  AND t.parent_id IS NULL
+  AND t.deleted_at IS NULL
+  AND substr(t.occurred_on, 1, 7) <= ?2
+`
+
+type MonthSplitsParams struct {
+	BudgetID int64
+	Month    string
+}
+
+type MonthSplitsRow struct {
+	TransactionID int64
+	CategoryID    int64
+	AmountMinor   money.Amount
+}
+
+func (q *Queries) MonthSplits(ctx context.Context, arg MonthSplitsParams) ([]MonthSplitsRow, error) {
+	rows, err := q.query(ctx, q.monthSplitsStmt, monthSplits, arg.BudgetID, arg.Month)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MonthSplitsRow
+	for rows.Next() {
+		var i MonthSplitsRow
+		if err := rows.Scan(&i.TransactionID, &i.CategoryID, &i.AmountMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthTargets = `-- name: MonthTargets :many
+SELECT t.id, t.category_id, t.cadence, t.behavior, t.amount_minor,
+       t.due_day, t.due_month, t.due_date, t.repeat_months, t.start_month,
+       t.end_month, t.created_at, t.updated_at
+FROM category_targets t
+JOIN categories c ON c.id = t.category_id
+WHERE c.budget_id = ?1
+  AND c.is_deleted = 0
+  AND t.end_month IS NULL
+ORDER BY t.category_id
+`
+
+func (q *Queries) MonthTargets(ctx context.Context, budgetID int64) ([]CategoryTarget, error) {
+	rows, err := q.query(ctx, q.monthTargetsStmt, monthTargets, budgetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CategoryTarget
+	for rows.Next() {
+		var i CategoryTarget
+		if err := rows.Scan(
+			&i.ID,
+			&i.CategoryID,
+			&i.Cadence,
+			&i.Behavior,
+			&i.AmountMinor,
+			&i.DueDay,
+			&i.DueMonth,
+			&i.DueDate,
+			&i.RepeatMonths,
+			&i.StartMonth,
+			&i.EndMonth,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthTransactions = `-- name: MonthTransactions :many
+SELECT t.id, t.account_id, t.category_id, t.occurred_on, t.amount_minor,
+       t.transfer_group_id
+FROM transactions t
+WHERE t.budget_id = ?1
+  AND t.parent_id IS NULL
+  AND t.deleted_at IS NULL
+  AND substr(t.occurred_on, 1, 7) <= ?2
+`
+
+type MonthTransactionsParams struct {
+	BudgetID int64
+	Month    string
+}
+
+type MonthTransactionsRow struct {
+	ID              int64
+	AccountID       int64
+	CategoryID      sql.NullInt64
+	OccurredOn      string
+	AmountMinor     money.Amount
+	TransferGroupID sql.NullString
+}
+
+func (q *Queries) MonthTransactions(ctx context.Context, arg MonthTransactionsParams) ([]MonthTransactionsRow, error) {
+	rows, err := q.query(ctx, q.monthTransactionsStmt, monthTransactions, arg.BudgetID, arg.Month)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MonthTransactionsRow
+	for rows.Next() {
+		var i MonthTransactionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.CategoryID,
+			&i.OccurredOn,
+			&i.AmountMinor,
+			&i.TransferGroupID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const monthsWithData = `-- name: MonthsWithData :many
+SELECT a.month FROM budget_assignments a
+WHERE a.budget_id = ?1
+UNION
+SELECT substr(t.occurred_on, 1, 7) AS month FROM transactions t
+WHERE t.budget_id = ?1
+  AND t.parent_id IS NULL
+  AND t.deleted_at IS NULL
+ORDER BY 1
+`
+
+func (q *Queries) MonthsWithData(ctx context.Context, budgetID int64) ([]string, error) {
+	rows, err := q.query(ctx, q.monthsWithDataStmt, monthsWithData, budgetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var month string
+		if err := rows.Scan(&month); err != nil {
+			return nil, err
+		}
+		items = append(items, month)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeBudgetMember = `-- name: RemoveBudgetMember :execrows
 DELETE FROM budget_members
 WHERE budget_id = ?1
@@ -341,4 +971,34 @@ func (q *Queries) UpdateBudget(ctx context.Context, arg UpdateBudgetParams) (int
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const upsertAssignment = `-- name: UpsertAssignment :exec
+INSERT INTO budget_assignments (budget_id, month, category_id, amount_minor, updated_at)
+VALUES (
+    ?1, ?2, ?3,
+    ?4, ?5
+)
+ON CONFLICT (budget_id, month, category_id) DO UPDATE SET
+    amount_minor = excluded.amount_minor,
+    updated_at = excluded.updated_at
+`
+
+type UpsertAssignmentParams struct {
+	BudgetID    int64
+	Month       string
+	CategoryID  int64
+	AmountMinor money.Amount
+	UpdatedAt   string
+}
+
+func (q *Queries) UpsertAssignment(ctx context.Context, arg UpsertAssignmentParams) error {
+	_, err := q.exec(ctx, q.upsertAssignmentStmt, upsertAssignment,
+		arg.BudgetID,
+		arg.Month,
+		arg.CategoryID,
+		arg.AmountMinor,
+		arg.UpdatedAt,
+	)
+	return err
 }

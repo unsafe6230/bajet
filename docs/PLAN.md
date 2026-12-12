@@ -40,32 +40,41 @@ notifikasi push/email.
 Diambil dari catatan + ringkasan (`artifacts/`). Ini yang menentukan skema.
 
 - **Ready to Assign (RTA)**: semua pemasukan masuk ke satu kolam, lalu dibagikan ke
-  kategori sampai nol. RTA = uang tunai di akun on-budget + kredit tersedia − yang
-  sudah di-assign.
+  kategori sampai nol. RTA boleh negatif bila assignment melebihi uang.
 - **Tiga kolom per kategori per bulan**: `assigned`, `activity`, `available`.
 - **Target per kategori**: `set aside another` vs `refill up to`; cadence `weekly`,
   `monthly`, `yearly`, `custom` (sekali / berulang n bulan), `by date`; bisa
   di-*snooze* per bulan.
-- **Credit card float**: belanja dengan kartu kredit memindahkan uang dari kategori
-  belanja ke kategori pembayaran kartu. Overspending non-tunai menambah utang;
-  overspending tunai memotong RTA bulan berikutnya.
+- **Overspending uniform** (A25): kelebihan belanja — tunai maupun kartu kredit —
+  mengurangi RTA bulan berikutnya lewat `deficit`. Tidak ada pemindahan uang
+  otomatis ke pos pembayaran kartu.
+- **Pembayaran kartu kredit**: transfer dari akun bank ke akun `kind='credit_card'`;
+  baris keluar boleh membawa `category_id` (satu-satunya pengecualian aturan
+  transfer tanpa kategori), baris masuk tidak. `available` pos pembayaran turun
+  karena `activity` baris keluar.
 - **Reconciliation**: status transaksi `uncleared | cleared | reconciled`; saldo
   rekonsiliasi disimpan, selisih dibuat sebagai transaksi penyesuaian eksplisit.
-- **Rollover**: `available` bulan lalu masuk ke bulan ini kecuali target
-  `refill up to` (dihitung ulang) atau kategori di-snooze.
+- **Rollover**: `available` positif bulan lalu masuk ke bulan ini; `available`
+  negatif tidak ikut, melainkan menjadi `deficit` bulan itu.
 
-Rumus yang menjadi kontrak (diuji properti, lihat §9):
+Model yang menjadi kontrak (satu fungsi murni `budget.Month`):
 
 ```
-available(m, c) = Σ assigned(k, c) untuk k ≤ m
-                + Σ activity(k, c) untuk k ≤ m
-                + Σ transfer masuk dari kategori pembayaran kartu
-activity(m, c)  = Σ transaksi non-transfer dengan kategori c di bulan m
-                (outflow negatif, inflow positif)
-RTA(m)          = Σ inflow ke akun on-budget s.d. akhir m
-                − Σ assigned(k, c) untuk k ≤ m
-                − overspending tunai bulan < m
+assigned(M,c)  = budget_assignments.amount_minor (0 bila tidak ada baris)
+activity(M,c)  = Σ amount transaksi induk (parent_id NULL, deleted_at NULL)
+                 di bulan M dengan category_id = c     (keluar negatif, masuk positif)
+avail(M,c)     = assigned(M,c) + activity(M,c) + carry(M,c)
+carry(M,c)     = max(0, avail(M-1,c))
+deficit(M)     = Σ_c max(0, -avail(M,c))
+RTA(M)         = Σ inflow(m ≤ M) − Σ assigned(m ≤ M, c) − Σ deficit(m < M)
+inflow(m)      = Σ amount transaksi induk positif di bulan m pada akun on-budget,
+                 category_id NULL, dan bukan transfer ke akun on-budget
 ```
+
+Identitas yang diuji properti dan simulasi: `RTA(M) + Σ_c avail(M,c)` sama dengan
+saldo akun on-budget, dikurangi pembayaran kartu kumulatif (baris keluar
+berkategori yang masuk ke akun kartu). Identitas versi `+ Σ deficit(m < M)`
+tidak dipakai karena menghitung deficit dua kali pada bulan setelah overspending.
 
 Bulan mengikuti `budget.timezone` (`Asia/Jakarta` default), bukan jam server.
 
@@ -96,6 +105,8 @@ Bulan mengikuti `budget.timezone` (`Asia/Jakarta` default), bukan jam server.
 | A21 | PDF statement disimpan selamanya; UI menyediakan hapus satu / beberapa / semua | self-hosted, arsip = fitur, bukan beban | `attachments/` masuk `bajet backup`; hapus = hapus file + metadata |
 | A22 | Bahasa Indonesia default dengan istilah sehari-hari (§13) | metode ini gagal dipakai kalau istilahnya harus dipelajari dulu | katalog `en` dipertahankan di `resources/js/i18n/en`, tapi tidak diprioritaskan |
 | A23 | Repo privat di Forgejo (`ssh://git@forgejo:2222/mrrizkin/bajet`); artefak besar di `artifacts/` dan di-`.gitignore` | berkas 763 MB tidak boleh masuk git | catatan & screenshot tetap di `artifacts/` |
+| A24 | Mesin bulan adalah fungsi murni `budget.Month(MonthInput)`; repository mengumpulkan data mentah, handler tidak menghitung | satu tempat untuk RTA, rollover, target, snooze, dan kartu; properti bisa diuji tanpa DB | query hanya membaca baris, tidak ada saldo tersimpan yang bisa melenceng |
+| A25 | Overspending uniform: kelebihan belanja tunai dan kartu sama-sama menjadi `deficit` bulan itu dan mengurangi RTA bulan berikutnya; tidak ada auto-move ke pos kartu. Pembayaran kartu = transfer berkategori dari bank ke kartu | metode tetap konsisten untuk kedua jenis uang tanpa tabel pos tersembunyi | `deficit` dihitung ulang dari ledger; pos pembayaran hanya turun lewat `activity` baris keluar |
 
 Deviasi yang harus ditulis di `PILLARS.md` saat implementasi:
 
@@ -149,7 +160,8 @@ budget_members     budget_id, user_id, role CHECK('owner','member'), created_at
 
 accounts           id, public_id, budget_id, name, kind CHECK('checking','savings','cash',
                    'credit_card','loan','tracking'), opening_balance_minor,
-                   is_on_budget, is_closed, sort_order, created_at, updated_at
+                   payment_category_id, is_on_budget, is_closed, sort_order,
+                   created_at, updated_at
 category_groups    id, public_id, budget_id, name, sort_order, is_hidden
 categories         id, public_id, budget_id, group_id, name, sort_order, is_hidden,
                    is_deleted, created_at, updated_at
@@ -167,7 +179,7 @@ transactions       id, public_id, budget_id, account_id, payee_id, category_id N
                    transfer_group_id, parent_id, import_row_id, created_by,
                    created_at, updated_at, deleted_at
 budget_assignments budget_id, month, category_id, amount_minor, updated_at
-                   PRIMARY KEY (month, category_id)
+                   PRIMARY KEY (budget_id, month, category_id)
 reconciliations    id, public_id, account_id, reconciled_on, statement_balance_minor,
                    adjustment_transaction_id, created_at
 
@@ -185,7 +197,8 @@ statement_rows     id, import_id, ordinal, occurred_on, description_raw, amount_
 ```
 
 Indeks minimal: `transactions(budget_id, occurred_on)`, `transactions(account_id, occurred_on)`,
-`transactions(import_row_id)`, `budget_assignments(month)`,
+`transactions(import_row_id)`, `budget_assignments(budget_id, month)`, `budget_assignments(category_id)`,
+`category_targets(category_id)`,
 `budget_members(user_id)`, `statement_rows(import_id, ordinal)`.
 
 Aturan integritas yang diuji:

@@ -3,3 +3,31 @@
 //   sqlc v1.31.1
 
 package budgetsqlc
+
+import (
+	"database/sql"
+
+	"bajet/internal/platform/money"
+)
+
+type CategoryTarget struct {
+	ID           int64
+	CategoryID   int64
+	Cadence      string
+	Behavior     string
+	AmountMinor  money.Amount
+	DueDay       sql.NullInt64
+	DueMonth     sql.NullInt64
+	DueDate      sql.NullString
+	RepeatMonths sql.NullInt64
+	StartMonth   sql.NullString
+	EndMonth     sql.NullString
+	CreatedAt    string
+	UpdatedAt    string
+}
+
+type TargetSnooze struct {
+	CategoryID int64
+	Month      string
+	CreatedAt  string
+}

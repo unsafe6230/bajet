@@ -1,8 +1,8 @@
 # Status — Bajet
 
-Tanggal: 2026-12-12. Fase terakhir yang selesai: **P2 (buku besar: akun,
-kategori, penerima, transaksi, pindah dana, rekonsiliasi, jadwal)**. Mesin
-anggaran (RTA, target, kartu kredit) dan import PDF belum dikerjakan.
+Tanggal: 2026-12-13. Fase terakhir yang selesai: **P3 (mesin anggaran bulanan:
+assignment, RTA, target, snooze, rollover, kartu kredit)**. Import PDF dan UI
+budget belum dikerjakan.
 
 ## Aturan migrasi
 
@@ -222,6 +222,77 @@ penyesuaian sendiri, simpan pilihannya di `budgets` dan pakai itu lebih dulu.
 - `transactions.category_id NULL` untuk inflow RTA belum dibedakan dari transfer
   di level query; aturan RTA masuk bersama P3.
 - UI P4 belum memakai endpoint P2; slice P2 hanya kontrak HTTP + test.
+
+## P3 — mesin anggaran bulanan (selesai)
+
+### Selesai
+
+- Migrasi `202601010014_create_budget_engine.sql`: `budget_assignments`
+  (PK `budget_id, month, category_id`, CHECK `month`), `category_targets`
+  (cadence/behavior/due/repeat/start/end, UNIQUE partial satu target aktif per
+  pos), `target_snoozes`, index bulan/kategori, dan `accounts.payment_category_id`.
+- Satu fungsi murni `budget.Month(MonthInput)` menghitung `assigned`, `activity`,
+  `avail`, `carry`, `deficit`, RTA, underfunded target (semua cadence + behavior),
+  snooze, dan pos pembayaran kartu. Repository hanya membaca baris mentah;
+  handler tidak menghitung.
+- Endpoint `/api/v1`: `GET /budgets/:id/months`,
+  `GET /budgets/:id/months/:month`, `PUT .../assignments` (idempoten, 0 menghapus),
+  `POST .../move`, `GET/PUT/DELETE /budgets/:id/targets...`, `POST/DELETE
+  .../months/:month/snooze/:category_id`. Bulan divalidasi `first_month` …
+  `first_month+36`; di luar itu 422 `month_out_of_range`.
+- Transfer ke akun `credit_card` menerima `category_public_id`; baris keluar
+  membawa pos, baris masuk tidak. Transfer ke akun non-kartu dengan pos ditolak
+  422 `category_only_for_card_payment`.
+- Kartu kredit baru otomatis mendapat kelompok + pos "Pembayaran Kartu" bernama
+  sama dengan akun, sehingga `credit_accounts[].payment_category` selalu ada.
+- `api/openapi.yaml` 0.4.0 memuat seluruh endpoint dan skema bulan/target;
+  contract test menambah 10 kasus (bulan 200, assignment idempoten dua kali,
+  assignment 0 menghapus baris, move 422 untuk 0 dan negatif, snooze 204
+  idempoten, skenario task, non-member 404, bulan di luar rentang 422, transfer
+  kartu berkategori, transfer non-kartu 422).
+
+### Perintah dan hasil
+
+| Perintah | Hasil |
+| --- | --- |
+| `just verify` | exit 0 |
+| `go test ./... -count=1` | `bootstrap`, `budget`, `httpcontract`, dan seluruh paket lulus |
+| `go test ./internal/features/budget -run 'TestProperty|TestSimulationMonth|TestGolden|TestCard|TestTarget|TestMonthViewPerformance|TestMonthEndpointPerformance' -count=1 -v` | 9 test lulus; properti `testing/quick` 80 run + RTA tidak diklamp; `dstsim seed: 20261212` dengan invariant setiap operasi; kedua uji performa < 200 ms |
+| `go test ./internal/features/budget -run TestMonthViewPerformance -v` | `500 categories x 24 months: 16.34283ms, 500 categories` (< 200 ms) |
+| `go test ./internal/features/budget -run TestMonthEndpointPerformance -v` | `GET /months/2027-12: 15.384212ms, 75740 bytes, 500 categories` lewat `fiber.App.Test` (handler + JSON, < 200 ms) |
+| `go test ./internal/platform/httpcontract -count=1 -v` | 22 test lulus, termasuk 10 kasus P3; `move` diuji `0.00` dan `-1000.00` (422 `amount_must_be_positive`), bulan `2025-12` dan `2029-02` (422 `month_out_of_range`) |
+| `go test ./internal/bootstrap -run 'TestBudgetMonthScenario'` | inflow 1.000.000 → assign 300.000 → belanja 350.000: Agustus RTA `700000.00`, pos `-50000.00`; September RTA `650000.00`, pos `0.00` |
+| `rg -n "float64|float32" internal/features/budget internal/features/transactions` | tidak ada hasil |
+| `just check-complexity` / `just check-money` / `just check-api` | lulus / `(11 packages)` / spec valid |
+
+### Deviasi
+
+Deviation: PLAN §2 / Reason: identitas `RTA + Σ avail == Σ balance + Σ deficit(m<M)`
+menghitung deficit dua kali. Setelah overspending 50.000, bulan berikutnya RTA
+sudah −50.000 sedangkan saldo juga −50.000, sehingga rumus itu menghasilkan
+−50.000 == 0. Identitas yang diturunkan ulang dan diuji adalah
+`RTA + Σ avail == Σ balance − Σ pembayaran kartu kumulatif`; untuk kas murni
+tanpa kartu menjadi `RTA + Σ avail == Σ balance`. / Exit: PLAN §2 sudah memakai
+identitas turunan ini; revisi berikutnya tidak perlu rumus `+ deficit`.
+
+Deviation: §6 Verification / Reason: uji performa memakai build tag `!race`.
+Deteksi race membuat pengambilan 12.000 baris assignment menjadi ~330 ms
+(modernc SQLite + detector), sedangkan pengukuran normal 13 ms; angka 200 ms
+adalah batas produk, bukan batas mode instrumentasi. `just verify` (race) tetap
+menjalankan seluruh test lain; `go test ./... -count=1` menjalankan uji performa.
+/ Exit: hapus tag setelah query assignment dipindahkan ke agregasi SQL atau
+benchmark dijalankan di job non-race tersendiri.
+
+Deviation: PLAN §5 / Reason: `activity` juga menghitung anak `transaction_splits`
+saat induk punya split, karena induk split menyimpan `category_id NULL`. Tanpa
+ini uang split menghilang dari kolom pos dan identitas saldo gagal. / Exit:
+tidak perlu; bentuk ini konsisten dengan model split P2.
+
+Deviation: PLAN §5 / Reason: `accounts.payment_category_id` ditambahkan lewat
+migrasi 0014 dan pos pembayaran dibuat otomatis (kelompok "Pembayaran Kartu")
+saat akun kartu dibuat; blok skema PLAN sudah diperbarui. / Exit: bila UI P4
+ingin memilih pos pembayaran sendiri, tambahkan field di endpoint akun dan
+pertahankan auto-create sebagai default.
 
 ## P0 — fondasi chassis SQLite + SPA (selesai, jangan diulang)
 

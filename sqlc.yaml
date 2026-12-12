@@ -57,6 +57,17 @@ sql:
         sql_package: database/sql
         emit_prepared_queries: true
         omit_unused_structs: true
+        overrides:
+          - column: "budget_assignments.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "category_targets.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "accounts.opening_balance_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "transactions.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "transaction_splits.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
 
   - engine: sqlite
     schema: db/schema.sql

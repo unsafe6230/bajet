@@ -683,3 +683,23 @@ Invariant: the SPA uses `.vue` single-file components with
 `@vitejs/plugin-vue-jsx` is not a dependency. A `templ` hit is only legitimate
 inside the removed `a-h/templ` engine or `resources/views`, neither of which
 exists; `<template>` in a `.vue` file is not a templ-engine use.
+
+Deviation: §6 Verification (identitas RTA bulanan)
+Reason: identitas `RTA + Σ avail = Σ balance + Σ deficit(m<M)` yang diminta
+PLAN menghitung deficit dua kali: setelah overspending 50.000, RTA bulan
+berikutnya sudah −50.000 dan saldo juga −50.000, sehingga ruas kiri −50.000
+dan ruas kanan 0. Properti dan simulasi memakai identitas yang diturunkan ulang
+dari definisi, `RTA + Σ avail = Σ balance − Σ pembayaran kartu kumulatif`
+(tanpa kartu menjadi `RTA + Σ avail = Σ balance`), dan golden overspending
+membuktikan RTA bulan berikutnya tetap −50.000.
+Exit: ganti rumus di PLAN §2/§9 dengan identitas turunan ini pada revisi
+berikutnya; tidak perlu mengubah test.
+
+Deviation: §6 Verification (pengukuran performa di bawah race)
+Reason: uji `TestMonthViewPerformance` memakai build tag `!race`. Detektor race
+membuat pengambilan 12.000 baris assignment menjadi ~330 ms pada modernc
+SQLite, sedangkan pengukuran normal 13 ms; batas 200 ms adalah batas produk,
+bukan batas mode instrumentasi. `just verify` tetap menjalankan seluruh test
+lain di bawah race, dan `go test ./... -count=1` menjalankan uji performa.
+Exit: hapus tag setelah agregasi assignment dipindahkan ke SQL atau benchmark
+dijalankan sebagai job non-race tersendiri.

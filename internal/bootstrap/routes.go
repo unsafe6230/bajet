@@ -62,6 +62,21 @@ func (a *application) register(app *fiber.App) {
 	api.Post("/budgets", a.budget.Create)
 	api.Get("/budgets/:id", a.budgetScope, a.budget.Get)
 	api.Patch("/budgets/:id", a.budgetScope, a.budget.Update)
+	api.Get("/budgets/:id/months", a.budgetScope, a.budget.ListMonths)
+	api.Get("/budgets/:id/months/:month", a.budgetScope, a.budget.Month)
+	api.Put(
+		"/budgets/:id/months/:month/assignments", a.budgetScope, a.budget.Assign,
+	)
+	api.Post("/budgets/:id/months/:month/move", a.budgetScope, a.budget.Move)
+	api.Post(
+		"/budgets/:id/months/:month/snooze/:categoryID", a.budgetScope, a.budget.Snooze,
+	)
+	api.Delete(
+		"/budgets/:id/months/:month/snooze/:categoryID", a.budgetScope, a.budget.Unsnooze,
+	)
+	api.Get("/budgets/:id/targets", a.budgetScope, a.budget.ListTargets)
+	api.Put("/budgets/:id/targets/:categoryID", a.budgetScope, a.budget.PutTarget)
+	api.Delete("/budgets/:id/targets/:categoryID", a.budgetScope, a.budget.DeleteTarget)
 	registerLedger(api, a)
 
 	api.Get("/budgets/:id/members", a.budgetScope, a.budget.ListMembers)

@@ -136,6 +136,11 @@ func (h *Handler) writeError(c fiber.Ctx, err error) error {
 	case errors.Is(err, ErrPayeeNotFound):
 		return httperror.Write(c, fiber.StatusUnprocessableEntity, "payee_not_found",
 			"Penerima tidak ditemukan.")
+	case errors.Is(err, ErrCategoryOnlyForCardPayment):
+		return httperror.Write(
+			c, fiber.StatusUnprocessableEntity, "category_only_for_card_payment",
+			ErrCategoryOnlyForCardPayment.Error(),
+		)
 	case errors.Is(err, ErrAmountZero):
 		return httperror.Write(c, fiber.StatusUnprocessableEntity, "amount_zero",
 			"Nominal transaksi tidak boleh nol.")

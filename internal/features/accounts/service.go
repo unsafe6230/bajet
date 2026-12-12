@@ -62,6 +62,13 @@ func (s *Service) Create(
 		return Account{}, err
 	}
 	created.Balance = opening
+	if created.Kind == "credit_card" {
+		if _, err := s.repo.EnsurePaymentCategory(
+			ctx, budgetID, created.ID, created.Name, s.now().UTC(),
+		); err != nil {
+			return Account{}, err
+		}
+	}
 	return created, nil
 }
 

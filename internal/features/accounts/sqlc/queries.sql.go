@@ -80,7 +80,21 @@ type CreateAccountParams struct {
 	UpdatedAt           string
 }
 
-func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (Account, error) {
+type CreateAccountRow struct {
+	ID                  int64
+	PublicID            string
+	BudgetID            int64
+	Name                string
+	Kind                string
+	OpeningBalanceMinor money.Amount
+	IsOnBudget          int64
+	IsClosed            int64
+	SortOrder           int64
+	CreatedAt           string
+	UpdatedAt           string
+}
+
+func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (CreateAccountRow, error) {
 	row := q.queryRow(ctx, q.createAccountStmt, createAccount,
 		arg.PublicID,
 		arg.BudgetID,
@@ -93,7 +107,7 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (A
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
-	var i Account
+	var i CreateAccountRow
 	err := row.Scan(
 		&i.ID,
 		&i.PublicID,
@@ -331,6 +345,33 @@ func (q *Queries) FindCategoryByName(ctx context.Context, arg FindCategoryByName
 	return i, err
 }
 
+const findCategoryByNameAndGroup = `-- name: FindCategoryByNameAndGroup :one
+SELECT id, public_id FROM categories
+WHERE budget_id = ?1
+  AND group_id = ?2
+  AND lower(name) = lower(?3)
+  AND is_deleted = 0
+LIMIT 1
+`
+
+type FindCategoryByNameAndGroupParams struct {
+	BudgetID int64
+	GroupID  int64
+	Name     string
+}
+
+type FindCategoryByNameAndGroupRow struct {
+	ID       int64
+	PublicID string
+}
+
+func (q *Queries) FindCategoryByNameAndGroup(ctx context.Context, arg FindCategoryByNameAndGroupParams) (FindCategoryByNameAndGroupRow, error) {
+	row := q.queryRow(ctx, q.findCategoryByNameAndGroupStmt, findCategoryByNameAndGroup, arg.BudgetID, arg.GroupID, arg.Name)
+	var i FindCategoryByNameAndGroupRow
+	err := row.Scan(&i.ID, &i.PublicID)
+	return i, err
+}
+
 const findCategoryGroupByName = `-- name: FindCategoryGroupByName :one
 SELECT id FROM category_groups
 WHERE budget_id = ?1
@@ -528,6 +569,31 @@ type MarkAccountReconciledParams struct {
 
 func (q *Queries) MarkAccountReconciled(ctx context.Context, arg MarkAccountReconciledParams) error {
 	_, err := q.exec(ctx, q.markAccountReconciledStmt, markAccountReconciled, arg.UpdatedAt, arg.AccountID, arg.ReconciledOn)
+	return err
+}
+
+const setAccountPaymentCategory = `-- name: SetAccountPaymentCategory :exec
+UPDATE accounts
+SET payment_category_id = ?1,
+    updated_at = ?2
+WHERE id = ?3
+  AND budget_id = ?4
+`
+
+type SetAccountPaymentCategoryParams struct {
+	PaymentCategoryID sql.NullInt64
+	UpdatedAt         string
+	ID                int64
+	BudgetID          int64
+}
+
+func (q *Queries) SetAccountPaymentCategory(ctx context.Context, arg SetAccountPaymentCategoryParams) error {
+	_, err := q.exec(ctx, q.setAccountPaymentCategoryStmt, setAccountPaymentCategory,
+		arg.PaymentCategoryID,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.BudgetID,
+	)
 	return err
 }
 

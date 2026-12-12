@@ -299,3 +299,61 @@ func TestNonMemberIsInvisibleOnEveryLedgerRoute(t *testing.T) {
 		}
 	}
 }
+
+func TestBudgetMonthScenario(t *testing.T) {
+	h := newHarness(t)
+	ledger := h.ledger(t)
+	base := "/api/v1/budgets/" + ledger.budgetID
+
+	if got := ledger.client.post(t, base+"/transactions", map[string]any{
+		"account_public_id": ledger.checking, "occurred_on": "2026-08-01",
+		"amount": "1000000.00",
+	}); got.status != http.StatusCreated {
+		t.Fatalf("inflow: %d %s", got.status, got.body)
+	}
+	assign := ledger.client.do(t, http.MethodPut, base+"/months/2026-08/assignments",
+		map[string]any{"items": []map[string]any{
+			{"category_id": ledger.food, "amount_minor": "300000.00"},
+		}}, nil)
+	if assign.status != http.StatusOK {
+		t.Fatalf("assign: %d %s", assign.status, assign.body)
+	}
+	if got := ledger.client.post(t, base+"/transactions", map[string]any{
+		"account_public_id": ledger.checking, "category_public_id": ledger.food,
+		"occurred_on": "2026-08-05", "amount": "-350000.00",
+	}); got.status != http.StatusCreated {
+		t.Fatalf("spend: %d %s", got.status, got.body)
+	}
+
+	var august monthReply
+	ledger.client.get(t, base+"/months/2026-08").decode(t, &august)
+	if august.RTA != "700000.00" || august.available(ledger.food) != "-50000.00" {
+		t.Fatalf("august=%+v", august)
+	}
+	var september monthReply
+	ledger.client.get(t, base+"/months/2026-09").decode(t, &september)
+	if september.RTA != "650000.00" || september.available(ledger.food) != "0.00" {
+		t.Fatalf("september=%+v", september)
+	}
+}
+
+type monthReply struct {
+	RTA    string `json:"rta_minor"`
+	Groups []struct {
+		Categories []struct {
+			ID        string `json:"id"`
+			Available string `json:"available_minor"`
+		} `json:"categories"`
+	} `json:"groups"`
+}
+
+func (m monthReply) available(categoryPublicID string) string {
+	for _, group := range m.Groups {
+		for _, category := range group.Categories {
+			if category.ID == categoryPublicID {
+				return category.Available
+			}
+		}
+	}
+	return ""
+}

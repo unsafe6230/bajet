@@ -84,6 +84,7 @@ type TransferRequest struct {
 	Amount              string `json:"amount"`
 	OccurredOn          string `json:"occurred_on"`
 	Memo                string `json:"memo,omitempty"`
+	CategoryPublicID    string `json:"category_public_id,omitempty"`
 }
 
 type Page struct {
@@ -150,6 +151,7 @@ type TransferInput struct {
 	BudgetID      int64
 	FromAccountID int64
 	ToAccountID   int64
+	CategoryID    int64
 	Amount        money.Amount
 	OccurredOn    string
 	Memo          string

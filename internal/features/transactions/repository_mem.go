@@ -10,6 +10,7 @@ import (
 
 type memAccount struct {
 	publicID string
+	kind     string
 	opening  money.Amount
 }
 
@@ -38,8 +39,15 @@ func NewMemoryRepository() *MemoryRepository {
 }
 
 func (r *MemoryRepository) AddAccount(publicID string, opening money.Amount) int64 {
+	return r.AddAccountKind(publicID, "checking", opening)
+}
+
+func (r *MemoryRepository) AddAccountKind(
+	publicID, kind string,
+	opening money.Amount,
+) int64 {
 	r.nextID++
-	r.accounts[r.nextID] = memAccount{publicID: publicID, opening: opening}
+	r.accounts[r.nextID] = memAccount{publicID: publicID, kind: kind, opening: opening}
 	r.accountIDs[publicID] = r.nextID
 	return r.nextID
 }
@@ -250,6 +258,7 @@ func (r *MemoryRepository) TransferCreate(
 ) ([]Transaction, error) {
 	out := Transaction{
 		PublicID: input.PublicIDs[0], AccountID: input.FromAccountID,
+		CategoryID: input.CategoryID,
 		OccurredOn: input.OccurredOn, Amount: input.Amount.Neg(), Memo: input.Memo,
 		State: "uncleared", Source: "manual",
 	}
@@ -340,7 +349,7 @@ func (r *MemoryRepository) Account(
 	if !ok {
 		return AccountRef{}, ErrAccountNotFound
 	}
-	return AccountRef{ID: id, PublicID: publicID}, nil
+	return AccountRef{ID: id, PublicID: publicID, Kind: r.accounts[id].kind}, nil
 }
 
 func (r *MemoryRepository) PayeeID(_ context.Context, _ int64, publicID string) (int64, error) {

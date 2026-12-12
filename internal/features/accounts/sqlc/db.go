@@ -51,6 +51,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.findCategoryByNameStmt, err = db.PrepareContext(ctx, findCategoryByName); err != nil {
 		return nil, fmt.Errorf("error preparing query FindCategoryByName: %w", err)
 	}
+	if q.findCategoryByNameAndGroupStmt, err = db.PrepareContext(ctx, findCategoryByNameAndGroup); err != nil {
+		return nil, fmt.Errorf("error preparing query FindCategoryByNameAndGroup: %w", err)
+	}
 	if q.findCategoryGroupByNameStmt, err = db.PrepareContext(ctx, findCategoryGroupByName); err != nil {
 		return nil, fmt.Errorf("error preparing query FindCategoryGroupByName: %w", err)
 	}
@@ -65,6 +68,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.markAccountReconciledStmt, err = db.PrepareContext(ctx, markAccountReconciled); err != nil {
 		return nil, fmt.Errorf("error preparing query MarkAccountReconciled: %w", err)
+	}
+	if q.setAccountPaymentCategoryStmt, err = db.PrepareContext(ctx, setAccountPaymentCategory); err != nil {
+		return nil, fmt.Errorf("error preparing query SetAccountPaymentCategory: %w", err)
 	}
 	if q.setReconciliationAdjustmentStmt, err = db.PrepareContext(ctx, setReconciliationAdjustment); err != nil {
 		return nil, fmt.Errorf("error preparing query SetReconciliationAdjustment: %w", err)
@@ -122,6 +128,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing findCategoryByNameStmt: %w", cerr)
 		}
 	}
+	if q.findCategoryByNameAndGroupStmt != nil {
+		if cerr := q.findCategoryByNameAndGroupStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing findCategoryByNameAndGroupStmt: %w", cerr)
+		}
+	}
 	if q.findCategoryGroupByNameStmt != nil {
 		if cerr := q.findCategoryGroupByNameStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing findCategoryGroupByNameStmt: %w", cerr)
@@ -145,6 +156,11 @@ func (q *Queries) Close() error {
 	if q.markAccountReconciledStmt != nil {
 		if cerr := q.markAccountReconciledStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing markAccountReconciledStmt: %w", cerr)
+		}
+	}
+	if q.setAccountPaymentCategoryStmt != nil {
+		if cerr := q.setAccountPaymentCategoryStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setAccountPaymentCategoryStmt: %w", cerr)
 		}
 	}
 	if q.setReconciliationAdjustmentStmt != nil {
@@ -205,11 +221,13 @@ type Queries struct {
 	createReconciliationStmt        *sql.Stmt
 	deleteAccountStmt               *sql.Stmt
 	findCategoryByNameStmt          *sql.Stmt
+	findCategoryByNameAndGroupStmt  *sql.Stmt
 	findCategoryGroupByNameStmt     *sql.Stmt
 	findReconciliationStmt          *sql.Stmt
 	getAccountStmt                  *sql.Stmt
 	listAccountsStmt                *sql.Stmt
 	markAccountReconciledStmt       *sql.Stmt
+	setAccountPaymentCategoryStmt   *sql.Stmt
 	setReconciliationAdjustmentStmt *sql.Stmt
 	updateAccountStmt               *sql.Stmt
 }
@@ -227,11 +245,13 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		createReconciliationStmt:        q.createReconciliationStmt,
 		deleteAccountStmt:               q.deleteAccountStmt,
 		findCategoryByNameStmt:          q.findCategoryByNameStmt,
+		findCategoryByNameAndGroupStmt:  q.findCategoryByNameAndGroupStmt,
 		findCategoryGroupByNameStmt:     q.findCategoryGroupByNameStmt,
 		findReconciliationStmt:          q.findReconciliationStmt,
 		getAccountStmt:                  q.getAccountStmt,
 		listAccountsStmt:                q.listAccountsStmt,
 		markAccountReconciledStmt:       q.markAccountReconciledStmt,
+		setAccountPaymentCategoryStmt:   q.setAccountPaymentCategoryStmt,
 		setReconciliationAdjustmentStmt: q.setReconciliationAdjustmentStmt,
 		updateAccountStmt:               q.updateAccountStmt,
 	}

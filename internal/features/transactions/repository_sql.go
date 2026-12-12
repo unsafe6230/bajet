@@ -197,8 +197,13 @@ func (r *SQLRepository) TransferCreate(
 	amounts := []money.Amount{input.Amount.Neg(), input.Amount}
 	accounts := []int64{input.FromAccountID, input.ToAccountID}
 	for index, publicID := range input.PublicIDs {
+		categoryID := int64(0)
+		if index == 0 {
+			categoryID = input.CategoryID
+		}
 		if _, err := queries.CreateTransaction(ctx, transactionssqlc.CreateTransactionParams{
 			PublicID: publicID, BudgetID: input.BudgetID, AccountID: accounts[index],
+			CategoryID: nullInt(categoryID),
 			OccurredOn: input.OccurredOn, AmountMinor: amounts[index], Memo: input.Memo,
 			State: "uncleared", Source: "manual",
 			TransferGroupID: nullText(input.GroupID), CreatedBy: nullInt(input.CreatedBy),
@@ -229,7 +234,9 @@ func (r *SQLRepository) TransferRows(
 		group := groupID
 		result = append(result, Transaction{
 			ID: row.ID, PublicID: row.PublicID, AccountID: row.AccountID,
-			OccurredOn: row.OccurredOn, Amount: row.AmountMinor, Memo: row.Memo,
+			CategoryID:       row.CategoryID.Int64,
+			CategoryPublicID: nullString(row.CategoryPublicID),
+			OccurredOn:       row.OccurredOn, Amount: row.AmountMinor, Memo: row.Memo,
 			State: row.State, Source: "manual", TransferGroupID: &group,
 		})
 	}
@@ -296,7 +303,7 @@ func (r *SQLRepository) Account(
 	if err != nil {
 		return AccountRef{}, err
 	}
-	return AccountRef{ID: row.ID, PublicID: row.PublicID}, nil
+	return AccountRef{ID: row.ID, PublicID: row.PublicID, Kind: row.Kind}, nil
 }
 
 func (r *SQLRepository) PayeeID(

@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Bajet API
-  version: 0.3.0
+  version: 0.4.0
   description: |
-    Kontrak transport untuk web, desktop, dan mobile. P2 menambah rekening,
-    pos, penerima, transaksi, pindah dana, rekonsiliasi, dan jadwal.
+    Kontrak transport untuk web, desktop, dan mobile. P3 menambah bulan
+    anggaran: RTA, assigned/activity/available, target, snooze, rollover, dan
+    pos pembayaran kartu kredit.
   license:
     name: Private
 servers:
@@ -512,6 +513,256 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/months:
+    get:
+      tags: [budgets]
+      operationId: getBudgetMonths
+      summary: Bulan yang punya data, plus bulan pertama anggaran
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Daftar bulan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/months/{month}:
+    get:
+      tags: [budgets]
+      operationId: getBudgetMonth
+      summary: RTA, tiga kolom per pos, target, rollover, dan kartu kredit
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/Month"
+      responses:
+        "200":
+          description: Ringkasan bulan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthView"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Bulan di luar rentang anggaran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/months/{month}/assignments:
+    put:
+      tags: [budgets]
+      operationId: putBudgetAssignments
+      summary: Upsert assigned per pos; nol menghapus baris; idempoten
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/Month"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentsRequest"
+      responses:
+        "200":
+          description: Ringkasan bulan setelah assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthView"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Bulan atau pos tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/months/{month}/move:
+    post:
+      tags: [budgets]
+      operationId: postBudgetMove
+      summary: Pindahkan assigned dari satu pos ke pos lain
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/Month"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveRequest"
+      responses:
+        "200":
+          description: Ringkasan bulan setelah pindah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthView"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Nominal nol/negatif atau pos tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/months/{month}/snooze/{category_id}:
+    post:
+      tags: [budgets]
+      operationId: postBudgetSnooze
+      summary: Snooze target satu pos untuk satu bulan; idempoten
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/Month"
+        - $ref: "#/components/parameters/CategoryID"
+      responses:
+        "204":
+          description: Target disnooze
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Bulan atau pos tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [budgets]
+      operationId: deleteBudgetSnooze
+      summary: Batalkan snooze; idempoten
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/Month"
+        - $ref: "#/components/parameters/CategoryID"
+      responses:
+        "204":
+          description: Snooze dibatalkan
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/targets:
+    get:
+      tags: [budgets]
+      operationId: getBudgetTargets
+      summary: Target aktif per pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Daftar target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TargetList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/targets/{category_id}:
+    put:
+      tags: [budgets]
+      operationId: putBudgetTarget
+      summary: Ganti target aktif satu pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/CategoryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TargetRequest"
+      responses:
+        "200":
+          description: Target tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Target"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Cadence, behavior, atau nominal tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [budgets]
+      operationId: deleteBudgetTarget
+      summary: Hapus target aktif satu pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/CategoryID"
+      responses:
+        "204":
+          description: Target dihapus
         "404":
           description: Tidak ada atau pemanggil bukan anggota
           content:
@@ -1818,6 +2069,13 @@ components:
       schema:
         type: string
         minLength: 1
+    Month:
+      name: month
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
     BudgetID:
       name: id
       in: path
@@ -2207,6 +2465,9 @@ components:
           pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
         memo:
           type: string
+        category_public_id:
+          type: string
+          description: Hanya untuk transfer ke rekening credit_card; baris keluar memakai pos ini.
     TransferResult:
       type: object
       additionalProperties: false
@@ -2676,3 +2937,221 @@ components:
       properties:
         error:
           $ref: "#/components/schemas/Error"
+    MonthTarget:
+      type: object
+      additionalProperties: false
+      required: [cadence, behavior, amount_minor, underfunded_minor, snoozed]
+      properties:
+        cadence:
+          type: string
+          enum: [weekly, monthly, yearly, custom, by_date]
+        behavior:
+          type: string
+          enum: [set_aside, refill, have_balance]
+        amount_minor:
+          $ref: "#/components/schemas/Money"
+        underfunded_minor:
+          $ref: "#/components/schemas/Money"
+        snoozed:
+          type: boolean
+    MonthCategory:
+      type: object
+      additionalProperties: false
+      required: [id, name, assigned_minor, activity_minor, available_minor, target, is_hidden]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        assigned_minor:
+          $ref: "#/components/schemas/Money"
+        activity_minor:
+          $ref: "#/components/schemas/Money"
+        available_minor:
+          $ref: "#/components/schemas/Money"
+        target:
+          anyOf:
+            - $ref: "#/components/schemas/MonthTarget"
+            - type: "null"
+        is_hidden:
+          type: boolean
+    MonthGroup:
+      type: object
+      additionalProperties: false
+      required: [id, name, sort_order, categories]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sort_order:
+          type: integer
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthCategory"
+    PaymentCategory:
+      type: object
+      additionalProperties: false
+      required: [id, available_minor, assigned_minor, activity_minor]
+      properties:
+        id:
+          type: string
+        available_minor:
+          $ref: "#/components/schemas/Money"
+        assigned_minor:
+          $ref: "#/components/schemas/Money"
+        activity_minor:
+          $ref: "#/components/schemas/Money"
+    CreditAccount:
+      type: object
+      additionalProperties: false
+      required: [account_id, name, balance_minor, payment_category]
+      properties:
+        account_id:
+          type: string
+        name:
+          type: string
+        balance_minor:
+          $ref: "#/components/schemas/Money"
+        payment_category:
+          anyOf:
+            - $ref: "#/components/schemas/PaymentCategory"
+            - type: "null"
+    MonthView:
+      type: object
+      additionalProperties: false
+      required: [month, rta_minor, income_minor, assigned_minor, activity_minor, overspend_minor, groups, credit_accounts]
+      properties:
+        month:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+        rta_minor:
+          $ref: "#/components/schemas/Money"
+        income_minor:
+          $ref: "#/components/schemas/Money"
+        assigned_minor:
+          $ref: "#/components/schemas/Money"
+        activity_minor:
+          $ref: "#/components/schemas/Money"
+        overspend_minor:
+          $ref: "#/components/schemas/Money"
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthGroup"
+        credit_accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditAccount"
+    MonthList:
+      type: object
+      additionalProperties: false
+      required: [first_month, items]
+      properties:
+        first_month:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [month]
+            properties:
+              month:
+                type: string
+                pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+    AssignmentItem:
+      type: object
+      additionalProperties: false
+      required: [category_id, amount_minor]
+      properties:
+        category_id:
+          type: string
+          minLength: 1
+        amount_minor:
+          $ref: "#/components/schemas/Money"
+    AssignmentsRequest:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssignmentItem"
+    MoveRequest:
+      type: object
+      additionalProperties: false
+      required: [from_category_id, to_category_id, amount_minor]
+      properties:
+        from_category_id:
+          type: string
+          minLength: 1
+        to_category_id:
+          type: string
+          minLength: 1
+        amount_minor:
+          $ref: "#/components/schemas/Money"
+    Target:
+      type: object
+      additionalProperties: false
+      required: [category_id, cadence, behavior, amount_minor, due_day, due_month, due_date, repeat_months, start_month, end_month]
+      properties:
+        category_id:
+          type: string
+        cadence:
+          type: string
+          enum: [weekly, monthly, yearly, custom, by_date]
+        behavior:
+          type: string
+          enum: [set_aside, refill, have_balance]
+        amount_minor:
+          $ref: "#/components/schemas/Money"
+        due_day:
+          type: [integer, "null"]
+        due_month:
+          type: [integer, "null"]
+        due_date:
+          type: [string, "null"]
+        repeat_months:
+          type: [integer, "null"]
+        start_month:
+          type: [string, "null"]
+        end_month:
+          type: [string, "null"]
+    TargetList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Target"
+    TargetRequest:
+      type: object
+      additionalProperties: false
+      required: [cadence, behavior, amount_minor]
+      properties:
+        cadence:
+          type: string
+          enum: [weekly, monthly, yearly, custom, by_date]
+        behavior:
+          type: string
+          enum: [set_aside, refill, have_balance]
+        amount_minor:
+          $ref: "#/components/schemas/Money"
+        due_day:
+          type: [integer, "null"]
+        due_month:
+          type: [integer, "null"]
+        due_date:
+          type: [string, "null"]
+        repeat_months:
+          type: [integer, "null"]
+        start_month:
+          type: [string, "null"]
+        end_month:
+          type: [string, "null"]

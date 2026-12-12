@@ -151,3 +151,18 @@ VALUES (
     'adjustment', sqlc.arg(created_by), sqlc.arg(created_at), sqlc.arg(updated_at)
 )
 RETURNING id, public_id, occurred_on, amount_minor;
+
+-- name: FindCategoryByNameAndGroup :one
+SELECT id, public_id FROM categories
+WHERE budget_id = sqlc.arg(budget_id)
+  AND group_id = sqlc.arg(group_id)
+  AND lower(name) = lower(sqlc.arg(name))
+  AND is_deleted = 0
+LIMIT 1;
+
+-- name: SetAccountPaymentCategory :exec
+UPDATE accounts
+SET payment_category_id = sqlc.arg(payment_category_id),
+    updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id)
+  AND budget_id = sqlc.arg(budget_id);

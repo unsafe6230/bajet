@@ -16,6 +16,7 @@ const (
 
 var (
 	monthPattern    = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
+	datePattern     = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$`)
 	currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 )
 

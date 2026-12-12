@@ -10,6 +10,7 @@ import (
 type AccountRef struct {
 	ID       int64
 	PublicID string
+	Kind     string
 }
 
 type Repository interface {

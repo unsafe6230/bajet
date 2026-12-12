@@ -118,12 +118,14 @@ VALUES (
 RETURNING id, budget_id, transaction_id, category_id, amount_minor, memo, created_at;
 
 -- name: TransferRows :many
-SELECT id, public_id, account_id, amount_minor, memo, occurred_on, state
-FROM transactions
-WHERE budget_id = sqlc.arg(budget_id)
-  AND transfer_group_id = sqlc.arg(transfer_group_id)
-  AND deleted_at IS NULL
-ORDER BY id;
+SELECT t.id, t.public_id, t.account_id, t.category_id,
+       c.public_id AS category_public_id, t.amount_minor, t.memo, t.occurred_on, t.state
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.budget_id = sqlc.arg(budget_id)
+  AND t.transfer_group_id = sqlc.arg(transfer_group_id)
+  AND t.deleted_at IS NULL
+ORDER BY t.id;
 
 -- name: UpdateTransferGroup :execrows
 UPDATE transactions
@@ -144,7 +146,7 @@ WHERE budget_id = sqlc.arg(budget_id)
   AND deleted_at IS NULL;
 
 -- name: AccountRef :one
-SELECT id, public_id FROM accounts
+SELECT id, public_id, kind FROM accounts
 WHERE budget_id = sqlc.arg(budget_id)
   AND public_id = sqlc.arg(public_id);
 

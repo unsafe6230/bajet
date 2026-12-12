@@ -183,3 +183,12 @@ func (r *MemoryRepository) CreateAdjustment(
 	r.balances[accountID] = next
 	return fmt.Sprintf("adjustment-%d", r.nextAdjustment), nil
 }
+
+func (r *MemoryRepository) EnsurePaymentCategory(
+	_ context.Context,
+	_, _ int64,
+	_ string,
+	_ time.Time,
+) (int64, error) {
+	return 0, nil
+}

@@ -13,7 +13,10 @@ import (
 	"bajet/internal/platform/money"
 )
 
-const adjustmentName = "Penyesuaian"
+const (
+	adjustmentName   = "Penyesuaian"
+	paymentGroupName = "Pembayaran Kartu"
+)
 
 type SQLRepository struct {
 	db      *sql.DB
@@ -249,6 +252,107 @@ func (r *SQLRepository) AdjustmentCategory(
 			Name:      adjustmentName,
 			SortOrder: 0,
 			CreatedAt: sqltime.Format(at),
+			UpdatedAt: sqltime.Format(at),
+		},
+	)
+	if err != nil {
+		return 0, err
+	}
+	return created.ID, nil
+}
+
+func (r *SQLRepository) EnsurePaymentCategory(
+	ctx context.Context,
+	budgetID, accountID int64,
+	name string,
+	at time.Time,
+) (int64, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	queries := r.queries.WithTx(tx)
+	groupID, err := findOrCreateGroup(ctx, queries, budgetID, paymentGroupName, at)
+	if err != nil {
+		return 0, err
+	}
+	categoryID, err := findOrCreateCategory(ctx, queries, budgetID, groupID, name, at)
+	if err != nil {
+		return 0, err
+	}
+	if err := queries.SetAccountPaymentCategory(
+		ctx,
+		accountssqlc.SetAccountPaymentCategoryParams{
+			PaymentCategoryID: sql.NullInt64{Int64: categoryID, Valid: true},
+			UpdatedAt:         sqltime.Format(at),
+			ID:                accountID,
+			BudgetID:          budgetID,
+		},
+	); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return categoryID, nil
+}
+
+func findOrCreateGroup(
+	ctx context.Context,
+	queries *accountssqlc.Queries,
+	budgetID int64,
+	name string,
+	at time.Time,
+) (int64, error) {
+	groupID, err := queries.FindCategoryGroupByName(
+		ctx,
+		accountssqlc.FindCategoryGroupByNameParams{BudgetID: budgetID, Name: name},
+	)
+	if err == nil {
+		return groupID, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	groupPublicID, err := publicid.New()
+	if err != nil {
+		return 0, err
+	}
+	return queries.CreateCategoryGroup(ctx, accountssqlc.CreateCategoryGroupParams{
+		PublicID: groupPublicID, BudgetID: budgetID, Name: name, SortOrder: 0,
+		IsHidden: 0, CreatedAt: sqltime.Format(at), UpdatedAt: sqltime.Format(at),
+	})
+}
+
+func findOrCreateCategory(
+	ctx context.Context,
+	queries *accountssqlc.Queries,
+	budgetID, groupID int64,
+	name string,
+	at time.Time,
+) (int64, error) {
+	found, err := queries.FindCategoryByNameAndGroup(
+		ctx,
+		accountssqlc.FindCategoryByNameAndGroupParams{
+			BudgetID: budgetID, GroupID: groupID, Name: name,
+		},
+	)
+	if err == nil {
+		return found.ID, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	categoryPublicID, err := publicid.New()
+	if err != nil {
+		return 0, err
+	}
+	created, err := queries.CreateAdjustmentCategory(
+		ctx,
+		accountssqlc.CreateAdjustmentCategoryParams{
+			PublicID: categoryPublicID, BudgetID: budgetID, GroupID: groupID,
+			Name: name, SortOrder: 0, CreatedAt: sqltime.Format(at),
 			UpdatedAt: sqltime.Format(at),
 		},
 	)

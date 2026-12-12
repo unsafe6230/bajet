@@ -13,7 +13,7 @@ import (
 )
 
 const accountRef = `-- name: AccountRef :one
-SELECT id, public_id FROM accounts
+SELECT id, public_id, kind FROM accounts
 WHERE budget_id = ?1
   AND public_id = ?2
 `
@@ -26,12 +26,13 @@ type AccountRefParams struct {
 type AccountRefRow struct {
 	ID       int64
 	PublicID string
+	Kind     string
 }
 
 func (q *Queries) AccountRef(ctx context.Context, arg AccountRefParams) (AccountRefRow, error) {
 	row := q.queryRow(ctx, q.accountRefStmt, accountRef, arg.BudgetID, arg.PublicID)
 	var i AccountRefRow
-	err := row.Scan(&i.ID, &i.PublicID)
+	err := row.Scan(&i.ID, &i.PublicID, &i.Kind)
 	return i, err
 }
 
@@ -554,12 +555,14 @@ func (q *Queries) SoftDeleteTransferGroup(ctx context.Context, arg SoftDeleteTra
 }
 
 const transferRows = `-- name: TransferRows :many
-SELECT id, public_id, account_id, amount_minor, memo, occurred_on, state
-FROM transactions
-WHERE budget_id = ?1
-  AND transfer_group_id = ?2
-  AND deleted_at IS NULL
-ORDER BY id
+SELECT t.id, t.public_id, t.account_id, t.category_id,
+       c.public_id AS category_public_id, t.amount_minor, t.memo, t.occurred_on, t.state
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.budget_id = ?1
+  AND t.transfer_group_id = ?2
+  AND t.deleted_at IS NULL
+ORDER BY t.id
 `
 
 type TransferRowsParams struct {
@@ -568,13 +571,15 @@ type TransferRowsParams struct {
 }
 
 type TransferRowsRow struct {
-	ID          int64
-	PublicID    string
-	AccountID   int64
-	AmountMinor money.Amount
-	Memo        string
-	OccurredOn  string
-	State       string
+	ID               int64
+	PublicID         string
+	AccountID        int64
+	CategoryID       sql.NullInt64
+	CategoryPublicID sql.NullString
+	AmountMinor      money.Amount
+	Memo             string
+	OccurredOn       string
+	State            string
 }
 
 func (q *Queries) TransferRows(ctx context.Context, arg TransferRowsParams) ([]TransferRowsRow, error) {
@@ -590,6 +595,8 @@ func (q *Queries) TransferRows(ctx context.Context, arg TransferRowsParams) ([]T
 			&i.ID,
 			&i.PublicID,
 			&i.AccountID,
+			&i.CategoryID,
+			&i.CategoryPublicID,
 			&i.AmountMinor,
 			&i.Memo,
 			&i.OccurredOn,

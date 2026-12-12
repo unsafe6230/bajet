@@ -218,6 +218,16 @@ func (s *Service) Transfer(
 	if err != nil {
 		return nil, ErrForeignAccount
 	}
+	categoryID := int64(0)
+	if strings.TrimSpace(request.CategoryPublicID) != "" {
+		if to.Kind != "credit_card" {
+			return nil, ErrCategoryOnlyForCardPayment
+		}
+		categoryID, err = s.repo.CategoryID(ctx, budgetID, request.CategoryPublicID)
+		if err != nil {
+			return nil, ErrCategoryNotFound
+		}
+	}
 	group, err := publicid.New()
 	if err != nil {
 		return nil, err
@@ -232,7 +242,7 @@ func (s *Service) Transfer(
 	}
 	return s.repo.TransferCreate(ctx, TransferInput{
 		PublicIDs: [2]string{outID, inID}, BudgetID: budgetID,
-		FromAccountID: from.ID, ToAccountID: to.ID,
+		FromAccountID: from.ID, ToAccountID: to.ID, CategoryID: categoryID,
 		Amount: amount, OccurredOn: request.OccurredOn, Memo: request.Memo,
 		GroupID: group, CreatedBy: userID,
 	}, s.now().UTC())

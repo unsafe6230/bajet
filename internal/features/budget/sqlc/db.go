@@ -30,11 +30,32 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addBudgetMemberByUserIDStmt, err = db.PrepareContext(ctx, addBudgetMemberByUserID); err != nil {
 		return nil, fmt.Errorf("error preparing query AddBudgetMemberByUserID: %w", err)
 	}
+	if q.assignmentAmountStmt, err = db.PrepareContext(ctx, assignmentAmount); err != nil {
+		return nil, fmt.Errorf("error preparing query AssignmentAmount: %w", err)
+	}
+	if q.categoryRefStmt, err = db.PrepareContext(ctx, categoryRef); err != nil {
+		return nil, fmt.Errorf("error preparing query CategoryRef: %w", err)
+	}
 	if q.countBudgetOwnersStmt, err = db.PrepareContext(ctx, countBudgetOwners); err != nil {
 		return nil, fmt.Errorf("error preparing query CountBudgetOwners: %w", err)
 	}
 	if q.createBudgetStmt, err = db.PrepareContext(ctx, createBudget); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateBudget: %w", err)
+	}
+	if q.createTargetStmt, err = db.PrepareContext(ctx, createTarget); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateTarget: %w", err)
+	}
+	if q.deleteActiveTargetStmt, err = db.PrepareContext(ctx, deleteActiveTarget); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteActiveTarget: %w", err)
+	}
+	if q.deleteAssignmentStmt, err = db.PrepareContext(ctx, deleteAssignment); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteAssignment: %w", err)
+	}
+	if q.deleteSnoozeStmt, err = db.PrepareContext(ctx, deleteSnooze); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteSnooze: %w", err)
+	}
+	if q.deleteTargetsStmt, err = db.PrepareContext(ctx, deleteTargets); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteTargets: %w", err)
 	}
 	if q.getBudgetByPublicIDStmt, err = db.PrepareContext(ctx, getBudgetByPublicID); err != nil {
 		return nil, fmt.Errorf("error preparing query GetBudgetByPublicID: %w", err)
@@ -42,17 +63,53 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.getMembershipStmt, err = db.PrepareContext(ctx, getMembership); err != nil {
 		return nil, fmt.Errorf("error preparing query GetMembership: %w", err)
 	}
+	if q.insertSnoozeStmt, err = db.PrepareContext(ctx, insertSnooze); err != nil {
+		return nil, fmt.Errorf("error preparing query InsertSnooze: %w", err)
+	}
 	if q.listBudgetMembersStmt, err = db.PrepareContext(ctx, listBudgetMembers); err != nil {
 		return nil, fmt.Errorf("error preparing query ListBudgetMembers: %w", err)
 	}
 	if q.listBudgetsForMemberStmt, err = db.PrepareContext(ctx, listBudgetsForMember); err != nil {
 		return nil, fmt.Errorf("error preparing query ListBudgetsForMember: %w", err)
 	}
+	if q.listTargetsStmt, err = db.PrepareContext(ctx, listTargets); err != nil {
+		return nil, fmt.Errorf("error preparing query ListTargets: %w", err)
+	}
+	if q.monthAccountsStmt, err = db.PrepareContext(ctx, monthAccounts); err != nil {
+		return nil, fmt.Errorf("error preparing query MonthAccounts: %w", err)
+	}
+	if q.monthAssignmentsStmt, err = db.PrepareContext(ctx, monthAssignments); err != nil {
+		return nil, fmt.Errorf("error preparing query MonthAssignments: %w", err)
+	}
+	if q.monthCategoriesStmt, err = db.PrepareContext(ctx, monthCategories); err != nil {
+		return nil, fmt.Errorf("error preparing query MonthCategories: %w", err)
+	}
+	if q.monthGroupsStmt, err = db.PrepareContext(ctx, monthGroups); err != nil {
+		return nil, fmt.Errorf("error preparing query MonthGroups: %w", err)
+	}
+	if q.monthSnoozesStmt, err = db.PrepareContext(ctx, monthSnoozes); err != nil {
+		return nil, fmt.Errorf("error preparing query MonthSnoozes: %w", err)
+	}
+	if q.monthSplitsStmt, err = db.PrepareContext(ctx, monthSplits); err != nil {
+		return nil, fmt.Errorf("error preparing query MonthSplits: %w", err)
+	}
+	if q.monthTargetsStmt, err = db.PrepareContext(ctx, monthTargets); err != nil {
+		return nil, fmt.Errorf("error preparing query MonthTargets: %w", err)
+	}
+	if q.monthTransactionsStmt, err = db.PrepareContext(ctx, monthTransactions); err != nil {
+		return nil, fmt.Errorf("error preparing query MonthTransactions: %w", err)
+	}
+	if q.monthsWithDataStmt, err = db.PrepareContext(ctx, monthsWithData); err != nil {
+		return nil, fmt.Errorf("error preparing query MonthsWithData: %w", err)
+	}
 	if q.removeBudgetMemberStmt, err = db.PrepareContext(ctx, removeBudgetMember); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveBudgetMember: %w", err)
 	}
 	if q.updateBudgetStmt, err = db.PrepareContext(ctx, updateBudget); err != nil {
 		return nil, fmt.Errorf("error preparing query UpdateBudget: %w", err)
+	}
+	if q.upsertAssignmentStmt, err = db.PrepareContext(ctx, upsertAssignment); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertAssignment: %w", err)
 	}
 	return &q, nil
 }
@@ -69,6 +126,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing addBudgetMemberByUserIDStmt: %w", cerr)
 		}
 	}
+	if q.assignmentAmountStmt != nil {
+		if cerr := q.assignmentAmountStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing assignmentAmountStmt: %w", cerr)
+		}
+	}
+	if q.categoryRefStmt != nil {
+		if cerr := q.categoryRefStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing categoryRefStmt: %w", cerr)
+		}
+	}
 	if q.countBudgetOwnersStmt != nil {
 		if cerr := q.countBudgetOwnersStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing countBudgetOwnersStmt: %w", cerr)
@@ -77,6 +144,31 @@ func (q *Queries) Close() error {
 	if q.createBudgetStmt != nil {
 		if cerr := q.createBudgetStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing createBudgetStmt: %w", cerr)
+		}
+	}
+	if q.createTargetStmt != nil {
+		if cerr := q.createTargetStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createTargetStmt: %w", cerr)
+		}
+	}
+	if q.deleteActiveTargetStmt != nil {
+		if cerr := q.deleteActiveTargetStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteActiveTargetStmt: %w", cerr)
+		}
+	}
+	if q.deleteAssignmentStmt != nil {
+		if cerr := q.deleteAssignmentStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteAssignmentStmt: %w", cerr)
+		}
+	}
+	if q.deleteSnoozeStmt != nil {
+		if cerr := q.deleteSnoozeStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteSnoozeStmt: %w", cerr)
+		}
+	}
+	if q.deleteTargetsStmt != nil {
+		if cerr := q.deleteTargetsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteTargetsStmt: %w", cerr)
 		}
 	}
 	if q.getBudgetByPublicIDStmt != nil {
@@ -89,6 +181,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing getMembershipStmt: %w", cerr)
 		}
 	}
+	if q.insertSnoozeStmt != nil {
+		if cerr := q.insertSnoozeStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing insertSnoozeStmt: %w", cerr)
+		}
+	}
 	if q.listBudgetMembersStmt != nil {
 		if cerr := q.listBudgetMembersStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listBudgetMembersStmt: %w", cerr)
@@ -99,6 +196,56 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listBudgetsForMemberStmt: %w", cerr)
 		}
 	}
+	if q.listTargetsStmt != nil {
+		if cerr := q.listTargetsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listTargetsStmt: %w", cerr)
+		}
+	}
+	if q.monthAccountsStmt != nil {
+		if cerr := q.monthAccountsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing monthAccountsStmt: %w", cerr)
+		}
+	}
+	if q.monthAssignmentsStmt != nil {
+		if cerr := q.monthAssignmentsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing monthAssignmentsStmt: %w", cerr)
+		}
+	}
+	if q.monthCategoriesStmt != nil {
+		if cerr := q.monthCategoriesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing monthCategoriesStmt: %w", cerr)
+		}
+	}
+	if q.monthGroupsStmt != nil {
+		if cerr := q.monthGroupsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing monthGroupsStmt: %w", cerr)
+		}
+	}
+	if q.monthSnoozesStmt != nil {
+		if cerr := q.monthSnoozesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing monthSnoozesStmt: %w", cerr)
+		}
+	}
+	if q.monthSplitsStmt != nil {
+		if cerr := q.monthSplitsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing monthSplitsStmt: %w", cerr)
+		}
+	}
+	if q.monthTargetsStmt != nil {
+		if cerr := q.monthTargetsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing monthTargetsStmt: %w", cerr)
+		}
+	}
+	if q.monthTransactionsStmt != nil {
+		if cerr := q.monthTransactionsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing monthTransactionsStmt: %w", cerr)
+		}
+	}
+	if q.monthsWithDataStmt != nil {
+		if cerr := q.monthsWithDataStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing monthsWithDataStmt: %w", cerr)
+		}
+	}
 	if q.removeBudgetMemberStmt != nil {
 		if cerr := q.removeBudgetMemberStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing removeBudgetMemberStmt: %w", cerr)
@@ -107,6 +254,11 @@ func (q *Queries) Close() error {
 	if q.updateBudgetStmt != nil {
 		if cerr := q.updateBudgetStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing updateBudgetStmt: %w", cerr)
+		}
+	}
+	if q.upsertAssignmentStmt != nil {
+		if cerr := q.upsertAssignmentStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertAssignmentStmt: %w", cerr)
 		}
 	}
 	return err
@@ -150,14 +302,33 @@ type Queries struct {
 	tx                          *sql.Tx
 	addBudgetMemberStmt         *sql.Stmt
 	addBudgetMemberByUserIDStmt *sql.Stmt
+	assignmentAmountStmt        *sql.Stmt
+	categoryRefStmt             *sql.Stmt
 	countBudgetOwnersStmt       *sql.Stmt
 	createBudgetStmt            *sql.Stmt
+	createTargetStmt            *sql.Stmt
+	deleteActiveTargetStmt      *sql.Stmt
+	deleteAssignmentStmt        *sql.Stmt
+	deleteSnoozeStmt            *sql.Stmt
+	deleteTargetsStmt           *sql.Stmt
 	getBudgetByPublicIDStmt     *sql.Stmt
 	getMembershipStmt           *sql.Stmt
+	insertSnoozeStmt            *sql.Stmt
 	listBudgetMembersStmt       *sql.Stmt
 	listBudgetsForMemberStmt    *sql.Stmt
+	listTargetsStmt             *sql.Stmt
+	monthAccountsStmt           *sql.Stmt
+	monthAssignmentsStmt        *sql.Stmt
+	monthCategoriesStmt         *sql.Stmt
+	monthGroupsStmt             *sql.Stmt
+	monthSnoozesStmt            *sql.Stmt
+	monthSplitsStmt             *sql.Stmt
+	monthTargetsStmt            *sql.Stmt
+	monthTransactionsStmt       *sql.Stmt
+	monthsWithDataStmt          *sql.Stmt
 	removeBudgetMemberStmt      *sql.Stmt
 	updateBudgetStmt            *sql.Stmt
+	upsertAssignmentStmt        *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -166,13 +337,32 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		tx:                          tx,
 		addBudgetMemberStmt:         q.addBudgetMemberStmt,
 		addBudgetMemberByUserIDStmt: q.addBudgetMemberByUserIDStmt,
+		assignmentAmountStmt:        q.assignmentAmountStmt,
+		categoryRefStmt:             q.categoryRefStmt,
 		countBudgetOwnersStmt:       q.countBudgetOwnersStmt,
 		createBudgetStmt:            q.createBudgetStmt,
+		createTargetStmt:            q.createTargetStmt,
+		deleteActiveTargetStmt:      q.deleteActiveTargetStmt,
+		deleteAssignmentStmt:        q.deleteAssignmentStmt,
+		deleteSnoozeStmt:            q.deleteSnoozeStmt,
+		deleteTargetsStmt:           q.deleteTargetsStmt,
 		getBudgetByPublicIDStmt:     q.getBudgetByPublicIDStmt,
 		getMembershipStmt:           q.getMembershipStmt,
+		insertSnoozeStmt:            q.insertSnoozeStmt,
 		listBudgetMembersStmt:       q.listBudgetMembersStmt,
 		listBudgetsForMemberStmt:    q.listBudgetsForMemberStmt,
+		listTargetsStmt:             q.listTargetsStmt,
+		monthAccountsStmt:           q.monthAccountsStmt,
+		monthAssignmentsStmt:        q.monthAssignmentsStmt,
+		monthCategoriesStmt:         q.monthCategoriesStmt,
+		monthGroupsStmt:             q.monthGroupsStmt,
+		monthSnoozesStmt:            q.monthSnoozesStmt,
+		monthSplitsStmt:             q.monthSplitsStmt,
+		monthTargetsStmt:            q.monthTargetsStmt,
+		monthTransactionsStmt:       q.monthTransactionsStmt,
+		monthsWithDataStmt:          q.monthsWithDataStmt,
 		removeBudgetMemberStmt:      q.removeBudgetMemberStmt,
 		updateBudgetStmt:            q.updateBudgetStmt,
+		upsertAssignmentStmt:        q.upsertAssignmentStmt,
 	}
 }
