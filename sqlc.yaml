@@ -68,3 +68,77 @@ sql:
         sql_package: database/sql
         emit_prepared_queries: true
         omit_unused_structs: true
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/accounts/queries.sql
+    gen:
+      go:
+        package: accountssqlc
+        out: internal/features/accounts/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+        overrides:
+          - column: "accounts.opening_balance_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "reconciliations.statement_balance_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "transactions.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/categories/queries.sql
+    gen:
+      go:
+        package: categoriessqlc
+        out: internal/features/categories/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/payees/queries.sql
+    gen:
+      go:
+        package: payeessqlc
+        out: internal/features/payees/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/transactions/queries.sql
+    gen:
+      go:
+        package: transactionssqlc
+        out: internal/features/transactions/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+        overrides:
+          - column: "transactions.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "transaction_splits.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "ledger.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/schedules/queries.sql
+    gen:
+      go:
+        package: schedulessqlc
+        out: internal/features/schedules/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+        overrides:
+          - column: "schedules.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "transactions.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }

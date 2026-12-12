@@ -1,0 +1,301 @@
+package bootstrap_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+
+	"bajet/internal/features/users"
+)
+
+type ledgerFixture struct {
+	client   *client
+	budgetID string
+	checking string
+	savings  string
+	food     string
+	fun      string
+}
+
+func (h *harness) ledger(t *testing.T) ledgerFixture {
+	t.Helper()
+	owner := h.seeded(t)
+	var budgets struct {
+		Items []struct {
+			PublicID string `json:"public_id"`
+		} `json:"items"`
+	}
+	owner.get(t, "/api/v1/budgets").decode(t, &budgets)
+	if len(budgets.Items) != 1 {
+		t.Fatalf("budgets=%+v", budgets)
+	}
+	budgetID := budgets.Items[0].PublicID
+	base := "/api/v1/budgets/" + budgetID
+
+	checking := createAccount(t, owner, base, "Rekening", "checking", "1000.00")
+	savings := createAccount(t, owner, base, "Tabungan", "savings", "0.00")
+	group := createGroup(t, owner, base, "Rumah")
+	food := createCategory(t, owner, base, group, "Makan")
+	fun := createCategory(t, owner, base, group, "Hiburan")
+	return ledgerFixture{
+		client: owner, budgetID: budgetID, checking: checking, savings: savings,
+		food: food, fun: fun,
+	}
+}
+
+func createAccount(t *testing.T, owner *client, base, name, kind, opening string) string {
+	t.Helper()
+	var created struct {
+		PublicID string `json:"public_id"`
+	}
+	reply := owner.post(t, base+"/accounts", map[string]any{
+		"name": name, "kind": kind, "opening_balance": opening,
+	})
+	if reply.status != http.StatusCreated {
+		t.Fatalf("create account %s: %d %s", name, reply.status, reply.body)
+	}
+	reply.decode(t, &created)
+	return created.PublicID
+}
+
+func createGroup(t *testing.T, owner *client, base, name string) string {
+	t.Helper()
+	var created struct {
+		PublicID string `json:"public_id"`
+	}
+	reply := owner.post(t, base+"/category-groups", map[string]any{"name": name})
+	if reply.status != http.StatusCreated {
+		t.Fatalf("create group: %d %s", reply.status, reply.body)
+	}
+	reply.decode(t, &created)
+	return created.PublicID
+}
+
+func createCategory(t *testing.T, owner *client, base, group, name string) string {
+	t.Helper()
+	var created struct {
+		PublicID string `json:"public_id"`
+	}
+	reply := owner.post(t, base+"/categories", map[string]any{
+		"group_public_id": group, "name": name,
+	})
+	if reply.status != http.StatusCreated {
+		t.Fatalf("create category: %d %s", reply.status, reply.body)
+	}
+	reply.decode(t, &created)
+	return created.PublicID
+}
+
+func (f ledgerFixture) createTransaction(t *testing.T, amount, memo string) string {
+	t.Helper()
+	var created struct {
+		PublicID string `json:"public_id"`
+	}
+	reply := f.client.post(t, "/api/v1/budgets/"+f.budgetID+"/transactions", map[string]any{
+		"account_public_id": f.checking, "category_public_id": f.food,
+		"occurred_on": "2026-08-02", "amount": amount, "memo": memo,
+	})
+	if reply.status != http.StatusCreated {
+		t.Fatalf("create transaction: %d %s", reply.status, reply.body)
+	}
+	reply.decode(t, &created)
+	return created.PublicID
+}
+
+func TestLedgerEndToEndBalances(t *testing.T) {
+	h := newHarness(t)
+	ledger := h.ledger(t)
+	base := "/api/v1/budgets/" + ledger.budgetID
+
+	ledger.createTransaction(t, "-100.00", "Belanja")
+	ledger.createTransaction(t, "-50.00", "Belanja lagi")
+	ledger.createTransaction(t, "-25.00", "Kopi")
+
+	splitReply := ledger.client.post(t, base+"/transactions", map[string]any{
+		"account_public_id": ledger.checking, "occurred_on": "2026-08-03",
+		"amount": "-30.00",
+		"splits": []map[string]any{
+			{"category_public_id": ledger.food, "amount": "-10.00"},
+			{"category_public_id": ledger.fun, "amount": "-20.00"},
+		},
+	})
+	if splitReply.status != http.StatusCreated {
+		t.Fatalf("create split: %d %s", splitReply.status, splitReply.body)
+	}
+
+	transferReply := ledger.client.post(t, base+"/transactions/transfers", map[string]any{
+		"from_account_public_id": ledger.checking,
+		"to_account_public_id":   ledger.savings,
+		"amount":                 "200.00", "occurred_on": "2026-08-04",
+	})
+	if transferReply.status != http.StatusCreated {
+		t.Fatalf("transfer: %d %s", transferReply.status, transferReply.body)
+	}
+	var transfer struct {
+		Items []struct {
+			PublicID string `json:"public_id"`
+		} `json:"items"`
+	}
+	transferReply.decode(t, &transfer)
+	if len(transfer.Items) != 2 {
+		t.Fatalf("transfer rows=%d", len(transfer.Items))
+	}
+
+	reconcileReply := ledger.client.post(
+		t,
+		base+"/accounts/"+ledger.checking+"/reconciliations",
+		map[string]any{"statement_balance": "590.00", "reconciled_on": "2026-08-31"},
+	)
+	if reconcileReply.status != http.StatusCreated {
+		t.Fatalf("reconcile: %d %s", reconcileReply.status, reconcileReply.body)
+	}
+	var reconciliation struct {
+		AdjustmentID *string `json:"adjustment_transaction_id"`
+	}
+	reconcileReply.decode(t, &reconciliation)
+	if reconciliation.AdjustmentID == nil {
+		t.Fatalf("reconciliation must create an adjustment: %s", reconcileReply.body)
+	}
+
+	var reconciled struct {
+		Items []struct {
+			State string `json:"state"`
+		} `json:"items"`
+		Page struct {
+			Total int64 `json:"total"`
+		} `json:"page"`
+	}
+	ledger.client.get(
+		t,
+		base+"/transactions?account_id="+ledger.checking+"&state=reconciled",
+	).decode(t, &reconciled)
+	if reconciled.Page.Total != 6 {
+		t.Fatalf("reconciled rows=%d, want 6", reconciled.Page.Total)
+	}
+	for _, item := range reconciled.Items {
+		if item.State != "reconciled" {
+			t.Fatalf("state=%q, want reconciled", item.State)
+		}
+	}
+
+	var accounts struct {
+		Items []struct {
+			PublicID string `json:"public_id"`
+			Balance  string `json:"balance"`
+		} `json:"items"`
+	}
+	ledger.client.get(t, base+"/accounts").decode(t, &accounts)
+	balances := map[string]string{}
+	for _, account := range accounts.Items {
+		balances[account.PublicID] = account.Balance
+	}
+	if balances[ledger.checking] != "590.00" {
+		t.Fatalf("checking balance=%s, want 590.00", balances[ledger.checking])
+	}
+	if balances[ledger.savings] != "200.00" {
+		t.Fatalf("savings balance=%s, want 200.00", balances[ledger.savings])
+	}
+
+	var list struct {
+		Items []struct {
+			PublicID     string `json:"public_id"`
+			BalanceAfter string `json:"balance_after"`
+			Amount       string `json:"amount"`
+		} `json:"items"`
+		Page struct {
+			Page    int   `json:"page"`
+			PerPage int   `json:"per_page"`
+			Total   int64 `json:"total"`
+			HasNext bool  `json:"has_next"`
+		} `json:"page"`
+	}
+	ledger.client.get(t, base+"/transactions?account_id="+ledger.checking).
+		decode(t, &list)
+	if list.Page.Total != 6 || list.Page.PerPage != 50 {
+		t.Fatalf("page=%+v", list.Page)
+	}
+	if len(list.Items) == 0 || list.Items[0].BalanceAfter != "590.00" {
+		t.Fatalf("latest balance_after=%+v", list.Items)
+	}
+}
+
+func TestTransferToAccountOfAnotherBudgetIsInvisible(t *testing.T) {
+	h := newHarness(t)
+	ledger := h.ledger(t)
+	var other struct {
+		PublicID string `json:"public_id"`
+	}
+	created := ledger.client.post(t, "/api/v1/budgets", map[string]any{
+		"name": "Kantor", "first_month": "2026-08",
+	})
+	if created.status != http.StatusCreated {
+		t.Fatalf("second budget: %d %s", created.status, created.body)
+	}
+	created.decode(t, &other)
+	foreign := createAccount(
+		t, ledger.client, "/api/v1/budgets/"+other.PublicID, "Bank Lain", "checking", "10.00",
+	)
+	reply := ledger.client.post(
+		t,
+		"/api/v1/budgets/"+ledger.budgetID+"/transactions/transfers",
+		map[string]any{
+			"from_account_public_id": ledger.checking,
+			"to_account_public_id":   foreign,
+			"amount":                 "1.00", "occurred_on": "2026-08-02",
+		},
+	)
+	if reply.status != http.StatusNotFound {
+		t.Fatalf("cross-budget transfer: %d %s", reply.status, reply.body)
+	}
+}
+
+func TestNonMemberIsInvisibleOnEveryLedgerRoute(t *testing.T) {
+	h := newHarness(t)
+	ledger := h.ledger(t)
+	base := "/api/v1/budgets/" + ledger.budgetID
+	tamu, err := h.users().Create(context.Background(), users.CreateInput{
+		Username: "tamu", DisplayName: "Tamu", Password: testPassword,
+	})
+	if err != nil {
+		t.Fatalf("create tamu: %v", err)
+	}
+	stranger := h.client()
+	stranger.get(t, "/api/v1/setup")
+	if got := stranger.post(t, "/api/v1/auth/login", map[string]any{
+		"username": "tamu", "password": testPassword,
+	}); got.status != http.StatusOK {
+		t.Fatalf("login: %d %s", got.status, got.body)
+	}
+	_ = tamu
+	routes := []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{http.MethodGet, "/accounts", nil},
+		{http.MethodPost, "/accounts", map[string]any{"name": "X", "kind": "cash"}},
+		{http.MethodGet, "/categories", nil},
+		{http.MethodGet, "/category-groups", nil},
+		{http.MethodGet, "/payees", nil},
+		{http.MethodGet, "/transactions", nil},
+		{http.MethodPost, "/transactions", map[string]any{
+			"account_public_id": ledger.checking, "occurred_on": "2026-08-02", "amount": "-1.00",
+		}},
+		{http.MethodPost, "/transactions/transfers", map[string]any{
+			"from_account_public_id": ledger.checking,
+			"to_account_public_id":   ledger.savings,
+			"amount":                 "1.00", "occurred_on": "2026-08-02",
+		}},
+		{http.MethodPost, "/accounts/" + ledger.checking + "/reconciliations", map[string]any{
+			"statement_balance": "0.00", "reconciled_on": "2026-08-31",
+		}},
+		{http.MethodGet, "/schedules", nil},
+		{http.MethodGet, "/schedules/due?until=2026-08-31", nil},
+	}
+	for _, route := range routes {
+		reply := stranger.do(t, route.method, base+route.path, route.body, nil)
+		if reply.status != http.StatusNotFound {
+			t.Fatalf("stranger %s %s: %d %s", route.method, route.path, reply.status, reply.body)
+		}
+	}
+}

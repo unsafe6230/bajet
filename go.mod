@@ -14,6 +14,7 @@ tool (
 )
 
 require (
+	codeberg.org/mrrizkin/dstsim v0.4.1
 	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-webauthn/webauthn v0.18.2

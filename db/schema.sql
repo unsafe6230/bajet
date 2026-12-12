@@ -78,3 +78,143 @@ CREATE TABLE auth_passkeys (
 );
 
 CREATE INDEX auth_passkeys_user_id ON auth_passkeys (user_id);
+
+-- 202601010006_create_category_groups.sql
+CREATE TABLE category_groups (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id  TEXT    NOT NULL UNIQUE,
+    budget_id  INTEGER NOT NULL REFERENCES budgets (id) ON DELETE CASCADE,
+    name       TEXT    NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_hidden  INTEGER NOT NULL DEFAULT 0 CHECK (is_hidden IN (0, 1)),
+    created_at TEXT    NOT NULL,
+    updated_at TEXT    NOT NULL
+);
+
+CREATE INDEX category_groups_budget_order ON category_groups (budget_id, sort_order, id);
+
+-- 202601010007_create_categories.sql
+CREATE TABLE categories (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id  TEXT    NOT NULL UNIQUE,
+    budget_id  INTEGER NOT NULL REFERENCES budgets (id) ON DELETE CASCADE,
+    group_id   INTEGER NOT NULL REFERENCES category_groups (id) ON DELETE RESTRICT,
+    name       TEXT    NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_hidden  INTEGER NOT NULL DEFAULT 0 CHECK (is_hidden IN (0, 1)),
+    is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+    created_at TEXT    NOT NULL,
+    updated_at TEXT    NOT NULL
+);
+
+CREATE INDEX categories_group_order ON categories (group_id, sort_order, id);
+CREATE INDEX categories_budget_active ON categories (budget_id, is_deleted);
+
+-- 202601010008_create_payees.sql
+CREATE TABLE payees (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id        TEXT    NOT NULL UNIQUE,
+    budget_id        INTEGER NOT NULL REFERENCES budgets (id) ON DELETE CASCADE,
+    name             TEXT    NOT NULL,
+    last_category_id INTEGER REFERENCES categories (id) ON DELETE SET NULL,
+    ignored          INTEGER NOT NULL DEFAULT 0 CHECK (ignored IN (0, 1)),
+    created_at       TEXT    NOT NULL,
+    updated_at       TEXT    NOT NULL
+);
+
+CREATE UNIQUE INDEX payees_budget_name_unique ON payees (budget_id, lower(name));
+
+-- 202601010009_create_accounts.sql
+CREATE TABLE accounts (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id             TEXT    NOT NULL UNIQUE,
+    budget_id             INTEGER NOT NULL REFERENCES budgets (id) ON DELETE CASCADE,
+    name                  TEXT    NOT NULL,
+    kind                  TEXT    NOT NULL CHECK (kind IN ('checking', 'savings', 'cash', 'credit_card', 'loan', 'tracking')),
+    opening_balance_minor INTEGER NOT NULL DEFAULT 0,
+    is_on_budget          INTEGER NOT NULL DEFAULT 1 CHECK (is_on_budget IN (0, 1)),
+    is_closed             INTEGER NOT NULL DEFAULT 0 CHECK (is_closed IN (0, 1)),
+    sort_order            INTEGER NOT NULL DEFAULT 0,
+    created_at            TEXT    NOT NULL,
+    updated_at            TEXT    NOT NULL
+);
+
+CREATE UNIQUE INDEX accounts_budget_name_unique ON accounts (budget_id, lower(name));
+
+-- 202601010010_create_transactions.sql
+CREATE TABLE transactions (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id         TEXT    NOT NULL UNIQUE,
+    budget_id         INTEGER NOT NULL REFERENCES budgets (id) ON DELETE CASCADE,
+    account_id        INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+    payee_id          INTEGER REFERENCES payees (id) ON DELETE SET NULL,
+    category_id       INTEGER REFERENCES categories (id) ON DELETE RESTRICT,
+    occurred_on       TEXT    NOT NULL CHECK (length(occurred_on) = 10),
+    amount_minor      INTEGER NOT NULL CHECK (amount_minor <> 0),
+    memo              TEXT    NOT NULL DEFAULT '',
+    state             TEXT    NOT NULL DEFAULT 'uncleared' CHECK (state IN ('uncleared', 'cleared', 'reconciled')),
+    source            TEXT    NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'import', 'scheduled', 'adjustment')),
+    transfer_group_id TEXT,
+    parent_id         INTEGER REFERENCES transactions (id) ON DELETE CASCADE,
+    import_row_id     INTEGER,
+    created_by        INTEGER REFERENCES users (id) ON DELETE RESTRICT,
+    created_at        TEXT    NOT NULL,
+    updated_at        TEXT    NOT NULL,
+    deleted_at        TEXT
+);
+
+CREATE INDEX transactions_budget_date ON transactions (budget_id, occurred_on);
+CREATE INDEX transactions_account_date ON transactions (account_id, occurred_on);
+CREATE INDEX transactions_import_row ON transactions (import_row_id);
+CREATE INDEX transactions_transfer_group ON transactions (transfer_group_id);
+CREATE INDEX transactions_parent ON transactions (parent_id);
+
+-- 202601010011_create_transaction_splits.sql
+CREATE TABLE transaction_splits (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    budget_id      INTEGER NOT NULL REFERENCES budgets (id) ON DELETE CASCADE,
+    transaction_id INTEGER NOT NULL REFERENCES transactions (id) ON DELETE CASCADE,
+    category_id    INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+    amount_minor   INTEGER NOT NULL CHECK (amount_minor <> 0),
+    memo           TEXT    NOT NULL DEFAULT '',
+    created_at     TEXT    NOT NULL
+);
+
+CREATE INDEX transaction_splits_transaction ON transaction_splits (transaction_id);
+
+-- 202601010012_create_reconciliations.sql
+CREATE TABLE reconciliations (
+    id                        INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id                 TEXT    NOT NULL UNIQUE,
+    budget_id                 INTEGER NOT NULL REFERENCES budgets (id) ON DELETE CASCADE,
+    account_id                INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    reconciled_on             TEXT    NOT NULL CHECK (length(reconciled_on) = 10),
+    statement_balance_minor   INTEGER NOT NULL,
+    adjustment_transaction_id INTEGER REFERENCES transactions (id) ON DELETE SET NULL,
+    created_at                TEXT    NOT NULL
+);
+
+CREATE UNIQUE INDEX reconciliations_account_date_balance
+    ON reconciliations (account_id, reconciled_on, statement_balance_minor);
+
+-- 202601010013_create_schedules.sql
+CREATE TABLE schedules (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id      TEXT    NOT NULL UNIQUE,
+    budget_id      INTEGER NOT NULL REFERENCES budgets (id) ON DELETE CASCADE,
+    account_id     INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    payee_id       INTEGER REFERENCES payees (id) ON DELETE SET NULL,
+    category_id    INTEGER REFERENCES categories (id) ON DELETE RESTRICT,
+    name           TEXT    NOT NULL,
+    amount_minor   INTEGER NOT NULL CHECK (amount_minor <> 0),
+    memo           TEXT    NOT NULL DEFAULT '',
+    frequency      TEXT    NOT NULL CHECK (frequency IN ('weekly', 'monthly', 'yearly')),
+    due_on         TEXT    NOT NULL CHECK (length(due_on) = 10),
+    is_active      INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    last_posted_on TEXT,
+    posted_month   TEXT,
+    created_at     TEXT    NOT NULL,
+    updated_at     TEXT    NOT NULL
+);
+
+CREATE INDEX schedules_budget_due ON schedules (budget_id, due_on);

@@ -62,6 +62,8 @@ func (a *application) register(app *fiber.App) {
 	api.Post("/budgets", a.budget.Create)
 	api.Get("/budgets/:id", a.budgetScope, a.budget.Get)
 	api.Patch("/budgets/:id", a.budgetScope, a.budget.Update)
+	registerLedger(api, a)
+
 	api.Get("/budgets/:id/members", a.budgetScope, a.budget.ListMembers)
 	api.Post("/budgets/:id/members", a.budgetScope, a.budget.AddMember)
 	api.Delete("/budgets/:id/members/:userID", a.budgetScope, a.budget.RemoveMember)
@@ -75,6 +77,43 @@ func (a *application) register(app *fiber.App) {
 	api.Post("/users/:publicID/active", admin, a.users.SetActive)
 
 	app.Get("/*", a.spa)
+}
+
+func registerLedger(api fiber.Router, a *application) {
+	api.Get("/budgets/:id/accounts", a.budgetScope, a.ledger.List)
+	api.Post("/budgets/:id/accounts", a.budgetScope, a.ledger.Create)
+	api.Get("/budgets/:id/accounts/:accountID", a.budgetScope, a.ledger.Get)
+	api.Patch("/budgets/:id/accounts/:accountID", a.budgetScope, a.ledger.Update)
+	api.Delete("/budgets/:id/accounts/:accountID", a.budgetScope, a.ledger.Delete)
+	api.Post("/budgets/:id/accounts/:accountID/reconciliations", a.budgetScope, a.ledger.Reconcile)
+
+	api.Get("/budgets/:id/categories", a.budgetScope, a.categories.List)
+	api.Post("/budgets/:id/categories", a.budgetScope, a.categories.Create)
+	api.Patch("/budgets/:id/categories/:categoryID", a.budgetScope, a.categories.Update)
+	api.Delete("/budgets/:id/categories/:categoryID", a.budgetScope, a.categories.Delete)
+	api.Get("/budgets/:id/category-groups", a.budgetScope, a.categories.ListGroups)
+	api.Post("/budgets/:id/category-groups", a.budgetScope, a.categories.CreateGroup)
+	api.Patch("/budgets/:id/category-groups/:groupID", a.budgetScope, a.categories.UpdateGroup)
+	api.Delete("/budgets/:id/category-groups/:groupID", a.budgetScope, a.categories.DeleteGroup)
+
+	api.Get("/budgets/:id/payees", a.budgetScope, a.payees.List)
+	api.Post("/budgets/:id/payees", a.budgetScope, a.payees.Create)
+	api.Patch("/budgets/:id/payees/:payeeID", a.budgetScope, a.payees.Update)
+	api.Delete("/budgets/:id/payees/:payeeID", a.budgetScope, a.payees.Delete)
+
+	api.Get("/budgets/:id/transactions", a.budgetScope, a.transactions.List)
+	api.Post("/budgets/:id/transactions", a.budgetScope, a.transactions.Create)
+	api.Post("/budgets/:id/transactions/transfers", a.budgetScope, a.transactions.Transfer)
+	api.Get("/budgets/:id/transactions/:transactionID", a.budgetScope, a.transactions.Get)
+	api.Patch("/budgets/:id/transactions/:transactionID", a.budgetScope, a.transactions.Update)
+	api.Delete("/budgets/:id/transactions/:transactionID", a.budgetScope, a.transactions.Delete)
+
+	api.Get("/budgets/:id/schedules", a.budgetScope, a.schedules.List)
+	api.Post("/budgets/:id/schedules", a.budgetScope, a.schedules.Create)
+	api.Get("/budgets/:id/schedules/due", a.budgetScope, a.schedules.Due)
+	api.Patch("/budgets/:id/schedules/:scheduleID", a.budgetScope, a.schedules.Update)
+	api.Delete("/budgets/:id/schedules/:scheduleID", a.budgetScope, a.schedules.Delete)
+	api.Post("/budgets/:id/schedules/:scheduleID/post", a.budgetScope, a.schedules.Post)
 }
 
 // budgetScope resolves membership once per budget route and attaches the tenant

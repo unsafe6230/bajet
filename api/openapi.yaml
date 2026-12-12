@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Bajet API
-  version: 0.2.0
+  version: 0.3.0
   description: |
-    Kontrak transport untuk web, desktop, dan mobile. P1 memuat identitas,
-    passkey, sesi cookie, device token, dan tenancy anggaran.
+    Kontrak transport untuk web, desktop, dan mobile. P2 menambah rekening,
+    pos, penerima, transaksi, pindah dana, rekonsiliasi, dan jadwal.
   license:
     name: Private
 servers:
@@ -18,6 +18,7 @@ tags:
   - name: members
   - name: budgets
   - name: users
+  - name: ledger
 paths:
   /health:
     get:
@@ -841,8 +842,982 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/accounts:
+    get:
+      tags: [ledger]
+      operationId: getAccounts
+      summary: Daftar rekening beserta saldo
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Daftar rekening
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [ledger]
+      operationId: postAccount
+      summary: Buat rekening
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountRequest"
+      responses:
+        "201":
+          description: Rekening dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Nama, jenis, atau nominal tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/accounts/{account_id}:
+    get:
+      tags: [ledger]
+      operationId: getAccount
+      summary: Satu rekening
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/AccountID"
+      responses:
+        "200":
+          description: Rekening
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "404":
+          description: Tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags: [ledger]
+      operationId: patchAccount
+      summary: Ubah rekening
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/AccountID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountUpdateRequest"
+      responses:
+        "200":
+          description: Rekening setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "404":
+          description: Tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validasi gagal atau rekening ditutup dengan saldo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [ledger]
+      operationId: deleteAccount
+      summary: Hapus rekening tanpa transaksi
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/AccountID"
+      responses:
+        "204":
+          description: Rekening dihapus
+        "404":
+          description: Tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Rekening masih punya transaksi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/accounts/{account_id}/reconciliations:
+    post:
+      tags: [ledger]
+      operationId: postReconciliation
+      summary: Cocokkan saldo rekening dan buat penyesuaian bila selisih
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/AccountID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReconciliationRequest"
+      responses:
+        "201":
+          description: Rekonsiliasi tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reconciliation"
+        "404":
+          description: Rekening tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Tanggal atau saldo tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/categories:
+    get:
+      tags: [ledger]
+      operationId: getCategories
+      summary: Daftar pos dan kelompoknya
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Daftar pos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [ledger]
+      operationId: postCategory
+      summary: Buat pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "201":
+          description: Pos dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "404":
+          description: Kelompok atau anggaran tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data pos tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/categories/{category_id}:
+    patch:
+      tags: [ledger]
+      operationId: patchCategory
+      summary: Ubah pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/CategoryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "200":
+          description: Pos setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "404":
+          description: Pos tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data pos tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [ledger]
+      operationId: deleteCategory
+      summary: Hapus atau sembunyikan pos
+      description: Pos yang sudah dipakai transaksi disembunyikan dan menjawab 409.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/CategoryID"
+      responses:
+        "204":
+          description: Pos dihapus
+        "404":
+          description: Pos tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Pos masih dipakai transaksi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/category-groups:
+    get:
+      tags: [ledger]
+      operationId: getCategoryGroups
+      summary: Daftar kelompok pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Daftar kelompok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryGroupList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [ledger]
+      operationId: postCategoryGroup
+      summary: Buat kelompok pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryGroupRequest"
+      responses:
+        "201":
+          description: Kelompok dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryGroup"
+        "404":
+          description: Anggaran tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data kelompok tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/category-groups/{group_id}:
+    patch:
+      tags: [ledger]
+      operationId: patchCategoryGroup
+      summary: Ubah kelompok pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/GroupID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryGroupRequest"
+      responses:
+        "200":
+          description: Kelompok setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryGroup"
+        "404":
+          description: Kelompok tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data kelompok tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [ledger]
+      operationId: deleteCategoryGroup
+      summary: Hapus kelompok pos yang kosong
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/GroupID"
+      responses:
+        "204":
+          description: Kelompok dihapus
+        "404":
+          description: Kelompok tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Kelompok masih punya pos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/payees:
+    get:
+      tags: [ledger]
+      operationId: getPayees
+      summary: Daftar penerima
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Daftar penerima
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayeeList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [ledger]
+      operationId: postPayee
+      summary: Buat penerima
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayeeRequest"
+      responses:
+        "201":
+          description: Penerima dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payee"
+        "404":
+          description: Anggaran tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Nama sudah dipakai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data penerima tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/payees/{payee_id}:
+    patch:
+      tags: [ledger]
+      operationId: patchPayee
+      summary: Ubah penerima
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/PayeeID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayeeRequest"
+      responses:
+        "200":
+          description: Penerima setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payee"
+        "404":
+          description: Penerima tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Nama sudah dipakai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data penerima tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [ledger]
+      operationId: deletePayee
+      summary: Hapus penerima
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/PayeeID"
+      responses:
+        "204":
+          description: Penerima dihapus
+        "404":
+          description: Penerima tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/transactions:
+    get:
+      tags: [ledger]
+      operationId: getTransactions
+      summary: Transaksi berpaginasi dengan filter
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - name: account_id
+          in: query
+          schema:
+            type: string
+        - name: category_id
+          in: query
+          schema:
+            type: string
+        - name: month
+          in: query
+          schema:
+            type: string
+            pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum: [uncleared, cleared, reconciled]
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Satu halaman transaksi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [ledger]
+      operationId: postTransaction
+      summary: Buat transaksi atau split
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionRequest"
+      responses:
+        "201":
+          description: Transaksi dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validasi nominal, split, atau referensi gagal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/transactions/transfers:
+    post:
+      tags: [ledger]
+      operationId: postTransfer
+      summary: Pindah dana antara dua rekening
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferRequest"
+      responses:
+        "201":
+          description: Dua baris transfer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferResult"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Rekening sama, nominal nol, atau tanggal tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/transactions/{transaction_id}:
+    get:
+      tags: [ledger]
+      operationId: getTransaction
+      summary: Satu transaksi beserta split
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/TransactionID"
+      responses:
+        "200":
+          description: Transaksi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "404":
+          description: Transaksi tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags: [ledger]
+      operationId: patchTransaction
+      summary: Ubah transaksi; split diganti utuh bila dikirim
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/TransactionID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionUpdateRequest"
+      responses:
+        "200":
+          description: Transaksi setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "404":
+          description: Transaksi tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [ledger]
+      operationId: deleteTransaction
+      summary: Hapus transaksi; pindah dana menghapus kedua baris
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/TransactionID"
+      responses:
+        "204":
+          description: Transaksi dihapus
+        "404":
+          description: Transaksi tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/schedules:
+    get:
+      tags: [ledger]
+      operationId: getSchedules
+      summary: Daftar transaksi terjadwal
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Daftar jadwal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [ledger]
+      operationId: postSchedule
+      summary: Buat jadwal
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleRequest"
+      responses:
+        "201":
+          description: Jadwal dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+        "404":
+          description: Anggaran tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data jadwal tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/schedules/due:
+    get:
+      tags: [ledger]
+      operationId: getDueSchedules
+      summary: Jadwal yang jatuh tempo sampai tanggal tertentu
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - name: until
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+      responses:
+        "200":
+          description: Jadwal yang jatuh tempo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Tanggal tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/schedules/{schedule_id}:
+    patch:
+      tags: [ledger]
+      operationId: patchSchedule
+      summary: Ubah jadwal
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/ScheduleID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleUpdateRequest"
+      responses:
+        "200":
+          description: Jadwal setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+        "404":
+          description: Jadwal tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data jadwal tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [ledger]
+      operationId: deleteSchedule
+      summary: Hapus jadwal
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/ScheduleID"
+      responses:
+        "204":
+          description: Jadwal dihapus
+        "404":
+          description: Jadwal tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/schedules/{schedule_id}/post:
+    post:
+      tags: [ledger]
+      operationId: postScheduleNow
+      summary: Buat transaksi nyata dari jadwal, sekali per periode
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/ScheduleID"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchedulePostRequest"
+      responses:
+        "201":
+          description: Transaksi dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulePostResult"
+        "404":
+          description: Jadwal tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Periode itu sudah diposting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Tanggal tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 components:
   parameters:
+    AccountID:
+      name: account_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    CategoryID:
+      name: category_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    GroupID:
+      name: group_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    PayeeID:
+      name: payee_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    TransactionID:
+      name: transaction_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    ScheduleID:
+      name: schedule_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
     BudgetID:
       name: id
       in: path
@@ -866,6 +1841,497 @@ components:
       type: http
       scheme: bearer
   schemas:
+    Money:
+      type: string
+      pattern: "^-?\\d+\\.\\d{2}$"
+      examples: ["150000.00", "-42500.00"]
+    Page:
+      type: object
+      additionalProperties: false
+      required: [page, per_page, total, has_next]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        has_next:
+          type: boolean
+    Account:
+      type: object
+      additionalProperties: false
+      required: [public_id, name, kind, opening_balance, balance, is_on_budget, is_closed, sort_order]
+      properties:
+        public_id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [checking, savings, cash, credit_card, loan, tracking]
+        opening_balance:
+          $ref: "#/components/schemas/Money"
+        balance:
+          $ref: "#/components/schemas/Money"
+        is_on_budget:
+          type: boolean
+        is_closed:
+          type: boolean
+        sort_order:
+          type: integer
+    AccountList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Account"
+        page:
+          $ref: "#/components/schemas/Page"
+
+    AccountRequest:
+      type: object
+      additionalProperties: false
+      required: [name, kind, opening_balance]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        kind:
+          type: string
+          enum: [checking, savings, cash, credit_card, loan, tracking]
+        opening_balance:
+          $ref: "#/components/schemas/Money"
+        is_on_budget:
+          type: boolean
+        sort_order:
+          type: integer
+    AccountUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        kind:
+          type: string
+          enum: [checking, savings, cash, credit_card, loan, tracking]
+        opening_balance:
+          $ref: "#/components/schemas/Money"
+        is_on_budget:
+          type: boolean
+        is_closed:
+          type: boolean
+        sort_order:
+          type: integer
+    Reconciliation:
+      type: object
+      additionalProperties: false
+      required: [public_id, reconciled_on, statement_balance, adjustment_transaction_id, created_at]
+      properties:
+        public_id:
+          type: string
+        reconciled_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        statement_balance:
+          $ref: "#/components/schemas/Money"
+        adjustment_transaction_id:
+          type: [string, "null"]
+        created_at:
+          type: string
+    ReconciliationRequest:
+      type: object
+      additionalProperties: false
+      required: [statement_balance, reconciled_on]
+      properties:
+        statement_balance:
+          $ref: "#/components/schemas/Money"
+        reconciled_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+    CategoryGroup:
+      type: object
+      additionalProperties: false
+      required: [public_id, name, sort_order, is_hidden]
+      properties:
+        public_id:
+          type: string
+        name:
+          type: string
+        sort_order:
+          type: integer
+        is_hidden:
+          type: boolean
+    CategoryGroupList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryGroup"
+        page:
+          $ref: "#/components/schemas/Page"
+
+    CategoryGroupRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        sort_order:
+          type: integer
+        is_hidden:
+          type: boolean
+    Category:
+      type: object
+      additionalProperties: false
+      required: [public_id, group_public_id, group_name, name, sort_order, is_hidden]
+      properties:
+        public_id:
+          type: string
+        group_public_id:
+          type: string
+        group_name:
+          type: string
+        name:
+          type: string
+        sort_order:
+          type: integer
+        is_hidden:
+          type: boolean
+    CategoryList:
+      type: object
+      additionalProperties: false
+      required: [items, groups, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Category"
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryGroup"
+        page:
+          $ref: "#/components/schemas/Page"
+
+    CategoryRequest:
+      type: object
+      additionalProperties: false
+      required: [group_public_id, name]
+      properties:
+        group_public_id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        sort_order:
+          type: integer
+        is_hidden:
+          type: boolean
+    Payee:
+      type: object
+      additionalProperties: false
+      required: [public_id, name, last_category_public_id, ignored]
+      properties:
+        public_id:
+          type: string
+        name:
+          type: string
+        last_category_public_id:
+          type: [string, "null"]
+        ignored:
+          type: boolean
+    PayeeList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payee"
+        page:
+          $ref: "#/components/schemas/Page"
+
+    PayeeRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        last_category_public_id:
+          type: string
+        ignored:
+          type: boolean
+    Split:
+      type: object
+      additionalProperties: false
+      required: [category_public_id, amount]
+      properties:
+        category_public_id:
+          type: string
+        amount:
+          $ref: "#/components/schemas/Money"
+        memo:
+          type: string
+    Transaction:
+      type: object
+      additionalProperties: false
+      required: [public_id, account_public_id, payee_public_id, category_public_id, occurred_on, amount, memo, state, source, transfer_group_id, balance_after]
+      properties:
+        public_id:
+          type: string
+        account_public_id:
+          type: string
+        payee_public_id:
+          type: [string, "null"]
+        category_public_id:
+          type: [string, "null"]
+        occurred_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        amount:
+          $ref: "#/components/schemas/Money"
+        memo:
+          type: string
+        state:
+          type: string
+          enum: [uncleared, cleared, reconciled]
+        source:
+          type: string
+          enum: [manual, import, scheduled, adjustment]
+        transfer_group_id:
+          type: [string, "null"]
+        balance_after:
+          $ref: "#/components/schemas/Money"
+        splits:
+          type: array
+          items:
+            $ref: "#/components/schemas/Split"
+    TransactionList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+        page:
+          $ref: "#/components/schemas/Page"
+    TransactionRequest:
+      type: object
+      additionalProperties: false
+      required: [account_public_id, occurred_on, amount]
+      properties:
+        account_public_id:
+          type: string
+          minLength: 1
+        payee_public_id:
+          type: string
+        category_public_id:
+          type: string
+        occurred_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        amount:
+          $ref: "#/components/schemas/Money"
+        memo:
+          type: string
+        state:
+          type: string
+          enum: [uncleared, cleared, reconciled]
+        splits:
+          type: array
+          items:
+            $ref: "#/components/schemas/Split"
+    TransactionUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        account_public_id:
+          type: string
+        payee_public_id:
+          type: string
+        category_public_id:
+          type: string
+        occurred_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        amount:
+          $ref: "#/components/schemas/Money"
+        memo:
+          type: string
+        state:
+          type: string
+          enum: [uncleared, cleared, reconciled]
+        splits:
+          type: array
+          items:
+            $ref: "#/components/schemas/Split"
+    TransferRequest:
+      type: object
+      additionalProperties: false
+      required: [from_account_public_id, to_account_public_id, amount, occurred_on]
+      properties:
+        from_account_public_id:
+          type: string
+          minLength: 1
+        to_account_public_id:
+          type: string
+          minLength: 1
+        amount:
+          $ref: "#/components/schemas/Money"
+        occurred_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        memo:
+          type: string
+    TransferResult:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/Transaction"
+    Schedule:
+      type: object
+      additionalProperties: false
+      required: [public_id, account_public_id, payee_public_id, category_public_id, name, amount, memo, frequency, due_on, next_due_on, is_active, last_posted_on, posted_month]
+      properties:
+        public_id:
+          type: string
+        account_public_id:
+          type: string
+        payee_public_id:
+          type: [string, "null"]
+        category_public_id:
+          type: [string, "null"]
+        name:
+          type: string
+        amount:
+          $ref: "#/components/schemas/Money"
+        memo:
+          type: string
+        frequency:
+          type: string
+          enum: [weekly, monthly, yearly]
+        due_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        next_due_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        is_active:
+          type: boolean
+        last_posted_on:
+          type: [string, "null"]
+        posted_month:
+          type: [string, "null"]
+    ScheduleList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Schedule"
+        page:
+          $ref: "#/components/schemas/Page"
+
+    ScheduleRequest:
+      type: object
+      additionalProperties: false
+      required: [account_public_id, name, amount, frequency, due_on]
+      properties:
+        account_public_id:
+          type: string
+          minLength: 1
+        payee_public_id:
+          type: string
+        category_public_id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount:
+          $ref: "#/components/schemas/Money"
+        memo:
+          type: string
+        frequency:
+          type: string
+          enum: [weekly, monthly, yearly]
+        due_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        is_active:
+          type: boolean
+    ScheduleUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        account_public_id:
+          type: string
+        payee_public_id:
+          type: string
+        category_public_id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount:
+          $ref: "#/components/schemas/Money"
+        memo:
+          type: string
+        frequency:
+          type: string
+          enum: [weekly, monthly, yearly]
+        due_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        is_active:
+          type: boolean
+    SchedulePostRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        occurred_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+    SchedulePostResult:
+      type: object
+      additionalProperties: false
+      required: [transaction_public_id]
+      properties:
+        transaction_public_id:
+          type: string
     Health:
       type: object
       additionalProperties: false

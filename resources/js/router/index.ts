@@ -11,10 +11,10 @@ export function currentMonth(now: Date = new Date()): string {
 
 export const routes: RouteRecordRaw[] = [
   { path: "/", redirect: () => `/budget/${currentMonth()}` },
-  { path: "/login", name: "login", component: () => import("@/pages/LoginView.tsx") },
-  { path: "/setup", name: "setup", component: () => import("@/pages/SetupView.tsx") },
-  { path: "/budget/:month", name: "budget", component: () => import("@/pages/BudgetView.tsx"), props: true },
-  { path: "/404", name: "not-found", component: () => import("@/pages/NotFoundView.tsx") },
+  { path: "/login", name: "login", component: () => import("@/pages/LoginView.vue") },
+  { path: "/setup", name: "setup", component: () => import("@/pages/SetupView.vue") },
+  { path: "/budget/:month", name: "budget", component: () => import("@/pages/BudgetView.vue"), props: true },
+  { path: "/404", name: "not-found", component: () => import("@/pages/NotFoundView.vue") },
   { path: "/:pathMatch(.*)*", redirect: "/404" },
 ];
 

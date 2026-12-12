@@ -678,11 +678,8 @@ generated output is stale; it only stops depending on a commit existing.
 Exit: once the initial change is committed, the `HEAD`-based bodies from
 `bonkos/erp` can be restored and both files re-pinned in `chassis.manifest`.
 
-Deviation: §5 Boundaries (`Vue SFC templates` → TSX render functions)
-Reason: the P0 acceptance command greps the repository for `templ` (the removed
-templ engine). A `.vue` single-file component always contains the literal
-`<template>` block, so a clean result requires JSX render functions instead.
-The SPA therefore uses `@vitejs/plugin-vue-jsx` and `.tsx` components.
-Exit: narrow the check to the templ engine (`a-h/templ`, `resources/views`) and
-migrate the eight components back to `.vue` SFC (standard §11); no other rule
-changes.
+Invariant: the SPA uses `.vue` single-file components with
+`<script setup lang="ts">`; no component is a `.tsx` render function and
+`@vitejs/plugin-vue-jsx` is not a dependency. A `templ` hit is only legitimate
+inside the removed `a-h/templ` engine or `resources/views`, neither of which
+exists; `<template>` in a `.vue` file is not a templ-engine use.

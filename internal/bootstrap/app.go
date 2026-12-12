@@ -8,11 +8,16 @@ import (
 	"time"
 
 	"bajet/config"
+	"bajet/internal/features/accounts"
 	"bajet/internal/features/apitoken"
 	"bajet/internal/features/auth"
 	"bajet/internal/features/budget"
+	"bajet/internal/features/categories"
 	"bajet/internal/features/passkeys"
+	"bajet/internal/features/payees"
+	"bajet/internal/features/schedules"
 	"bajet/internal/features/setup"
+	"bajet/internal/features/transactions"
 	"bajet/internal/features/users"
 	"bajet/internal/pkg/log"
 	"bajet/internal/platform/clock"
@@ -65,13 +70,18 @@ type application struct {
 	readiness ReadinessChecks
 	publicDir string
 
-	users    *users.Handler
-	auth     *auth.Handler
-	passkeys *passkeys.Handler
-	budget   *budget.Handler
-	setup    *setup.Handler
-	scopes   budgetScoper
-	accounts *users.Service
+	users        *users.Handler
+	auth         *auth.Handler
+	passkeys     *passkeys.Handler
+	budget       *budget.Handler
+	setup        *setup.Handler
+	scopes       budgetScoper
+	accounts     *users.Service
+	ledger       *accounts.Handler
+	categories   *categories.Handler
+	payees       *payees.Handler
+	transactions *transactions.Handler
+	schedules    *schedules.Handler
 }
 
 // budgetScoper resolves the membership a budget route runs under.

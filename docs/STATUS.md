@@ -1,7 +1,8 @@
 # Status — Bajet
 
-Tanggal: 2026-12-12. Fase terakhir yang selesai: **P1 (identitas, otorisasi
-anggaran, setup)**. Belum ada akun, kategori, transaksi, atau import.
+Tanggal: 2026-12-12. Fase terakhir yang selesai: **P2 (buku besar: akun,
+kategori, penerima, transaksi, pindah dana, rekonsiliasi, jadwal)**. Mesin
+anggaran (RTA, target, kartu kredit) dan import PDF belum dikerjakan.
 
 ## Aturan migrasi
 
@@ -117,11 +118,8 @@ Deviation: PLAN §5 / Reason: `auth_passkeys.credential_json` disimpan sebagai
 sama dengan yang dipakai go-webauthn. / Exit: tidak perlu; `json_extract` tersedia
 bila suatu saat butuh query ke dalam credential.
 
-### Sisa untuk P2
+### Sisa lintas fase
 
-- `accounts`, `category_groups`, `categories`, `category_targets`, `payees`,
-  `transactions`, `transaction_splits`, `reconciliations`: migrasi + slice +
-  contract test; `check-money` mulai memeriksa kolom `*_minor` nyata.
 - `internal/features/profile` belum berdiri sendiri; `PATCH /me` masih di slice
   `users`. Pisahkan bila profil tumbuh (avatar, preferensi bulan).
 - `internal/features/audit` dan `system` belum ada; belum ada jejak audit untuk
@@ -136,6 +134,94 @@ bila suatu saat butuh query ke dalam credential.
   otomatis di gate (`just api-generate`).
 - PWA/service worker, i18n `id/en` runtime, Helmet/CSP, backup (`VACUUM INTO`),
   export CSV/JSON belum dikerjakan.
+
+## P2 — buku besar (selesai)
+
+### Selesai
+
+- Migrasi `202601010006`–`013`: `category_groups`, `categories`, `payees`,
+  `accounts`, `transactions`, `transaction_splits`, `reconciliations`,
+  `schedules`. Uang `*_minor INTEGER`, tanggal `TEXT`, waktu RFC3339 UTC,
+  `budget_id` di setiap tabel milik anggaran, semua FK `ON DELETE` eksplisit,
+  dan index sesuai PLAN §5 plus index nama unik per anggaran.
+- Invarian skema: `amount_minor <> 0`; transfer = dua baris dengan
+  `transfer_group_id` sama, akun berbeda, jumlah 0, kategori NULL; split =
+  induk (`parent_id NULL`) + anak di `transaction_splits`; anak wajib kategori,
+  induk dengan anak tidak punya kategori.
+- Slice `accounts`, `categories`, `payees`, `transactions`, `schedules` dengan
+  bentuk kanonik (handler/service/repository/sql/mem/dto/errors/queries.sql).
+  Semua query lewat sqlc dan semua query tenancy melewati `budget_members`
+  (`budgetScope` mengisi principal, non-member 404).
+- `accounts`: CRUD, enam jenis rekening, saldo = opening + Σ transaksi induk,
+  tutup rekening bersaldo ≠ 0 ditolak 422 `account_has_balance`, hapus dengan
+  transaksi ditolak 409 `account_in_use`.
+- `categories`: kelompok + pos, urutan, hidden; hapus pos terpakai
+  menyembunyikan (`is_deleted=1`) dan menjawab 409 `category_in_use`.
+- `payees`: unik per anggaran case-insensitive (`lower(name)`), `last_category_id`
+  diperbarui saat transaksi berkategori dibuat/diubah.
+- `transactions`: filter `account_id`, `category_id`, `month`, `state`, `q`;
+  `page`/`per_page` default 50 maks 200; respons memuat `balance_after` dari
+  window function SQLite untuk akun yang difilter. Split membuat/mengganti
+  seluruh anak dalam satu transaksi DB; transfer membuat/mengubah/menghapus
+  kedua baris sekaligus dan menolak akun yang sama.
+- Rekonsiliasi: `POST /accounts/:id/reconciliations` menandai baris tercakup
+  `reconciled`, membuat transaksi `source='adjustment'` ke pos sistem
+  "Penyesuaian" bila selisih ≠ 0, dan idempoten per (akun, tanggal, saldo).
+- `schedules`: CRUD, `GET /schedules/due?until=`, `POST /schedules/:id/post`
+  membuat transaksi nyata dan menyimpan `last_posted_on`/`posted_month`;
+  posting kedua untuk periode yang sama 409 `already_posted`; tanpa worker.
+- `api/openapi.yaml` 0.3.0 memuat seluruh endpoint dan skema P2 dengan nominal
+  string; contract test mencakup list berpaginasi, 422 nominal 0, transfer 201
+  dua baris, non-member 404, 422 `split_mismatch`, 422 nominal 3 desimal, dan
+  409 `category_in_use`. E2E juga memastikan rekonsiliasi menandai baris
+  tercakup `reconciled`.
+- SPA: delapan komponen `.tsx` dimigrasikan ke `.vue` SFC
+  `<script setup lang="ts">`; `@vitejs/plugin-vue-jsx` dihapus dari
+  `package.json`, `vite.config.ts`, dan `bun.lock`.
+
+### Perintah dan hasil
+
+| Perintah | Hasil |
+| --- | --- |
+| `just verify` | exit 0 |
+| `go test ./... -count=1` | semua paket lulus |
+| `go test ./internal/features/transactions -run TestSimulationLedger -v` | 200 operasi, invariant per langkah; seed `20260801` tercetak dan `ReplayHint` mencetak perintah reproduksi |
+| `go test ./internal/features/transactions -run TestProperty -count=1` | properti `balance == opening + Σ amount` dan `Σ anak == induk` lulus `testing/quick` (40 run) |
+| `go test ./internal/features/transactions -run TestListTransactionsQueryPlan -v` | `EXPLAIN QUERY PLAN` memakai `transactions_budget_date`/`transactions_account_date` |
+| `go test ./internal/bootstrap -run 'TestLedgerEndToEndBalances|TestNonMemberIsInvisible'` | akun → 3 transaksi → split → transfer → rekonsiliasi selisih; checking `590.00`, savings `200.00`; non-member 404 di 11 rute |
+| `go test ./internal/platform/httpcontract` | 12 test lulus terhadap spec, termasuk 422 `split_mismatch`, 422 nominal 3 desimal, dan 409 `category_in_use` |
+| `just check-money` | `money columns are integer and sqlc keeps money.Amount (11 packages)` |
+| `rg -n "float64|float32" internal/features/{accounts,categories,payees,transactions,schedules}` | tidak ada hasil |
+| `rg -n "\.tsx" resources/js` | tidak ada hasil (hanya deklarasi) |
+| `bun x vue-tsc --build` / `bun test resources/js` | bersih / 7 test lulus |
+
+### Deviasi
+
+Deviation: PLAN §5 / Reason: blok skema PLAN tidak merinci kolom `schedules`,
+jadi kolomnya ditetapkan sebagai `name, amount_minor, memo, frequency
+('weekly','monthly','yearly'), due_on, is_active, last_posted_on,
+posted_month` supaya CRUD, due, dan posting idempoten bisa diuji tanpa tabel
+lain. / Exit: jika P5/P9 menambah kebutuhan (mis. akhir bulan, hari gajian),
+tambahkan kolom lewat migrasi baru.
+
+Deviation: PLAN §5 / Reason: `transactions.import_row_id` belum punya FK karena
+`statement_rows` baru dibuat di P5; kolomnya sudah ada agar commit import nanti
+tidak perlu mengubah tabel transaksi. / Exit: tambahkan FK ke `statement_rows`
+di migrasi P5.
+
+Deviation: PLAN §5 / Reason: pos penyesuaian rekonsiliasi dibuat otomatis
+sebagai kelompok + pos "Penyesuaian" per anggaran; PLAN hanya menyebut "kategori
+penyesuaian" tanpa tabel konfigurasi. / Exit: bila UI perlu memilih pos
+penyesuaian sendiri, simpan pilihannya di `budgets` dan pakai itu lebih dulu.
+
+### Sisa untuk P3
+
+- Mesin bulan: `budget_assignments`, RTA, target semua cadence, snooze,
+  rollover, kartu kredit. Tabel `category_targets`, `target_snoozes`, dan
+  `budget_assignments` belum dibuat; semuanya milik P3.
+- `transactions.category_id NULL` untuk inflow RTA belum dibedakan dari transfer
+  di level query; aturan RTA masuk bersama P3.
+- UI P4 belum memakai endpoint P2; slice P2 hanya kontrak HTTP + test.
 
 ## P0 — fondasi chassis SQLite + SPA (selesai, jangan diulang)
 
@@ -158,6 +244,11 @@ bila suatu saat butuh query ke dalam credential.
 
 ### Deviasi P0 (masih berlaku)
 
+Invariant: komponen SPA adalah `.vue` SFC dengan `<script setup lang="ts">`;
+tidak ada `.tsx` dan `@vitejs/plugin-vue-jsx` bukan dependensi. Pencarian
+`templ` hanya sah untuk engine `a-h/templ` atau `resources/views`, yang tidak
+ada di repo ini.
+
 Deviation: §11 Boundaries / Reason: `platform/authz` diganti `platform/access`
 karena produk ini hanya punya dua peran budget; engine permission multi-tenant
 tidak dipakai. / Exit: bila butuh izin per-resource, pulihkan policy engine dan
@@ -171,10 +262,6 @@ Deviation: §5 Determinism / Reason: `check-sqlc.sh` dan `check-complexity.sh`
 dibandingkan terhadap snapshot working tree, bukan `HEAD`, karena perubahan
 pertama belum punya commit sementara gate harus tetap hijau. / Exit: setelah
 commit pertama, kembalikan isi berbasis `HEAD` dan perbarui `chassis.manifest`.
-
-Deviation: §5 Boundaries / Reason: komponen SPA memakai TSX, bukan SFC `.vue`,
-karena acceptance P0 menjalankan `rg templ` dan setiap SFC berisi `<template>`.
-/ Exit: bila grep dipersempit ke engine templ, SFC bisa dipakai lagi.
 
 Deviation: §5 Boundaries / Reason: `APP_BASE_URL` boleh `http` di production
 karena TLS biasanya diterminasi reverse proxy dan compose default memakai
