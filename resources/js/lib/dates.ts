@@ -58,3 +58,21 @@ export function shortDate(value: string): string {
   const [year, month, day] = value.split("-");
   return `${day ?? ""}/${month ?? ""}/${year ?? ""}`;
 }
+
+export function relativeTime(value: string, now: Date = new Date()): string {
+  const moment = new Date(value);
+  if (Number.isNaN(moment.getTime())) {
+    return "—";
+  }
+  const seconds = Math.round((now.getTime() - moment.getTime()) / 1000);
+  if (seconds < 60) {
+    return "baru saja";
+  }
+  if (seconds < 3600) {
+    return `${Math.floor(seconds / 60)} menit lalu`;
+  }
+  if (seconds < 86400) {
+    return `${Math.floor(seconds / 3600)} jam lalu`;
+  }
+  return `${Math.floor(seconds / 86400)} hari lalu`;
+}

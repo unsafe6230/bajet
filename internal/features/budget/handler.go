@@ -124,7 +124,7 @@ func (h *Handler) AddMember(c fiber.Ctx) error {
 	}
 	role := string(scope.Role)
 	members, err := h.service.AddMember(c.Context(), role, Membership{
-		ID: scope.ID, PublicID: scope.PublicID, Role: role,
+		ID: scope.ID, PublicID: scope.PublicID, Role: role, ActorUserID: userID(c),
 	}, request)
 	if err != nil {
 		return h.writeError(c, err)
@@ -141,7 +141,7 @@ func (h *Handler) RemoveMember(c fiber.Ctx) error {
 	members, err := h.service.RemoveMember(
 		c.Context(),
 		role,
-		Membership{ID: scope.ID, PublicID: scope.PublicID, Role: role},
+		Membership{ID: scope.ID, PublicID: scope.PublicID, Role: role, ActorUserID: userID(c)},
 		c.Params("userID"),
 	)
 	if err != nil {
@@ -363,4 +363,9 @@ func targetResponse(target CategoryTarget) TargetResponse {
 		DueDate: target.DueDate, RepeatMonths: target.RepeatMonths,
 		StartMonth: target.StartMonth, EndMonth: target.EndMonth,
 	}
+}
+
+func userID(c fiber.Ctx) int64 {
+	principal, _ := access.From(c)
+	return principal.UserID
 }

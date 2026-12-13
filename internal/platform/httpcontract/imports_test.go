@@ -21,6 +21,7 @@ func (c *client) multipart(
 	fields map[string]string,
 	filename string,
 	data []byte,
+	extra ...map[string]string,
 ) (*http.Request, *http.Response) {
 	t.Helper()
 	var body bytes.Buffer
@@ -47,6 +48,11 @@ func (c *client) multipart(
 	}
 	if c.cookies["bajet_csrf"] != "" {
 		request.Header.Set("X-CSRF-Token", c.cookies["bajet_csrf"])
+	}
+	for _, header := range extra {
+		for name, value := range header {
+			request.Header.Set(name, value)
+		}
 	}
 	response, err := c.fixture.app.Test(request, fiber.TestConfig{Timeout: 30 * time.Second})
 	if err != nil {
@@ -164,6 +170,12 @@ func TestImportUploadReviewCommitAndFileGone(t *testing.T) {
 	decode(t, response, &result)
 	if result.Imported != 3 {
 		t.Fatalf("imported=%d", result.Imported)
+	}
+	var audited int
+	if err := fixture.db.QueryRow(
+		`SELECT COUNT(*) FROM audit_events WHERE action = 'import.committed'`,
+	).Scan(&audited); err != nil || audited == 0 {
+		t.Fatalf("import commit was not audited: count=%d error=%v", audited, err)
 	}
 
 	request, response = ledger.client.do(t, http.MethodPost,

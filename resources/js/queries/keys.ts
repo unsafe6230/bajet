@@ -21,6 +21,8 @@ export const keys = {
   targets: (budgetId: string) => ["targets", budgetId] as const,
   members: (budgetId: string) => ["members", budgetId] as const,
   devices: ["devices"] as const,
+  pairings: ["device-pairings"] as const,
+  audit: (action: string, page: number) => ["audit", action, page] as const,
   imports: (budgetId: string, page = 1) => ["imports", budgetId, page] as const,
   import: (budgetId: string, id: string) => ["import", budgetId, id] as const,
   importRows: (budgetId: string, id: string, filters: object = {}) => ["import-rows", budgetId, id, filters] as const,

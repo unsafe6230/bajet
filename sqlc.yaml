@@ -181,3 +181,14 @@ sql:
             go_type: { import: "bajet/internal/platform/money", type: "Amount" }
           - column: "attachments.byte_size"
             go_type: int64
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/audit/queries.sql
+    gen:
+      go:
+        package: auditsqlc
+        out: internal/features/audit/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true

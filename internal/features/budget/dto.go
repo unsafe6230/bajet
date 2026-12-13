@@ -15,9 +15,10 @@ type Budget struct {
 
 // Membership is what a budget-scoped middleware needs to resolve.
 type Membership struct {
-	ID       int64
-	PublicID string
-	Role     string
+	ID          int64
+	PublicID    string
+	Role        string
+	ActorUserID int64
 }
 
 // Member is one row of the member list.

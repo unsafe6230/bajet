@@ -2,10 +2,13 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"bajet/internal/features/audit"
 	"bajet/internal/platform/password"
 )
 
@@ -129,5 +132,49 @@ func TestEmptyInputIsRejectedBeforeCounting(t *testing.T) {
 		context.Background(), "  ", "kata-sandi-panjang", "10.0.0.1",
 	); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("error=%v", err)
+	}
+}
+
+type captureRecorder struct {
+	events []audit.Event
+}
+
+func (c *captureRecorder) Record(_ context.Context, event audit.Event) {
+	c.events = append(c.events, event)
+}
+
+func TestLoginRecordsSuccessAndFailureWithoutSecrets(t *testing.T) {
+	service, _ := newService(t)
+	recorder := &captureRecorder{}
+	service.WithAudit(recorder)
+	ctx := context.Background()
+	if _, err := service.LoginFrom(ctx, "budi", "kata-sandi-panjang", "10.0.0.1"); err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	if _, err := service.LoginFrom(ctx, "budi", "kata-sandi-salah-panjang", "10.0.0.1"); !errors.Is(
+		err, ErrInvalidCredentials,
+	) {
+		t.Fatalf("wrong password error=%v", err)
+	}
+	if len(recorder.events) != 2 {
+		t.Fatalf("events=%+v", recorder.events)
+	}
+	if recorder.events[0].Action != audit.ActionLogin ||
+		recorder.events[0].ActorUserID == nil || *recorder.events[0].ActorUserID != 1 {
+		t.Fatalf("success event=%+v", recorder.events[0])
+	}
+	if recorder.events[1].Action != audit.ActionLoginFailed {
+		t.Fatalf("failure event=%+v", recorder.events[1])
+	}
+	for _, event := range recorder.events {
+		encoded, err := json.Marshal(event)
+		if err != nil {
+			t.Fatalf("encode event: %v", err)
+		}
+		for _, secret := range []string{"kata-sandi-panjang", "kata-sandi-salah-panjang"} {
+			if strings.Contains(string(encoded), secret) {
+				t.Fatalf("event leaks a password: %s", encoded)
+			}
+		}
 	}
 }

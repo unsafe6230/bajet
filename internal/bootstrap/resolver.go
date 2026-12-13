@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"bajet/internal/features/apitoken"
+	"bajet/internal/features/audit"
 	"bajet/internal/features/users"
 	"bajet/internal/platform/access"
 
@@ -53,6 +54,8 @@ func (r resolver) sessionPrincipal(c fiber.Ctx) (access.Principal, bool) {
 		DisplayName: user.DisplayName,
 		IsAdmin:     user.IsAdmin,
 		Locale:      user.Locale,
+		Method:      access.MethodSession,
+		Scopes:      access.AllScopes,
 	}, true
 }
 
@@ -62,7 +65,7 @@ func (r resolver) bearerPrincipal(c fiber.Ctx) (access.Principal, bool) {
 	if !found || !strings.EqualFold(scheme, "Bearer") || r.devices == nil {
 		return access.Principal{}, false
 	}
-	device, err := r.devices.Authenticate(c.Context(), strings.TrimSpace(secret))
+	device, err := r.devices.Authenticate(c.Context(), strings.TrimSpace(secret), c.IP())
 	if err != nil {
 		return access.Principal{}, false
 	}
@@ -72,6 +75,8 @@ func (r resolver) bearerPrincipal(c fiber.Ctx) (access.Principal, bool) {
 		Username:    device.Username,
 		DisplayName: device.DisplayName,
 		IsAdmin:     device.IsAdmin,
+		Method:      access.MethodToken,
+		Scopes:      device.Scopes,
 	}, true
 }
 
@@ -95,6 +100,7 @@ func authentication(userResolver access.Resolver) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		if principal, ok := userResolver.Resolve(c); ok {
 			access.Set(c, principal)
+			c.SetContext(audit.WithRequest(c.Context(), c.IP(), c.Get(fiber.HeaderUserAgent)))
 		}
 		return c.Next()
 	}

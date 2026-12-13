@@ -1,0 +1,5 @@
+P6 selesai di working tree, belum di-commit.
+Skema: device_tokens (label/platform mobile/ip/rotasi) + device_pairings (hash kode) + audit_events, migrasi 017 disegel.
+API: pairing 201/claim 200/401/410/429, scopes 403 insufficient_scope, rotate 200/409, revoke 204, audit list 200; token tidak boleh /users|/audit|/devices.
+UI: Pengaturan → Perangkat (kode 6 digit + hitung mundur + salin + rotate/cabut) dan Aktivitas (waktu/aksi/perangkat/IP + filter + paginasi), i18n lengkap, mobile tanpa kolom izin.
+Bukti: `just verify` exit 0; audit/apitoken/auth/contract -race hijau; code_hash = SHA-256("pairing:" + kode) = `ebd67b67…68b5` ≠ kode `305038`; audit_events 16 (login 4, login_failed 2, paired 6, rotated 2, revoked 2) dan created_at dari clock; claim 200 dengan token sekali pakai, claim ulang 401, revoke 401, rotate token dicabut 409; artifacts/ui/settings-devices-{desktop,mobile}.png + settings-devices-pairing-modal.png + settings-activity-desktop.png.

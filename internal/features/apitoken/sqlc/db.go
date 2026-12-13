@@ -24,14 +24,41 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.bumpDevicePairingAttemptsStmt, err = db.PrepareContext(ctx, bumpDevicePairingAttempts); err != nil {
+		return nil, fmt.Errorf("error preparing query BumpDevicePairingAttempts: %w", err)
+	}
+	if q.createDevicePairingStmt, err = db.PrepareContext(ctx, createDevicePairing); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateDevicePairing: %w", err)
+	}
 	if q.createDeviceTokenStmt, err = db.PrepareContext(ctx, createDeviceToken); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateDeviceToken: %w", err)
+	}
+	if q.deleteActivePairingsStmt, err = db.PrepareContext(ctx, deleteActivePairings); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteActivePairings: %w", err)
+	}
+	if q.deleteDevicePairingStmt, err = db.PrepareContext(ctx, deleteDevicePairing); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteDevicePairing: %w", err)
+	}
+	if q.devicePairingIdentityStmt, err = db.PrepareContext(ctx, devicePairingIdentity); err != nil {
+		return nil, fmt.Errorf("error preparing query DevicePairingIdentity: %w", err)
+	}
+	if q.findDevicePairingByHashStmt, err = db.PrepareContext(ctx, findDevicePairingByHash); err != nil {
+		return nil, fmt.Errorf("error preparing query FindDevicePairingByHash: %w", err)
 	}
 	if q.findDeviceTokenByHashStmt, err = db.PrepareContext(ctx, findDeviceTokenByHash); err != nil {
 		return nil, fmt.Errorf("error preparing query FindDeviceTokenByHash: %w", err)
 	}
+	if q.getDeviceTokenStmt, err = db.PrepareContext(ctx, getDeviceToken); err != nil {
+		return nil, fmt.Errorf("error preparing query GetDeviceToken: %w", err)
+	}
+	if q.listDevicePairingsStmt, err = db.PrepareContext(ctx, listDevicePairings); err != nil {
+		return nil, fmt.Errorf("error preparing query ListDevicePairings: %w", err)
+	}
 	if q.listDeviceTokensStmt, err = db.PrepareContext(ctx, listDeviceTokens); err != nil {
 		return nil, fmt.Errorf("error preparing query ListDeviceTokens: %w", err)
+	}
+	if q.markDevicePairingConsumedStmt, err = db.PrepareContext(ctx, markDevicePairingConsumed); err != nil {
+		return nil, fmt.Errorf("error preparing query MarkDevicePairingConsumed: %w", err)
 	}
 	if q.revokeDeviceTokenStmt, err = db.PrepareContext(ctx, revokeDeviceToken); err != nil {
 		return nil, fmt.Errorf("error preparing query RevokeDeviceToken: %w", err)
@@ -44,9 +71,39 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
+	if q.bumpDevicePairingAttemptsStmt != nil {
+		if cerr := q.bumpDevicePairingAttemptsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing bumpDevicePairingAttemptsStmt: %w", cerr)
+		}
+	}
+	if q.createDevicePairingStmt != nil {
+		if cerr := q.createDevicePairingStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createDevicePairingStmt: %w", cerr)
+		}
+	}
 	if q.createDeviceTokenStmt != nil {
 		if cerr := q.createDeviceTokenStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing createDeviceTokenStmt: %w", cerr)
+		}
+	}
+	if q.deleteActivePairingsStmt != nil {
+		if cerr := q.deleteActivePairingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteActivePairingsStmt: %w", cerr)
+		}
+	}
+	if q.deleteDevicePairingStmt != nil {
+		if cerr := q.deleteDevicePairingStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteDevicePairingStmt: %w", cerr)
+		}
+	}
+	if q.devicePairingIdentityStmt != nil {
+		if cerr := q.devicePairingIdentityStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing devicePairingIdentityStmt: %w", cerr)
+		}
+	}
+	if q.findDevicePairingByHashStmt != nil {
+		if cerr := q.findDevicePairingByHashStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing findDevicePairingByHashStmt: %w", cerr)
 		}
 	}
 	if q.findDeviceTokenByHashStmt != nil {
@@ -54,9 +111,24 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing findDeviceTokenByHashStmt: %w", cerr)
 		}
 	}
+	if q.getDeviceTokenStmt != nil {
+		if cerr := q.getDeviceTokenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getDeviceTokenStmt: %w", cerr)
+		}
+	}
+	if q.listDevicePairingsStmt != nil {
+		if cerr := q.listDevicePairingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listDevicePairingsStmt: %w", cerr)
+		}
+	}
 	if q.listDeviceTokensStmt != nil {
 		if cerr := q.listDeviceTokensStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listDeviceTokensStmt: %w", cerr)
+		}
+	}
+	if q.markDevicePairingConsumedStmt != nil {
+		if cerr := q.markDevicePairingConsumedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing markDevicePairingConsumedStmt: %w", cerr)
 		}
 	}
 	if q.revokeDeviceTokenStmt != nil {
@@ -106,23 +178,41 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db                        DBTX
-	tx                        *sql.Tx
-	createDeviceTokenStmt     *sql.Stmt
-	findDeviceTokenByHashStmt *sql.Stmt
-	listDeviceTokensStmt      *sql.Stmt
-	revokeDeviceTokenStmt     *sql.Stmt
-	touchDeviceTokenStmt      *sql.Stmt
+	db                            DBTX
+	tx                            *sql.Tx
+	bumpDevicePairingAttemptsStmt *sql.Stmt
+	createDevicePairingStmt       *sql.Stmt
+	createDeviceTokenStmt         *sql.Stmt
+	deleteActivePairingsStmt      *sql.Stmt
+	deleteDevicePairingStmt       *sql.Stmt
+	devicePairingIdentityStmt     *sql.Stmt
+	findDevicePairingByHashStmt   *sql.Stmt
+	findDeviceTokenByHashStmt     *sql.Stmt
+	getDeviceTokenStmt            *sql.Stmt
+	listDevicePairingsStmt        *sql.Stmt
+	listDeviceTokensStmt          *sql.Stmt
+	markDevicePairingConsumedStmt *sql.Stmt
+	revokeDeviceTokenStmt         *sql.Stmt
+	touchDeviceTokenStmt          *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:                        tx,
-		tx:                        tx,
-		createDeviceTokenStmt:     q.createDeviceTokenStmt,
-		findDeviceTokenByHashStmt: q.findDeviceTokenByHashStmt,
-		listDeviceTokensStmt:      q.listDeviceTokensStmt,
-		revokeDeviceTokenStmt:     q.revokeDeviceTokenStmt,
-		touchDeviceTokenStmt:      q.touchDeviceTokenStmt,
+		db:                            tx,
+		tx:                            tx,
+		bumpDevicePairingAttemptsStmt: q.bumpDevicePairingAttemptsStmt,
+		createDevicePairingStmt:       q.createDevicePairingStmt,
+		createDeviceTokenStmt:         q.createDeviceTokenStmt,
+		deleteActivePairingsStmt:      q.deleteActivePairingsStmt,
+		deleteDevicePairingStmt:       q.deleteDevicePairingStmt,
+		devicePairingIdentityStmt:     q.devicePairingIdentityStmt,
+		findDevicePairingByHashStmt:   q.findDevicePairingByHashStmt,
+		findDeviceTokenByHashStmt:     q.findDeviceTokenByHashStmt,
+		getDeviceTokenStmt:            q.getDeviceTokenStmt,
+		listDevicePairingsStmt:        q.listDevicePairingsStmt,
+		listDeviceTokensStmt:          q.listDeviceTokensStmt,
+		markDevicePairingConsumedStmt: q.markDevicePairingConsumedStmt,
+		revokeDeviceTokenStmt:         q.revokeDeviceTokenStmt,
+		touchDeviceTokenStmt:          q.touchDeviceTokenStmt,
 	}
 }

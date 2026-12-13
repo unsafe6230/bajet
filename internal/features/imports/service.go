@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"bajet/internal/features/audit"
 	estatement "bajet/internal/features/import"
 	"bajet/internal/features/import/parsers"
 	"bajet/internal/features/transactions"
@@ -38,10 +39,16 @@ type job struct {
 	password string
 }
 
+// Recorder is the audit sink; a failed record never fails an import.
+type Recorder interface {
+	Record(ctx context.Context, event audit.Event)
+}
+
 type Service struct {
 	repo   Repository
 	db     *sql.DB
 	ledger *transactions.Service
+	audit  Recorder
 	log    *log.Logger
 	now    func() time.Time
 
@@ -87,6 +94,11 @@ func NewService(
 		go service.work(ctx)
 	}
 	return service
+}
+
+func (s *Service) WithAudit(recorder Recorder) *Service {
+	s.audit = recorder
+	return s
 }
 
 func (s *Service) Close() {
@@ -431,9 +443,27 @@ func (s *Service) Commit(
 	if err := tx.Commit(); err != nil {
 		return CommitResult{}, err
 	}
+	s.record(ctx, budgetID, item.PublicID, audit.ActionImportCommitted, map[string]any{
+		"imported": imported, "skipped": counts.Skipped, "duplicates": counts.Duplicates,
+	})
 	return CommitResult{
 		Imported: imported, Skipped: int(counts.Skipped), Duplicates: int(counts.Duplicates),
 	}, nil
+}
+
+func (s *Service) record(
+	ctx context.Context,
+	budgetID int64,
+	target, action string,
+	detail map[string]any,
+) {
+	if s.audit == nil {
+		return
+	}
+	id := budgetID
+	s.audit.Record(ctx, audit.Event{
+		BudgetID: &id, Action: action, Target: target, Detail: detail,
+	})
 }
 
 func commitRows(
@@ -662,7 +692,7 @@ func (s *Service) Parse(
 		return err
 	}
 	fail := func(code, detail string) error {
-		return s.repo.MarkImportFailed(ctx, importID, code, detail, 0, s.now().UTC())
+		return s.failImport(ctx, item, importID, code, detail)
 	}
 	attachment, err := s.repo.GetAttachmentByID(ctx, item.AttachmentID)
 	if err != nil {
@@ -727,6 +757,22 @@ func (s *Service) Parse(
 		return err
 	}
 	return tx.Commit()
+}
+
+func (s *Service) failImport(
+	ctx context.Context,
+	item Import,
+	importID int64,
+	code, detail string,
+) error {
+	err := s.repo.MarkImportFailed(ctx, importID, code, detail, 0, s.now().UTC())
+	if err != nil {
+		return err
+	}
+	s.record(ctx, item.BudgetID, item.PublicID, audit.ActionImportFailed, map[string]any{
+		"code": code,
+	})
+	return nil
 }
 
 func parsedFrom(statement estatement.Statement, rowCount int64) ParsedImport {

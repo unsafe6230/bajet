@@ -1,6 +1,7 @@
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
+import { z } from "zod";
 
 import {
   accountListSchema,
@@ -10,7 +11,14 @@ import {
   transactionListSchema,
   type Transaction,
 } from "@/lib/contracts/ledger";
-import { createdDeviceSchema, deviceListSchema, memberListSchema } from "@/lib/contracts/settings";
+import {
+  auditListSchema,
+  createdDeviceSchema,
+  deviceListSchema,
+  memberListSchema,
+  pairingCreatedSchema,
+  pairingListSchema,
+} from "@/lib/contracts/settings";
 import { RequestError, requestJson } from "@/lib/http";
 
 import { invalidateTransactions, keys, type TransactionFilters } from "./keys";
@@ -313,11 +321,36 @@ export function useDevicesQuery() {
   return useQuery({ queryKey: keys.devices, queryFn: () => requestJson("/api/v1/devices", deviceListSchema) });
 }
 
-export function useCreateDeviceMutation() {
+export function usePairingsQuery() {
+  return useQuery({
+    queryKey: keys.pairings,
+    queryFn: () => requestJson("/api/v1/device-pairings", pairingListSchema),
+  });
+}
+
+export function useCreatePairingMutation() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; platform: string }) =>
-      requestJson("/api/v1/devices", createdDeviceSchema, { method: "POST", body }),
+    mutationFn: (body: { platform: string; label: string }) =>
+      requestJson("/api/v1/device-pairings", pairingCreatedSchema, { method: "POST", body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.pairings }),
+  });
+}
+
+export function useCancelPairingMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (pairingId: string) =>
+      requestJson(`/api/v1/device-pairings/${pairingId}`, z.undefined(), { method: "DELETE" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.pairings }),
+  });
+}
+
+export function useRotateDeviceMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (deviceId: string) =>
+      requestJson(`/api/v1/devices/${deviceId}/rotate`, createdDeviceSchema, { method: "POST" }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.devices }),
   });
 }
@@ -325,9 +358,21 @@ export function useCreateDeviceMutation() {
 export function useRevokeDeviceMutation() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (deviceId: string) =>
-      requestJson(`/api/v1/devices/${deviceId}`, deviceListSchema, { method: "DELETE" }),
+    mutationFn: (deviceId: string) => requestJson(`/api/v1/devices/${deviceId}`, z.undefined(), { method: "DELETE" }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.devices }),
+  });
+}
+
+export function useAuditQuery(action: MaybeRefOrGetter<string>, page: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => keys.audit(toValue(action), toValue(page))),
+    queryFn: () => {
+      const params = new URLSearchParams({ page: String(toValue(page)), per_page: "25" });
+      if (toValue(action)) {
+        params.set("action", toValue(action));
+      }
+      return requestJson(`/api/v1/audit?${params.toString()}`, auditListSchema);
+    },
   });
 }
 

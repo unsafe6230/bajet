@@ -10,6 +10,7 @@ import (
 	"bajet/config"
 	"bajet/internal/features/accounts"
 	"bajet/internal/features/apitoken"
+	"bajet/internal/features/audit"
 	"bajet/internal/features/auth"
 	"bajet/internal/features/budget"
 	"bajet/internal/features/categories"
@@ -86,6 +87,7 @@ type application struct {
 	imports      *imports.Handler
 	importRunner *imports.Service
 	deviceTokens *apitoken.Handler
+	audit        *audit.Handler
 }
 
 // budgetScoper resolves the membership a budget route runs under.

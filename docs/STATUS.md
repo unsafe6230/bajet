@@ -1,9 +1,8 @@
 # Status — Bajet
 
-Tanggal: 2026-12-13. Fase terakhir yang selesai: **P5a (port pembaca PDF + 12
-parser bank, normalisasi uang integer, deteksi bank, image tunggal)**. P0–P4
-ter-commit di `4cb29c2`; P5a ada di working tree. Sisa P5 (unggah, API, UI
-perbaikan) belum dikerjakan.
+Tanggal: 2026-12-13. Fase terakhir yang selesai: **P6 (pairing perangkat,
+scopes token, rotasi, cabut, audit akses)**. P0–P5b ter-commit di `8dc3138`;
+P6 ada di working tree dan belum di-commit.
 
 ## Aturan migrasi
 
@@ -700,6 +699,109 @@ Deviation: saldo awal impor / Reason: repo tidak punya mekanisme
 `starting_balance` transaksi; yang ada adalah `accounts.opening_balance_minor`.
 Commit menulis kolom itu (hanya bila akun masih 0 dan belum punya transaksi)
 di dalam transaksi DB yang sama. / Exit: tidak perlu.
+
+## P6 — pairing perangkat, scopes, rotasi, audit (selesai, working tree)
+
+### Skema dan boundary
+
+- Migrasi `202601010017_create_device_pairings_and_audit.sql`: `device_tokens`
+  dibangun ulang dengan `label`, `platform CHECK('web','desktop','mobile','cli')`
+  (`android`/`ios` lama menjadi `mobile`), `last_ip`, `rotated_from_id`;
+  `device_pairings` menyimpan `code_hash` (SHA-256, bukan kode), `expires_at`,
+  `consumed_at`, `attempts`, satu kode aktif per `(user, platform)` lewat
+  indeks parsial; `audit_events` dengan indeks `(budget_id, created_at)` dan
+  `(actor_user_id, created_at)`. Migrasi disegel.
+- `platform/access`: principal membawa `Method` dan `Scopes`. Sesi cookie
+  membawa ketiga scope; bearer hanya scopes token. `ScopeGuard` memetakan
+  GET → `budget:read`, tulis `/imports|/attachments` → `import:write`, tulis
+  ledger → `budget:write`, dan menolak token di `/users|/audit|/devices|
+  /device-pairings` dengan `session_required`. Kekurangan scope → 403
+  `insufficient_scope` (bukan 401). `/auth/*` tetap boleh lewat token agar
+  logout bearer tidak berubah menjadi 403.
+- Pairing: `POST /api/v1/device-pairings` (sesi) menerbitkan kode 6 digit
+  `crypto/rand`, hash, 5 menit, satu kode aktif; `POST
+  /api/v1/device-pairings/claim` (tanpa sesi, rate limit in-memory 5/10 menit
+  per IP memakai clock terinjeksi) menukar kode sekali menjadi token;
+  `GET|DELETE /api/v1/device-pairings` untuk daftar/batalkan.
+- Device: `GET /api/v1/devices`, `POST /api/v1/devices/:id/rotate` (token baru
+  sekali, token lama `revoked_at`, `rotated_from_id`; 409 bila sudah dicabut),
+  `DELETE /api/v1/devices/:id`. `last_used_at`/`last_ip` hanya ditulis bila
+  sudah lewat 60 detik, lewat `UPDATE ... WHERE id=? AND (last_used_at IS NULL
+  OR last_used_at < threshold)`.
+- `internal/features/audit`: slice kanonik + `Record(ctx, Event)` best-effort
+  (gagal tulis hanya log). Dipanggil dari `auth` (login/gagal), `apitoken`
+  (paired/rotated/revoked), `imports` (committed/failed), `budget`
+  (member_added/removed). `GET /api/v1/audit?page=&per_page=&action=` hanya
+  sesi + pemilik anggaran. Tidak ada kata sandi/token/PDF/nominal di `detail`.
+- UI: Pengaturan → Perangkat (tabel label/platform badge/scope/terakhir
+  dipakai, `UDropdownMenu` putar token/cabut, modal kode 6 digit `font-mono
+  text-3xl tracking-widest` + `UProgress` + salin + peringatan sekali pakai,
+  modal rotasi token sekali, konfirmasi cabut menyebut nama perangkat).
+  Pengaturan → Aktivitas (tabel waktu/aksi/pelaku/perangkat/IP, filter aksi
+  `USelectMenu`, `UPagination`). Semua teks lewat `i18n/id.ts`.
+- `api/openapi.yaml` 0.6.0 memuat pairing, claim, rotate, audit, dan enum
+  platform baru; endpoint perangkat hanya mendeklarasikan `cookieAuth` karena
+  bearer ditolak `session_required`. Catatan: permintaan menyebut 0.4.0, tetapi
+  berkas sudah 0.5.0 setelah P5b sehingga versi dinaikkan, bukan dimundurkan.
+
+### Bukti manual (server demo, data dir bersih)
+
+| Langkah | Hasil |
+| --- | --- |
+| Login `demo` → Pengaturan → Perangkat | tabel kosong, tombol `Hubungkan perangkat` |
+| Modal Hubungkan (Desktop, `Laptop uji playwright`) | kode **30 50 38** (disensor: `30••38`), hitung mundur `297s`, `UProgress` 99%, tombol salin |
+| `POST /device-pairings/claim` | `200`; token `bjt_-gycJdsj…` (disensor), user `demo`, budget `Rumah Demo`, scopes `budget:read,budget:write,import:write` |
+| Reload `/settings/devices` | 4 baris aktif (sesuai screenshot; token `Skrip gaji` sudah dicabut dan tidak tampil); `Laptop uji playwright · Desktop` muncul paling atas setelah reload, `Laptop verifikasi` = `1 menit lalu` |
+| `sqlite3 code_hash` | `ebd67b67…68b5` = `SHA-256("pairing:" + "305038")`, ≠ kode `305038` |
+| `sqlite3 audit_events` | `16` baris (`auth.login` ×4, `auth.login_failed` ×2, `device.paired` ×6, `device.rotated` ×2, `device.revoked` ×2); detail tanpa kata sandi/token |
+| Screenshot | `artifacts/ui/settings-devices-desktop.png` (4 baris aktif), `artifacts/ui/settings-devices-pairing-modal.png` (kode besar + hitung mundur), `artifacts/ui/settings-devices-mobile.png` (390×844, kolom izin disembunyikan), `artifacts/ui/settings-activity-desktop.png` (tabel aktivitas) |
+| Cabut perangkat yang sedang dipakai | sesi bearer yang sudah berjalan tetap dipakai sampai request berikutnya; request berikutnya 401 karena resolver membaca `revoked_at` dari DB setiap request |
+
+### Test (tanpa `t.Skip`)
+
+| Test | Bukti |
+| --- | --- |
+| `TestPairingClaimReturnsAWorkingTokenOnce` | kode → token bisa `Authenticate`; claim kedua `ErrInvalidCode` |
+| `TestPairingExpiresAfterFiveMinutes` | clock maju 5m1s → `ErrPairingExpired` |
+| `TestPairingLocksAfterFiveFailedAttempts` | 5 salah → `ErrInvalidCode`; ke-6 → `ErrPairingLocked` |
+| `TestRotateAndRevoke` | token lama `ErrTokenRevoked`, token baru lolos, rotasi kedua `ErrAlreadyRevoked` |
+| `TestPairingCodeIsStoredAsHash` | `code_hash = SHA-256("pairing:" + code)`, bukan kode |
+| `TestTouchIsThrottledUnderConcurrentRequests` | 8 request paralel, `last_used_at` sekali, `-race` bersih |
+| `TestLoginRecordsSuccessAndFailureWithoutSecrets` | `auth.login` + `auth.login_failed`; payload tidak memuat kata sandi |
+| `TestRecordNeverFailsTheCallerAndKeepsDetailJSON` | detail JSON utuh; `created_at` diisi clock terinjeksi; repository gagal tidak mengembalikan error |
+| Contract `TestPairingClaimCreatesAUsableToken` | claim 200, token `GET /budgets` 200, claim ulang 401 |
+| Contract `TestPairingExpiredAndLockedResponses` | expired 410, percobaan ke-6 429 |
+| Contract `TestScopesLimitTokenWrites` | read-only GET 200 + tulis 403 `insufficient_scope`; import token upload 202 + transaksi 403 |
+| Contract `TestRotateRevokeAndAuditList` | rotate 200, token lama 401, rotate kedua 409, cabut 401, audit 200 |
+| Contract `TestDeviceAndAuditEndpointsRejectBearerToken` | token valid di `/devices`, `/audit`, `/device-pairings` → 403 `session_required` |
+| Contract `TestAuditRecordsLoginFailuresWithoutSecrets` | daftar memuat login/gagal; tidak ada `bjt_`, kata sandi |
+| Contract P5b `TestImportUploadReviewCommitAndFileGone` | `audit_events` `import.committed` > 0 |
+
+### Deviasi P6
+
+Deviation: §6 Verification (audit `created_at`)
+Reason: `created_at` sempat tersimpan `0001-01-01T00:00:00Z` karena `Service.now`
+tidak dipakai; `Record` hanya mengisi `PublicID` dan `Detail`, sehingga kolom
+Waktu di Pengaturan → Aktivitas tampil `—`.
+Exit: `prepare` mengisi `CreatedAt` dari clock terinjeksi; test
+`TestRecordNeverFailsTheCallerAndKeepsDetailJSON` mengunci `2026-02-03T04:05:06Z`.
+
+Deviation: PLAN §6 (`/api/v1` route path)
+Reason: `/api/v1/devices` dan `/api/v1/device-pairings` semula terdaftar sebagai
+`"/api/v1/..."` di dalam grup `/api/v1`, sehingga path sebenarnya
+`/api/v1/api/v1/...`; bug P0 yang tidak pernah diuji lewat HTTP.
+Exit: path slice sekarang relatif (`/devices`, `/device-pairings`); contract
+test menutupnya.
+
+Deviation: PLAN §10 P6 (audit `backup.created`)
+Reason: slice backup baru ada di P8, jadi belum ada pemanggil `audit.Record`.
+Exit: panggil `audit.Record` di `bajet backup` saat P8.
+
+Deviation: PLAN §5 (audit tanpa `budget_id`)
+Reason: login gagal untuk username tak dikenal tidak punya user untuk
+di-resolve, dan menebak anggaran akan membocorkan relasi.
+Exit: event tetap tercatat dengan `actor_user_id`/`budget_id` NULL; login gagal
+untuk username yang ada memakai user tersebut. Tidak perlu tindakan lanjut.
 
 ## P0 — fondasi chassis SQLite + SPA (selesai, jangan diulang)
 

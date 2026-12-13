@@ -5,14 +5,21 @@ import (
 	"strings"
 	"time"
 
+	"bajet/internal/features/audit"
 	"bajet/internal/pkg/publicid"
 	"bajet/internal/platform/clock"
 	"bajet/internal/platform/money"
 )
 
 type Service struct {
-	repo Repository
-	now  func() time.Time
+	repo  Repository
+	audit Recorder
+	now   func() time.Time
+}
+
+// Recorder is the audit sink; a failed record never fails the budget change.
+type Recorder interface {
+	Record(ctx context.Context, event audit.Event)
 }
 
 func NewService(repo Repository, now func() time.Time) *Service {
@@ -20,6 +27,11 @@ func NewService(repo Repository, now func() time.Time) *Service {
 		now = clock.System
 	}
 	return &Service{repo: repo, now: now}
+}
+
+func (s *Service) WithAudit(recorder Recorder) *Service {
+	s.audit = recorder
+	return s
 }
 
 func (s *Service) List(ctx context.Context, userID int64) ([]Budget, error) {
@@ -155,6 +167,7 @@ func (s *Service) AddMember(
 	if err := s.repo.AddMember(ctx, membership.ID, userRef, role, s.now().UTC()); err != nil {
 		return nil, err
 	}
+	s.record(ctx, membership, audit.ActionMemberAdded, userRef)
 	return s.repo.ListMembers(ctx, membership.ID)
 }
 
@@ -189,7 +202,22 @@ func (s *Service) RemoveMember(
 	if err := s.repo.RemoveMember(ctx, membership.ID, trimmed); err != nil {
 		return nil, err
 	}
+	s.record(ctx, membership, audit.ActionMemberRemoved, trimmed)
 	return s.repo.ListMembers(ctx, membership.ID)
+}
+
+func (s *Service) record(ctx context.Context, membership Membership, action, target string) {
+	if s.audit == nil {
+		return
+	}
+	var actor *int64
+	if membership.ActorUserID > 0 {
+		actor = &membership.ActorUserID
+	}
+	budgetID := membership.ID
+	s.audit.Record(ctx, audit.Event{
+		BudgetID: &budgetID, ActorUserID: actor, Action: action, Target: target,
+	})
 }
 
 func (s *Service) Month(

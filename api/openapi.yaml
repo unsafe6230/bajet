@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: Bajet API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Kontrak transport untuk web, desktop, dan mobile. P3 menambah bulan
     anggaran: RTA, assigned/activity/available, target, snooze, rollover, dan
     pos pembayaran kartu kredit. P5b menambah impor e-statement: unggah PDF,
-    pekerjaan baca asinkron, review baris, dedupe, commit, dan lampiran.
+    pekerjaan baca asinkron, review baris, dedupe, commit, dan lampiran. P6
+    menambah pairing perangkat, scope token, rotasi, pencabutan, dan audit akses.
   license:
     name: Private
 servers:
@@ -22,6 +23,8 @@ tags:
   - name: budgets
   - name: users
   - name: ledger
+  - name: devices
+  - name: audit
 paths:
   /health:
     get:
@@ -412,7 +415,6 @@ paths:
       summary: Daftar token perangkat milik pemanggil
       security:
         - cookieAuth: []
-        - bearerAuth: []
       responses:
         "200":
           description: Daftar perangkat
@@ -426,7 +428,6 @@ paths:
       summary: Buat token perangkat baru
       security:
         - cookieAuth: []
-        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -453,7 +454,6 @@ paths:
       summary: Cabut token perangkat
       security:
         - cookieAuth: []
-        - bearerAuth: []
       parameters:
         - name: device_id
           in: path
@@ -465,6 +465,193 @@ paths:
           description: Token dicabut
         "404":
           description: Perangkat tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/device-pairings:
+    get:
+      tags: [devices]
+      operationId: getDevicePairings
+      summary: Kode pairing aktif milik pemanggil
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Kode aktif; kode itu sendiri tidak pernah dikembalikan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PairingList"
+        "403":
+          description: Token perangkat tidak boleh membuat atau membaca kode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [devices]
+      operationId: postDevicePairing
+      summary: Buat kode pairing enam digit yang berlaku lima menit
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PairingRequest"
+      responses:
+        "201":
+          description: Kode dibuat; tampil sekali di respons ini
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PairingCreated"
+        "403":
+          description: Token perangkat tidak boleh membuat kode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Platform, nama, atau scope tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/device-pairings/claim:
+    post:
+      tags: [devices]
+      operationId: postDevicePairingClaim
+      summary: Tukar kode pairing dengan token perangkat
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimRequest"
+      responses:
+        "200":
+          description: Token perangkat, pemilik, dan anggaran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimResponse"
+        "401":
+          description: Kode tidak dikenali atau sudah dipakai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: Kode sudah kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Terlalu banyak percobaan dari alamat yang sama
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/device-pairings/{pairing_id}:
+    delete:
+      tags: [devices]
+      operationId: deleteDevicePairing
+      summary: Batalkan kode pairing
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: pairing_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Kode dibatalkan
+        "403":
+          description: Token perangkat tidak boleh membatalkan kode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Kode tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/devices/{device_id}/rotate:
+    post:
+      tags: [devices]
+      operationId: postDeviceRotate
+      summary: Terbitkan token baru dan cabut token lama
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Token baru; token lama sudah dicabut
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedDevice"
+        "403":
+          description: Token perangkat tidak boleh merotasi perangkat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Perangkat tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Perangkat sudah dicabut
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/audit:
+    get:
+      tags: [audit]
+      operationId: getAuditEvents
+      summary: Aktivitas akses anggaran; hanya pemilik
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageNumber"
+        - $ref: "#/components/parameters/PerPage"
+        - name: action
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Daftar aktivitas terbaru
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditList"
+        "403":
+          description: Bukan pemilik anggaran atau memakai token perangkat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Anggaran tidak ditemukan
           content:
             application/json:
               schema:
@@ -3658,15 +3845,17 @@ components:
     Device:
       type: object
       additionalProperties: false
-      required: [public_id, name, platform, scopes, created_at, last_used_at, revoked_at]
+      required: [public_id, name, label, platform, scopes, created_at, last_used_at, last_ip, revoked_at, rotated_from_id]
       properties:
         public_id:
           type: string
         name:
           type: string
+        label:
+          type: string
         platform:
           type: string
-          enum: [web, desktop, android, ios, cli]
+          enum: [web, desktop, mobile, cli]
         scopes:
           type: array
           items:
@@ -3675,8 +3864,12 @@ components:
           type: string
         last_used_at:
           type: [string, "null"]
+        last_ip:
+          type: string
         revoked_at:
           type: [string, "null"]
+        rotated_from_id:
+          type: [integer, "null"]
     DeviceList:
       type: object
       additionalProperties: false
@@ -3697,7 +3890,7 @@ components:
           maxLength: 80
         platform:
           type: string
-          enum: [web, desktop, android, ios, cli]
+          enum: [web, desktop, mobile, cli]
         scopes:
           type: array
           items:
@@ -3711,6 +3904,146 @@ components:
           type: string
         device:
           $ref: "#/components/schemas/Device"
+    PairingRequest:
+      type: object
+      additionalProperties: false
+      required: [platform]
+      properties:
+        platform:
+          type: string
+          enum: [web, desktop, mobile, cli]
+        label:
+          type: string
+          maxLength: 80
+        scopes:
+          type: array
+          items:
+            type: string
+            enum: [budget:read, budget:write, import:write]
+    PairingCreated:
+      type: object
+      additionalProperties: false
+      required: [code, expires_at, scopes]
+      properties:
+        code:
+          type: string
+          pattern: "^[0-9]{6}$"
+        expires_at:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+    Pairing:
+      type: object
+      additionalProperties: false
+      required: [public_id, platform, label, scopes, expires_at, created_at]
+      properties:
+        public_id:
+          type: string
+        platform:
+          type: string
+          enum: [web, desktop, mobile, cli]
+        label:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        expires_at:
+          type: string
+        created_at:
+          type: string
+    PairingList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Pairing"
+    ClaimRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+        device_name:
+          type: string
+          maxLength: 80
+    ClaimResponse:
+      type: object
+      additionalProperties: false
+      required: [token, user, budget, scopes]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/PairingUser"
+        budget:
+          $ref: "#/components/schemas/PairingBudget"
+        scopes:
+          type: array
+          items:
+            type: string
+    PairingUser:
+      type: object
+      additionalProperties: false
+      required: [public_id, username, display_name]
+      properties:
+        public_id:
+          type: string
+        username:
+          type: string
+        display_name:
+          type: string
+    PairingBudget:
+      type: object
+      additionalProperties: false
+      required: [public_id, name]
+      properties:
+        public_id:
+          type: string
+        name:
+          type: string
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required: [public_id, action, target, actor, device, ip, user_agent, detail, created_at]
+      properties:
+        public_id:
+          type: string
+        action:
+          type: string
+        target:
+          type: string
+        actor:
+          type: string
+        device:
+          type: string
+        ip:
+          type: string
+        user_agent:
+          type: string
+        detail:
+          type: string
+        created_at:
+          type: string
+    AuditList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEvent"
+        page:
+          $ref: "#/components/schemas/Page"
     MonthTarget:
       type: object
       additionalProperties: false

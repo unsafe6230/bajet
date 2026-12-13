@@ -10,8 +10,18 @@ import (
 	"database/sql"
 )
 
-const createDeviceToken = `-- name: CreateDeviceToken :one
-INSERT INTO device_tokens (public_id, user_id, name, platform, token_hash, scopes, created_at)
+const bumpDevicePairingAttempts = `-- name: BumpDevicePairingAttempts :exec
+UPDATE device_pairings SET attempts = attempts + 1 WHERE id = ?1
+`
+
+func (q *Queries) BumpDevicePairingAttempts(ctx context.Context, id int64) error {
+	_, err := q.exec(ctx, q.bumpDevicePairingAttemptsStmt, bumpDevicePairingAttempts, id)
+	return err
+}
+
+const createDevicePairing = `-- name: CreateDevicePairing :one
+INSERT INTO device_pairings (public_id, code_hash, user_id, budget_id, platform,
+                             label, scopes, expires_at, created_at)
 VALUES (
     ?1,
     ?2,
@@ -19,31 +29,112 @@ VALUES (
     ?4,
     ?5,
     ?6,
-    ?7
+    ?7,
+    ?8,
+    ?9
 )
-RETURNING id, public_id, user_id, name, platform, scopes, created_at, last_used_at, revoked_at
+RETURNING id, public_id, user_id, budget_id, platform, label, scopes,
+          expires_at, consumed_at, attempts, created_at
 `
 
-type CreateDeviceTokenParams struct {
+type CreateDevicePairingParams struct {
 	PublicID  string
+	CodeHash  string
 	UserID    int64
-	Name      string
+	BudgetID  int64
 	Platform  string
-	TokenHash string
+	Label     string
 	Scopes    string
+	ExpiresAt string
 	CreatedAt string
 }
 
-type CreateDeviceTokenRow struct {
+type CreateDevicePairingRow struct {
 	ID         int64
 	PublicID   string
 	UserID     int64
-	Name       string
+	BudgetID   int64
 	Platform   string
+	Label      string
 	Scopes     string
+	ExpiresAt  string
+	ConsumedAt sql.NullString
+	Attempts   int64
 	CreatedAt  string
-	LastUsedAt sql.NullString
-	RevokedAt  sql.NullString
+}
+
+func (q *Queries) CreateDevicePairing(ctx context.Context, arg CreateDevicePairingParams) (CreateDevicePairingRow, error) {
+	row := q.queryRow(ctx, q.createDevicePairingStmt, createDevicePairing,
+		arg.PublicID,
+		arg.CodeHash,
+		arg.UserID,
+		arg.BudgetID,
+		arg.Platform,
+		arg.Label,
+		arg.Scopes,
+		arg.ExpiresAt,
+		arg.CreatedAt,
+	)
+	var i CreateDevicePairingRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.UserID,
+		&i.BudgetID,
+		&i.Platform,
+		&i.Label,
+		&i.Scopes,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.Attempts,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createDeviceToken = `-- name: CreateDeviceToken :one
+INSERT INTO device_tokens (public_id, user_id, name, label, platform, token_hash,
+                           scopes, created_at, rotated_from_id)
+VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5,
+    ?6,
+    ?7,
+    ?8,
+    ?9
+)
+RETURNING id, public_id, user_id, name, label, platform, scopes, created_at,
+          last_used_at, last_ip, revoked_at, rotated_from_id
+`
+
+type CreateDeviceTokenParams struct {
+	PublicID      string
+	UserID        int64
+	Name          string
+	Label         string
+	Platform      string
+	TokenHash     string
+	Scopes        string
+	CreatedAt     string
+	RotatedFromID sql.NullInt64
+}
+
+type CreateDeviceTokenRow struct {
+	ID            int64
+	PublicID      string
+	UserID        int64
+	Name          string
+	Label         string
+	Platform      string
+	Scopes        string
+	CreatedAt     string
+	LastUsedAt    sql.NullString
+	LastIp        sql.NullString
+	RevokedAt     sql.NullString
+	RotatedFromID sql.NullInt64
 }
 
 func (q *Queries) CreateDeviceToken(ctx context.Context, arg CreateDeviceTokenParams) (CreateDeviceTokenRow, error) {
@@ -51,10 +142,12 @@ func (q *Queries) CreateDeviceToken(ctx context.Context, arg CreateDeviceTokenPa
 		arg.PublicID,
 		arg.UserID,
 		arg.Name,
+		arg.Label,
 		arg.Platform,
 		arg.TokenHash,
 		arg.Scopes,
 		arg.CreatedAt,
+		arg.RotatedFromID,
 	)
 	var i CreateDeviceTokenRow
 	err := row.Scan(
@@ -62,17 +155,136 @@ func (q *Queries) CreateDeviceToken(ctx context.Context, arg CreateDeviceTokenPa
 		&i.PublicID,
 		&i.UserID,
 		&i.Name,
+		&i.Label,
 		&i.Platform,
 		&i.Scopes,
 		&i.CreatedAt,
 		&i.LastUsedAt,
+		&i.LastIp,
 		&i.RevokedAt,
+		&i.RotatedFromID,
+	)
+	return i, err
+}
+
+const deleteActivePairings = `-- name: DeleteActivePairings :execrows
+DELETE FROM device_pairings
+WHERE user_id = ?1
+  AND platform = ?2
+  AND consumed_at IS NULL
+`
+
+type DeleteActivePairingsParams struct {
+	UserID   int64
+	Platform string
+}
+
+func (q *Queries) DeleteActivePairings(ctx context.Context, arg DeleteActivePairingsParams) (int64, error) {
+	result, err := q.exec(ctx, q.deleteActivePairingsStmt, deleteActivePairings, arg.UserID, arg.Platform)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteDevicePairing = `-- name: DeleteDevicePairing :execrows
+DELETE FROM device_pairings
+WHERE user_id = ?1
+  AND public_id = ?2
+`
+
+type DeleteDevicePairingParams struct {
+	UserID   int64
+	PublicID string
+}
+
+func (q *Queries) DeleteDevicePairing(ctx context.Context, arg DeleteDevicePairingParams) (int64, error) {
+	result, err := q.exec(ctx, q.deleteDevicePairingStmt, deleteDevicePairing, arg.UserID, arg.PublicID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const devicePairingIdentity = `-- name: DevicePairingIdentity :one
+SELECT u.public_id AS user_public_id, u.username, u.display_name,
+       b.public_id AS budget_public_id, b.name AS budget_name
+FROM users u
+JOIN budgets b ON b.id = ?1
+WHERE u.id = ?2
+`
+
+type DevicePairingIdentityParams struct {
+	BudgetID int64
+	UserID   int64
+}
+
+type DevicePairingIdentityRow struct {
+	UserPublicID   string
+	Username       string
+	DisplayName    string
+	BudgetPublicID string
+	BudgetName     string
+}
+
+func (q *Queries) DevicePairingIdentity(ctx context.Context, arg DevicePairingIdentityParams) (DevicePairingIdentityRow, error) {
+	row := q.queryRow(ctx, q.devicePairingIdentityStmt, devicePairingIdentity, arg.BudgetID, arg.UserID)
+	var i DevicePairingIdentityRow
+	err := row.Scan(
+		&i.UserPublicID,
+		&i.Username,
+		&i.DisplayName,
+		&i.BudgetPublicID,
+		&i.BudgetName,
+	)
+	return i, err
+}
+
+const findDevicePairingByHash = `-- name: FindDevicePairingByHash :one
+SELECT id, public_id, user_id, budget_id, platform, label, scopes,
+       expires_at, consumed_at, attempts, created_at
+FROM device_pairings
+WHERE code_hash = ?1
+ORDER BY id DESC
+LIMIT 1
+`
+
+type FindDevicePairingByHashRow struct {
+	ID         int64
+	PublicID   string
+	UserID     int64
+	BudgetID   int64
+	Platform   string
+	Label      string
+	Scopes     string
+	ExpiresAt  string
+	ConsumedAt sql.NullString
+	Attempts   int64
+	CreatedAt  string
+}
+
+func (q *Queries) FindDevicePairingByHash(ctx context.Context, codeHash string) (FindDevicePairingByHashRow, error) {
+	row := q.queryRow(ctx, q.findDevicePairingByHashStmt, findDevicePairingByHash, codeHash)
+	var i FindDevicePairingByHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.UserID,
+		&i.BudgetID,
+		&i.Platform,
+		&i.Label,
+		&i.Scopes,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.Attempts,
+		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const findDeviceTokenByHash = `-- name: FindDeviceTokenByHash :one
-SELECT t.id, t.user_id, t.public_id, t.scopes, t.revoked_at,
+SELECT t.id, t.user_id, t.public_id AS device_public_id, t.scopes,
+       t.last_used_at, t.revoked_at,
        u.public_id AS user_public_id, u.username, u.display_name, u.is_admin
 FROM device_tokens t
 JOIN users u ON u.id = t.user_id
@@ -81,15 +293,16 @@ WHERE t.token_hash = ?1
 `
 
 type FindDeviceTokenByHashRow struct {
-	ID           int64
-	UserID       int64
-	PublicID     string
-	Scopes       string
-	RevokedAt    sql.NullString
-	UserPublicID string
-	Username     string
-	DisplayName  string
-	IsAdmin      int64
+	ID             int64
+	UserID         int64
+	DevicePublicID string
+	Scopes         string
+	LastUsedAt     sql.NullString
+	RevokedAt      sql.NullString
+	UserPublicID   string
+	Username       string
+	DisplayName    string
+	IsAdmin        int64
 }
 
 func (q *Queries) FindDeviceTokenByHash(ctx context.Context, tokenHash string) (FindDeviceTokenByHashRow, error) {
@@ -98,8 +311,9 @@ func (q *Queries) FindDeviceTokenByHash(ctx context.Context, tokenHash string) (
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
-		&i.PublicID,
+		&i.DevicePublicID,
 		&i.Scopes,
+		&i.LastUsedAt,
 		&i.RevokedAt,
 		&i.UserPublicID,
 		&i.Username,
@@ -109,23 +323,139 @@ func (q *Queries) FindDeviceTokenByHash(ctx context.Context, tokenHash string) (
 	return i, err
 }
 
-const listDeviceTokens = `-- name: ListDeviceTokens :many
-SELECT id, public_id, user_id, name, platform, scopes, created_at, last_used_at, revoked_at
+const getDeviceToken = `-- name: GetDeviceToken :one
+SELECT id, public_id, user_id, name, label, platform, scopes, created_at,
+       last_used_at, last_ip, revoked_at, rotated_from_id
 FROM device_tokens
 WHERE user_id = ?1
-ORDER BY created_at DESC
+  AND public_id = ?2
 `
 
-type ListDeviceTokensRow struct {
+type GetDeviceTokenParams struct {
+	UserID   int64
+	PublicID string
+}
+
+type GetDeviceTokenRow struct {
+	ID            int64
+	PublicID      string
+	UserID        int64
+	Name          string
+	Label         string
+	Platform      string
+	Scopes        string
+	CreatedAt     string
+	LastUsedAt    sql.NullString
+	LastIp        sql.NullString
+	RevokedAt     sql.NullString
+	RotatedFromID sql.NullInt64
+}
+
+func (q *Queries) GetDeviceToken(ctx context.Context, arg GetDeviceTokenParams) (GetDeviceTokenRow, error) {
+	row := q.queryRow(ctx, q.getDeviceTokenStmt, getDeviceToken, arg.UserID, arg.PublicID)
+	var i GetDeviceTokenRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.UserID,
+		&i.Name,
+		&i.Label,
+		&i.Platform,
+		&i.Scopes,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+		&i.LastIp,
+		&i.RevokedAt,
+		&i.RotatedFromID,
+	)
+	return i, err
+}
+
+const listDevicePairings = `-- name: ListDevicePairings :many
+SELECT id, public_id, user_id, budget_id, platform, label, scopes,
+       expires_at, consumed_at, attempts, created_at
+FROM device_pairings
+WHERE user_id = ?1
+  AND consumed_at IS NULL
+  AND expires_at > ?2
+ORDER BY created_at DESC, id DESC
+`
+
+type ListDevicePairingsParams struct {
+	UserID int64
+	At     string
+}
+
+type ListDevicePairingsRow struct {
 	ID         int64
 	PublicID   string
 	UserID     int64
-	Name       string
+	BudgetID   int64
 	Platform   string
+	Label      string
 	Scopes     string
+	ExpiresAt  string
+	ConsumedAt sql.NullString
+	Attempts   int64
 	CreatedAt  string
-	LastUsedAt sql.NullString
-	RevokedAt  sql.NullString
+}
+
+func (q *Queries) ListDevicePairings(ctx context.Context, arg ListDevicePairingsParams) ([]ListDevicePairingsRow, error) {
+	rows, err := q.query(ctx, q.listDevicePairingsStmt, listDevicePairings, arg.UserID, arg.At)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDevicePairingsRow
+	for rows.Next() {
+		var i ListDevicePairingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.UserID,
+			&i.BudgetID,
+			&i.Platform,
+			&i.Label,
+			&i.Scopes,
+			&i.ExpiresAt,
+			&i.ConsumedAt,
+			&i.Attempts,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDeviceTokens = `-- name: ListDeviceTokens :many
+SELECT id, public_id, user_id, name, label, platform, scopes, created_at,
+       last_used_at, last_ip, revoked_at, rotated_from_id
+FROM device_tokens
+WHERE user_id = ?1
+ORDER BY created_at DESC, id DESC
+`
+
+type ListDeviceTokensRow struct {
+	ID            int64
+	PublicID      string
+	UserID        int64
+	Name          string
+	Label         string
+	Platform      string
+	Scopes        string
+	CreatedAt     string
+	LastUsedAt    sql.NullString
+	LastIp        sql.NullString
+	RevokedAt     sql.NullString
+	RotatedFromID sql.NullInt64
 }
 
 func (q *Queries) ListDeviceTokens(ctx context.Context, userID int64) ([]ListDeviceTokensRow, error) {
@@ -142,11 +472,14 @@ func (q *Queries) ListDeviceTokens(ctx context.Context, userID int64) ([]ListDev
 			&i.PublicID,
 			&i.UserID,
 			&i.Name,
+			&i.Label,
 			&i.Platform,
 			&i.Scopes,
 			&i.CreatedAt,
 			&i.LastUsedAt,
+			&i.LastIp,
 			&i.RevokedAt,
+			&i.RotatedFromID,
 		); err != nil {
 			return nil, err
 		}
@@ -159,6 +492,26 @@ func (q *Queries) ListDeviceTokens(ctx context.Context, userID int64) ([]ListDev
 		return nil, err
 	}
 	return items, nil
+}
+
+const markDevicePairingConsumed = `-- name: MarkDevicePairingConsumed :execrows
+UPDATE device_pairings
+SET consumed_at = ?1
+WHERE id = ?2
+  AND consumed_at IS NULL
+`
+
+type MarkDevicePairingConsumedParams struct {
+	ConsumedAt sql.NullString
+	ID         int64
+}
+
+func (q *Queries) MarkDevicePairingConsumed(ctx context.Context, arg MarkDevicePairingConsumedParams) (int64, error) {
+	result, err := q.exec(ctx, q.markDevicePairingConsumedStmt, markDevicePairingConsumed, arg.ConsumedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const revokeDeviceToken = `-- name: RevokeDeviceToken :execrows
@@ -183,16 +536,30 @@ func (q *Queries) RevokeDeviceToken(ctx context.Context, arg RevokeDeviceTokenPa
 	return result.RowsAffected()
 }
 
-const touchDeviceToken = `-- name: TouchDeviceToken :exec
-UPDATE device_tokens SET last_used_at = ?1 WHERE id = ?2
+const touchDeviceToken = `-- name: TouchDeviceToken :execrows
+UPDATE device_tokens
+SET last_used_at = ?1,
+    last_ip      = ?2
+WHERE id = ?3
+  AND (last_used_at IS NULL OR last_used_at < ?4)
 `
 
 type TouchDeviceTokenParams struct {
 	LastUsedAt sql.NullString
+	LastIp     sql.NullString
 	ID         int64
+	Threshold  sql.NullString
 }
 
-func (q *Queries) TouchDeviceToken(ctx context.Context, arg TouchDeviceTokenParams) error {
-	_, err := q.exec(ctx, q.touchDeviceTokenStmt, touchDeviceToken, arg.LastUsedAt, arg.ID)
-	return err
+func (q *Queries) TouchDeviceToken(ctx context.Context, arg TouchDeviceTokenParams) (int64, error) {
+	result, err := q.exec(ctx, q.touchDeviceTokenStmt, touchDeviceToken,
+		arg.LastUsedAt,
+		arg.LastIp,
+		arg.ID,
+		arg.Threshold,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

@@ -95,6 +95,7 @@ func newFixtureWithImportMax(t *testing.T, seeded bool, importMax int64) fixture
 		Readiness:    bootstrap.ReadinessChecks{Database: db.DB, Sessions: sessions},
 		Now:          now,
 	})
+	t.Cleanup(func() { _ = app.Shutdown() })
 	return fixture{validator: validator, app: app, db: db, token: token, dataDir: dataDir}
 }
 

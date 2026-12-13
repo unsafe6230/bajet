@@ -42,6 +42,7 @@ func (a *application) register(app *fiber.App) {
 		CookiePath:     "/",
 	}))
 	api.Use(authentication(resolver{users: a.accounts, devices: a.devices}))
+	api.Use(access.ScopeGuard())
 
 	api.Get("/setup", a.setup.Status)
 	api.Post("/setup", a.setup.Initialize)
@@ -61,6 +62,10 @@ func (a *application) register(app *fiber.App) {
 	}
 	api.Get("/me/passkeys", a.passkeys.List)
 	api.Delete("/me/passkeys/:credentialID", a.passkeys.Delete)
+
+	if a.audit != nil {
+		api.Get("/audit", a.ownerScope, a.audit.List)
+	}
 
 	api.Get("/budgets", a.budget.List)
 	api.Post("/budgets", a.budget.Create)
@@ -168,6 +173,32 @@ func (a *application) importScope(c fiber.Ctx) error {
 	}
 	if err != nil {
 		return httperror.Write(c, fiber.StatusNotFound, "not_found", "Anggaran tidak ditemukan.")
+	}
+	principal.BudgetID = membership.ID
+	principal.BudgetPublicID = membership.PublicID
+	principal.BudgetRole = access.BudgetRole(membership.Role)
+	access.Set(c, principal)
+	return c.Next()
+}
+
+// ownerScope resolves the caller's default budget and requires ownership. The
+// audit list is the only route that needs it.
+func (a *application) ownerScope(c fiber.Ctx) error {
+	principal, ok := access.From(c)
+	if !ok {
+		return httperror.Write(c, fiber.StatusUnauthorized, "unauthorized", "Sesi tidak ditemukan.")
+	}
+	membership, err := a.scopes.DefaultScope(c.Context(), principal.UserID)
+	if err != nil {
+		return httperror.Write(c, fiber.StatusNotFound, "not_found", "Anggaran tidak ditemukan.")
+	}
+	if membership.Role != string(access.BudgetOwner) {
+		return httperror.Write(
+			c,
+			fiber.StatusForbidden,
+			"forbidden",
+			"Hanya pemilik anggaran yang dapat melihat aktivitas.",
+		)
 	}
 	principal.BudgetID = membership.ID
 	principal.BudgetPublicID = membership.PublicID

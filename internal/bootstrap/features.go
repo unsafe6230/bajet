@@ -6,6 +6,7 @@ import (
 
 	"bajet/internal/features/accounts"
 	"bajet/internal/features/apitoken"
+	"bajet/internal/features/audit"
 	"bajet/internal/features/auth"
 	"bajet/internal/features/budget"
 	"bajet/internal/features/categories"
@@ -29,6 +30,10 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	)
 	passkeyService := passkeys.NewService(passkeys.NewSQLRepository(a.db), a.now)
 	budgetService := budget.NewService(budget.NewSQLRepository(a.db), a.now)
+	auditService := audit.NewService(audit.NewSQLRepository(a.db), a.log, a.now).
+		WithBudgets(budgetLookup{budgets: budgetService})
+	authService.WithAudit(auditService)
+	budgetService.WithAudit(auditService)
 	setupService := setup.NewService(setup.NewSQLRepository(a.db), a.now)
 	accountService := accounts.NewService(accounts.NewSQLRepository(a.db), a.now)
 	categoryService := categories.NewService(categories.NewSQLRepository(a.db), a.now)
@@ -46,7 +51,10 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 		},
 		a.log,
 		a.now,
-	)
+	).WithAudit(auditService)
+	if a.devices != nil {
+		a.devices.WithAudit(auditService).WithBudgets(deviceBudgetLookup{budgets: budgetService})
+	}
 
 	signer := sessionSigner{users: userService, budgets: budgetService}
 	webAuthn := newWebAuthn(dependencies)
@@ -76,8 +84,44 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	if dependencies.Devices != nil {
 		a.deviceTokens = apitoken.NewHandler(dependencies.Devices, a.log)
 	}
+	a.audit = audit.NewHandler(auditService, a.log)
 	a.scopes = budgetService
 	a.accounts = userService
+}
+
+// budgetLookup adapts the budget slice to the audit slice's narrow contract.
+type budgetLookup struct {
+	budgets *budget.Service
+}
+
+func (b budgetLookup) DefaultScopeID(ctx context.Context, userID int64) (int64, error) {
+	membership, err := b.budgets.DefaultScope(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	return membership.ID, nil
+}
+
+// deviceBudgetLookup adapts the budget slice to device pairing.
+type deviceBudgetLookup struct {
+	budgets *budget.Service
+}
+
+func (b deviceBudgetLookup) ResolveBudget(
+	ctx context.Context,
+	userID int64,
+) (apitoken.BudgetRef, error) {
+	membership, err := b.budgets.DefaultScope(ctx, userID)
+	if err != nil {
+		return apitoken.BudgetRef{}, err
+	}
+	detail, err := b.budgets.Get(ctx, membership.PublicID)
+	if err != nil {
+		return apitoken.BudgetRef{}, err
+	}
+	return apitoken.BudgetRef{
+		ID: membership.ID, PublicID: membership.PublicID, Name: detail.Name,
+	}, nil
 }
 
 func newWebAuthn(dependencies Dependencies) *webauthn.WebAuthn {
