@@ -1,0 +1,19 @@
+title = "Bajet secret scanning"
+
+# Rules come from gitleaks; this file only records what is allowed and why.
+# Every allowlist entry needs a reason a reviewer can check.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Committed artefacts that look like credentials but are fixtures or hashes"
+paths = [
+  # Synthetic bank statements used as parser fixtures; they contain account
+  # numbers of real-looking but fabricated statements, never credentials.
+  '''testdata/corpus/.*''',
+  # Design notes and reference catatans, no live secrets.
+  '''artifacts/.*''',
+  # Integrity hashes (sha512), not secrets.
+  '''bun\.lock''',
+  '''go\.sum''',
+]

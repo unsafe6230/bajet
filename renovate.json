@@ -1,0 +1,54 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard", ":semanticCommits"],
+  "timezone": "Asia/Jakarta",
+  "schedule": ["before 5am on monday"],
+  "rangeStrategy": "pin",
+  "separateMajorMinor": true,
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 2,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 5am on the first day of the month"]
+  },
+  "packageRules": [
+    {
+      "description": "Group routine patch and minor bumps so the review stays one diff per ecosystem.",
+      "matchUpdateTypes": ["patch", "minor"],
+      "groupName": "dependensi patch dan minor"
+    },
+    {
+      "description": "Pinned CI actions get their digests refreshed but stay tagged.",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true
+    },
+    {
+      "description": "The Go module graph is one unit: a single bump per week, no per-package PRs.",
+      "matchManagers": ["gomod"],
+      "groupName": "modul Go",
+      "schedule": ["before 5am on monday"]
+    },
+    {
+      "description": "Android and Expo toolchain moves together with the SDK.",
+      "matchFileNames": ["mobile/package.json", "mobile/app.json"],
+      "groupName": "toolchain mobile"
+    },
+    {
+      "description": "Vue, Vite and Nuxt UI are upgraded together; splitting them breaks the build.",
+      "matchPackageNames": ["vue", "vite", "nuxt", "@nuxt/ui"],
+      "groupName": "toolchain web"
+    },
+    {
+      "description": "Rust crates for the desktop shell.",
+      "matchManagers": ["cargo"],
+      "groupName": "crate desktop"
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"],
+    "prPriority": 10
+  },
+  "osvVulnerabilityAlerts": true
+}

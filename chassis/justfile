@@ -130,7 +130,7 @@ pdf-flags:
     set -euo pipefail
     flags=internal/platform/pdfx/cgo_flags.go
     if [ ! -f "$flags" ] || [ go.mod -nt "$flags" ]; then
-      go run github.com/yfedoseev/pdf_oxide/go/cmd/install -env-only -write-flags internal/platform/pdfx >/dev/null
+      go run github.com/yfedoseev/pdf_oxide/go/cmd/install -write-flags internal/platform/pdfx >/dev/null
       sed -i -e 's/^package pdfoxide$/package pdfx/' -e 's|^//go:build !pdf_oxide_dev$|//go:build !pdf_oxide_stub|' "$flags"
       printf '\nconst pdfOxideFlagsMissingRunJustPdfFlags = true\n' >> "$flags"
     fi
