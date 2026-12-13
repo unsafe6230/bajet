@@ -45,7 +45,7 @@ docker run -d --name bajet --restart unless-stopped \
   -p 8080:8080 \
   -e APP_BASE_URL=http://localhost:8080 \
   -v bajet-data:/data \
-  ghcr.io/mrrizkin/bajet:1.0.0
+  ghcr.io/mrrizkin/bajet:1.0.1
 ```
 
 Atau lewat Compose, termasuk contoh TLS otomatis dengan Caddy:
@@ -64,7 +64,7 @@ pendaftaran publik.
 Build lokal:
 
 ```sh
-docker build -t ghcr.io/mrrizkin/bajet:1.0.0 .
+docker build -t ghcr.io/mrrizkin/bajet:1.0.1 .
 just build && ./build/bajet version
 ```
 
@@ -105,7 +105,7 @@ SQLite (`VACUUM INTO`, aman saat server berjalan), direktori `attachments/`, dan
 ```sh
 docker compose exec bajet /app/bajet backup --out /data/backups
 docker run --rm -v bajet-restore:/data -v "$PWD:/backup:ro" \
-  --entrypoint /app/bajet ghcr.io/mrrizkin/bajet:1.0.0 \
+  --entrypoint /app/bajet ghcr.io/mrrizkin/bajet:1.0.1 \
   restore --from /backup/bajet-backup-20261213-021500.tar.gz --data-dir /data --force
 ```
 

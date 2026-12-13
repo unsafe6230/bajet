@@ -1,9 +1,9 @@
 services:
   bajet:
-    # Rilis: image ghcr.io/mrrizkin/bajet:1.0.0.
+    # Rilis: image ghcr.io/mrrizkin/bajet:1.0.1.
     # Build lokal sebagai gantinya:
-    #   docker build -t ghcr.io/mrrizkin/bajet:1.0.0 .
-    image: ghcr.io/mrrizkin/bajet:1.0.0
+    #   docker build -t ghcr.io/mrrizkin/bajet:1.0.1 .
+    image: ghcr.io/mrrizkin/bajet:1.0.1
     restart: unless-stopped
     ports:
       - "${BAJET_PORT:-8080}:8080"
@@ -48,7 +48,7 @@ services:
     #   15 2 * * * docker compose exec bajet /app/bajet backup --out /data/backups
     # Atau sidecar yang memakai image yang sama:
     #   backup:
-    #     image: ghcr.io/mrrizkin/bajet:1.0.0
+    #     image: ghcr.io/mrrizkin/bajet:1.0.1
     #     entrypoint: ["/app/bajet", "backup", "--out", "/data/backups"]
     #     volumes:
     #       - bajet-data:/data

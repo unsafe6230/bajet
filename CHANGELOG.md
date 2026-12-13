@@ -3,6 +3,20 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.0.1] - 2026-12-13
+
+Rilis tampilan: tema baru dan logo tinta, tanpa perubahan data atau API.
+
+### Diubah
+
+- Tema Nuxt UI mengikuti dokumen tema bersama: primary `sky`, neutral `mist`,
+  panel soft, font `Geist` dan `Geist Mono`, plus penyesuaian token latar/teks.
+- Logo "tinta" dari berkas SVG kini dipakai di sidebar, halaman masuk, dan
+  layar hubungkan perangkat. Warnanya mengikuti `text-primary`, jadi berganti
+  otomatis bila warna tema berubah, dan sudah diberi padding.
+- Favicon baru (SVG adaptif terang/gelap, ICO, dan apple-touch-icon) beserta
+  `theme-color` untuk mode terang dan gelap.
+
 ## [1.0.0] - 2026-12-13
 
 Rilis pertama yang dipakai sehari-hari oleh dua orang dalam satu rumah.

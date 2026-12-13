@@ -14,7 +14,7 @@ FROM golang:1.27.5-bookworm AS builder
 
 WORKDIR /src
 
-ARG VERSION=1.0.0
+ARG VERSION=1.0.1
 ARG COMMIT=unknown
 ARG BUILD_DATE
 
@@ -45,7 +45,7 @@ RUN build_date="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
 
 FROM gcr.io/distroless/base-debian13:nonroot AS runtime
 
-ARG VERSION=1.0.0
+ARG VERSION=1.0.1
 ARG COMMIT=unknown
 ARG BUILD_DATE=unknown
 

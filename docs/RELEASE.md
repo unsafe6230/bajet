@@ -38,8 +38,8 @@ just check-migrations-sealed
 ## 3. Build dan uji image
 
 ```sh
-docker build -t bajet:1.0.0 .
-docker images bajet:1.0.0
+docker build -t bajet:1.0.1 .
+docker images bajet:1.0.1
 ```
 
 Untuk rilis, biarkan GitHub Actions yang membangun dan mempublikasikan image
@@ -103,17 +103,17 @@ just mobile-apk
 ## 7. Tag dan publikasi
 
 ```sh
-git tag -a v1.0.0 -m "Bajet 1.0.0"
+git tag -a v1.0.1 -m "Bajet 1.0.1"
 git push origin main
-git push origin v1.0.0
+git push origin v1.0.1
 ```
 
 - [ ] Tag annotated dan menunjuk commit yang sudah lolos gate.
 - [ ] Image dipublikasikan sebagai
-      `ghcr.io/mrrizkin/bajet:1.0.0` dan `:latest` hanya setelah tag.
+      `ghcr.io/mrrizkin/bajet:1.0.1` dan `:latest` hanya setelah tag.
       Publikasi otomatis lewat `.github/workflows/release.yml`; cek
       `gh run list --workflow=release.yml` sampai hijau, lalu
-      `docker manifest inspect ghcr.io/mrrizkin/bajet:1.0.0` untuk memastikan
+      `docker manifest inspect ghcr.io/mrrizkin/bajet:1.0.1` untuk memastikan
       dua arsitektur ada.
 - [ ] Halaman rilis mencantumkan changelog, cara upgrade, dan backup.
 

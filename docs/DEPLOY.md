@@ -21,7 +21,7 @@ docker run -d --name bajet --restart unless-stopped \
   -p 8080:8080 \
   -e APP_BASE_URL=http://localhost:8080 \
   -v bajet-data:/data \
-  ghcr.io/mrrizkin/bajet:1.0.0
+  ghcr.io/mrrizkin/bajet:1.0.1
 ```
 
 Buka `http://localhost:8080`. Request pertama diarahkan ke wizard `/setup`.
@@ -31,7 +31,7 @@ dipakai WebAuthn dan tautan pairing perangkat.
 Untuk build lokal tanpa registry:
 
 ```sh
-docker build -t ghcr.io/mrrizkin/bajet:1.0.0 .
+docker build -t ghcr.io/mrrizkin/bajet:1.0.1 .
 ```
 
 ## Compose
@@ -127,7 +127,7 @@ Uji restore berkala ke volume baru, jangan ke data produksi:
 
 ```sh
 docker run --rm -v bajet-restore:/data -v "$PWD/backup:/backup:ro" \
-  --entrypoint /app/bajet ghcr.io/mrrizkin/bajet:1.0.0 \
+  --entrypoint /app/bajet ghcr.io/mrrizkin/bajet:1.0.1 \
   restore --from /backup/bajet-backup-20261213-021500.tar.gz --data-dir /data --force
 ```
 
