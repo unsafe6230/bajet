@@ -29,8 +29,20 @@ jobs:
         with:
           bun-version: 1.4.3
 
-      - name: Install just
-        run: curl -fsSL https://just.systems/install.sh | bash -s -- --to /usr/local/bin
+      - name: Install ripgrep and just
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ripgrep
+          curl -fsSL https://just.systems/install.sh | bash -s -- --to /usr/local/bin
+
+      - name: Cache the native PDF reader
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pdf_oxide
+          key: pdf-oxide-${{ hashFiles('go.mod', 'go.sum') }}
+
+      - name: Install the native PDF reader
+        run: just pdf-flags
 
       - name: Install JS dependencies
         run: just setup
