@@ -36,7 +36,10 @@ jobs:
             pkg-config libglib2.0-dev libgtk-3-dev libsoup-3.0-dev \
             libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev \
             libayatana-appindicator3-dev librsvg2-dev patchelf
-          curl -fsSL https://just.systems/install.sh | bash -s -- --to /usr/local/bin
+
+      - uses: extractions/setup-just@v4
+        with:
+          just-version: 1.59.0
 
       - name: Cache the native PDF reader
         uses: actions/cache@v4
