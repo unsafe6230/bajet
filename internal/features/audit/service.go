@@ -61,13 +61,13 @@ func (s *Service) Record(ctx context.Context, event Event) {
 	if s == nil || s.repo == nil || event.Action == "" {
 		return
 	}
-	event, detail, err := s.prepare(ctx, event)
+	prepared, detail, err := s.prepare(ctx, event)
 	if err != nil {
 		s.log.Errorw("prepare audit event failed", "action", event.Action, "error", err)
 		return
 	}
-	if err := s.repo.Insert(ctx, event, detail); err != nil {
-		s.log.Errorw("record audit event failed", "action", event.Action, "error", err)
+	if err := s.repo.Insert(ctx, prepared, detail); err != nil {
+		s.log.Errorw("record audit event failed", "action", prepared.Action, "error", err)
 	}
 }
 
