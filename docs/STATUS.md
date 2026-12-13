@@ -1100,7 +1100,7 @@ bonkos/erp, tarik ulang berkas bersama dan buang deviasi ini.
 | Versi | Uncompressed | Compressed layers | Isi |
 | --- | --- | --- | --- |
 | awal 1.0.0 | 156 MB | 43.8 MB | distroless `cc` 42.9 MB + `bajet` 70.3 MB + `migrate` 7.6 MB + SPA 1.55 MB |
-| sekarang | 140 MB | 37.8 MB | distroless `base` 38.2 MB + `libgcc_s.so.1` 0.2 MB + `bajet` 70.3 MB + SPA 1.55 MB |
+| sekarang | **117 MB** | **31.0 MB** | distroless `base` 38.2 MB + `libgcc_s.so.1` 0.2 MB + `bajet` 51.2 MB + SPA 1.55 MB |
 
 Yang diubah:
 
@@ -1110,13 +1110,24 @@ Yang diubah:
   `/health` dan `/ready` hijau, `statement parse` membaca PDF korpus.
 - Biner `migrate` dihapus dari image (`APP_AUTO_MIGRATE=true` sudah menjalankan
   migrasi saat start; `just migrate` tetap ada untuk pengembangan).
+- Linker diberi `-linkmode=external -extldflags=-Wl,--gc-sections,-O1`:
+  arsip statis Rust tidak dibangun dengan `-ffunction-sections`, jadi tanpa
+  `--gc-sections` kode yang tak terpakai ikut tertaut. Biner 70.3 → 51.2 MB.
+  Diverifikasi dengan `go test -ldflags=… -run Corpus` (12 bank, 41 fixture
+  tetap lulus) dan container: `/health`, `/ready`, `statement parse` (termasuk
+  password salah vs benar), lalu impor BCA penuh 104 baris → commit 103
+  transaksi.
 - `go 1.27.5` + `golang:1.27.5-bookworm` (govulncheck menemukan 6 kerentanan
   stdlib `net/http`/`multipart` yang baru ditutup di 1.27.5).
 
 Batas bawah yang realistis: `libpdf_oxide.a` 93 MB (arsip statis Rust) menjadi
-70 MB biner akhir; `objcopy --strip-debug` hanya menghemat 175 KB karena
+51.2 MB biner akhir; `objcopy --strip-debug` hanya menghemat 175 KB karena
 arsipnya memang tanpa debug info. `strip` pada biner tidak mengubah apa pun
-(sudah `-s -w`). UPX sengaja tidak dipakai: menambah ~70 MB RSS per proses pada
+(sudah `-s -w`). Backend purego (`-shared`, `libpdf_oxide.so` 28.3 MB, biner ~22 MB) sudah
+dicoba: modul upstream tidak mengekspos `DocumentEditor`, `PageInfo`, dan
+`IsEncrypted()` bermakna dua nilai di jalur purego, padahal pembaca e-statement
+memakai ketiganya (termasuk deteksi password). Jadi ditolak karena alasan
+fungsional, bukan angka. UPX sengaja tidak dipakai: menambah ~70 MB RSS per proses pada
 host yang dibatasi 300 MB, dan menukar ukuran disk dengan memori bukan
 tukaran yang benar untuk aplikasi harian. Mengganti mesin PDF adalah satu-
 satunya jalan turun drastis (biner ~15 MB), tetapi akan membuang paritas 41

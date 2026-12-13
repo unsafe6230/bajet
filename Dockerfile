@@ -38,7 +38,7 @@ RUN go run github.com/yfedoseev/pdf_oxide/go/cmd/install \
 
 RUN build_date="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
     && CGO_ENABLED=1 GOOS=linux go build -trimpath \
-      -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${build_date}" \
+      -ldflags="-s -w -linkmode=external -extldflags=-Wl,--gc-sections,-O1 -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${build_date}" \
       -o /out/bajet ./cmd/bajet \
     && mkdir -p /out/data \
     && cp "$(readlink -f "$(gcc -print-file-name=libgcc_s.so.1)")" /out/libgcc_s.so.1

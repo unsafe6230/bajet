@@ -8,9 +8,8 @@ aplikasi, migrasi, dan perintah administrasi; data ada di volume `/data`.
 
 - Docker 24+ dengan Compose v2 (`docker compose version`).
 - Port 8080 untuk mode cepat, atau port 80/443 bila memakai TLS.
-- RAM 256 MB cukup; image rilis 140 MB di disk dan ~38 MB saat di-pull
-  (amd64; arm64 ~36 MB). Mesin PDF-nya statis, jadi sebagian besar ukuran ada
-  di biner aplikasi.
+- RAM 256 MB cukup; image rilis 117 MB di disk dan ~31 MB saat di-pull
+  (arm64 sedikit lebih kecil). Mesin PDF statis menyumbang separuh ukuran.
 - Domain yang A/AAAA-nya menunjuk ke mesin ini bila memakai Caddy.
 - Tidak ada database eksternal, Redis, atau object storage. SQLite + lampiran
   hidup di `/data`.
