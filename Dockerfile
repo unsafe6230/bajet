@@ -10,7 +10,7 @@ COPY . .
 RUN bun run build
 
 # Build the Go binaries with cgo enabled for the native PDF reader.
-FROM golang:1.27-bookworm AS builder
+FROM golang:1.27.5-bookworm AS builder
 
 WORKDIR /src
 
@@ -40,10 +40,10 @@ RUN build_date="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
     && CGO_ENABLED=1 GOOS=linux go build -trimpath \
       -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${build_date}" \
       -o /out/bajet ./cmd/bajet \
-    && CGO_ENABLED=1 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate \
-    && mkdir -p /out/data
+    && mkdir -p /out/data \
+    && cp "$(readlink -f "$(gcc -print-file-name=libgcc_s.so.1)")" /out/libgcc_s.so.1
 
-FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
+FROM gcr.io/distroless/base-debian13:nonroot AS runtime
 
 ARG VERSION=1.0.0
 ARG COMMIT=unknown
@@ -60,8 +60,10 @@ LABEL org.opencontainers.image.title="Bajet" \
 WORKDIR /app
 
 COPY --from=builder --chown=nonroot:nonroot /out/bajet ./bajet
-COPY --from=builder --chown=nonroot:nonroot /out/migrate ./migrate
 COPY --from=builder --chown=nonroot:nonroot /src/public ./public
+# distroless/base ships glibc but not libgcc_s, which cgo and the Rust PDF
+# engine need for unwinding; cc-debian13 would add libstdc++ we never use.
+COPY --from=builder --chown=nonroot:nonroot /out/libgcc_s.so.1 /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
 COPY --from=builder --chown=nonroot:nonroot /out/data /data
 
 ENV APP_ENV=production \

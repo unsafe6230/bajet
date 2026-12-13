@@ -1095,3 +1095,29 @@ bonkos/erp, tarik ulang berkas bersama dan buang deviasi ini.
   `internal/features/audit/service.go` yang diperbaiki dengan mengganti nama
   hasil (`prepared`) alih-alih mem-shadow parameter.
 
+## Ukuran image (2026-12-13)
+
+| Versi | Uncompressed | Compressed layers | Isi |
+| --- | --- | --- | --- |
+| awal 1.0.0 | 156 MB | 43.8 MB | distroless `cc` 42.9 MB + `bajet` 70.3 MB + `migrate` 7.6 MB + SPA 1.55 MB |
+| sekarang | 140 MB | 37.8 MB | distroless `base` 38.2 MB + `libgcc_s.so.1` 0.2 MB + `bajet` 70.3 MB + SPA 1.55 MB |
+
+Yang diubah:
+
+- Runtime pindah dari `gcr.io/distroless/cc-debian13` ke `base-debian13` + satu
+  `libgcc_s.so.1` dari builder; `cc` membawa `libstdc++` yang tidak dipakai
+  (cgo + Rust hanya butuh libgcc untuk unwinding). Diuji: image berjalan,
+  `/health` dan `/ready` hijau, `statement parse` membaca PDF korpus.
+- Biner `migrate` dihapus dari image (`APP_AUTO_MIGRATE=true` sudah menjalankan
+  migrasi saat start; `just migrate` tetap ada untuk pengembangan).
+- `go 1.27.5` + `golang:1.27.5-bookworm` (govulncheck menemukan 6 kerentanan
+  stdlib `net/http`/`multipart` yang baru ditutup di 1.27.5).
+
+Batas bawah yang realistis: `libpdf_oxide.a` 93 MB (arsip statis Rust) menjadi
+70 MB biner akhir; `objcopy --strip-debug` hanya menghemat 175 KB karena
+arsipnya memang tanpa debug info. `strip` pada biner tidak mengubah apa pun
+(sudah `-s -w`). UPX sengaja tidak dipakai: menambah ~70 MB RSS per proses pada
+host yang dibatasi 300 MB, dan menukar ukuran disk dengan memori bukan
+tukaran yang benar untuk aplikasi harian. Mengganti mesin PDF adalah satu-
+satunya jalan turun drastis (biner ~15 MB), tetapi akan membuang paritas 41
+fixture / 12 bank yang sudah diverifikasi.
