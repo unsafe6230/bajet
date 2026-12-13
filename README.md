@@ -193,5 +193,9 @@ append-only dan disegel lewat `just migrations-seal`.
 
 ## Lisensi
 
-Bajet adalah perangkat lunak privat milik pemilik repo. Tidak ada lisensi
-publik yang diberikan; hubungi pemilik sebelum menyalin atau mendistribusikan.
+[MIT](LICENSE) © 2026 mrrizkin. Pakai, ubah, dan sebar ulang bebas selama
+notis hak cipta ikut disertakan. Tidak ada jaminan.
+
+Repo kanonik: `git.ts.mrrizkin.com/mrrizkin/bajet` (privat, tempat rilis
+dibangun). Salinan publik: `github.com/mrrizkin/bajet`. Laporan keamanan:
+lihat [SECURITY.md](SECURITY.md), bukan issue publik.
