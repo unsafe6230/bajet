@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 
+import BrandMark from "@/components/BrandMark.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
 import { currentMonth } from "@/lib/dates";
@@ -63,7 +64,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
     <UDashboardSidebar collapsible :toggle="false">
       <template #header="{ collapsed }">
         <span class="text-highlighted flex items-center gap-2 text-sm font-semibold">
-          <span class="bg-primary text-inverted grid size-8 place-items-center rounded-lg text-xs font-bold">B</span>
+          <BrandMark :size="30" class="text-primary" />
           <span v-if="!collapsed">{{ t("app.name") }}</span>
         </span>
       </template>

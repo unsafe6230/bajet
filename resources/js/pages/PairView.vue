@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import BrandMark from "@/components/BrandMark.vue";
 import { t } from "@/i18n/id";
 import { claimResponseSchema } from "@/lib/contracts/pairing";
 import { requestJsonAt } from "@/lib/http";
@@ -119,10 +120,7 @@ onUnmounted(() => stopListening?.());
     <UCard class="w-full max-w-md">
       <template #header>
         <div class="text-center">
-          <span
-            class="bg-primary text-inverted mb-4 inline-grid size-11 place-items-center rounded-xl text-sm font-bold"
-            >B</span
-          >
+          <BrandMark :size="64" class="text-primary mx-auto mb-4" />
           <h1 class="text-highlighted text-2xl font-semibold tracking-tight">{{ t("pair.title") }}</h1>
           <p class="text-muted mt-1.5 text-sm">{{ t("pair.subtitle") }}</p>
         </div>

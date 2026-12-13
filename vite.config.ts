@@ -10,15 +10,21 @@ const outDir = fileURLToPath(new URL("./public", import.meta.url));
 
 export default defineConfig({
   root,
-  plugins: [vue(), ui(), tailwindcss()],
+  plugins: [
+    vue(),
+    ui({
+      ui: {
+        colors: { primary: "sky", neutral: "mist" },
+        card: { defaultVariants: { variant: "soft" } },
+        modal: { defaultVariants: { overlay: true, transition: true } },
+      },
+    }),
+    tailwindcss(),
+  ],
   resolve: { alias: { "@": fileURLToPath(new URL("./resources/js", import.meta.url)) } },
   build: { outDir, emptyOutDir: true },
   server: {
     port: 5173,
-    proxy: {
-      "/api": "http://localhost:8080",
-      "/health": "http://localhost:8080",
-      "/ready": "http://localhost:8080",
-    },
+    proxy: { "/api": "http://localhost:8080", "/health": "http://localhost:8080", "/ready": "http://localhost:8080" },
   },
 });

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrandMark from "@/components/BrandMark.vue";
 import { t } from "@/i18n/id";
 
 defineProps<{ title?: string; subtitle?: string }>();
@@ -9,10 +10,7 @@ defineProps<{ title?: string; subtitle?: string }>();
     <UCard class="w-full max-w-md">
       <template #header>
         <div class="text-center">
-          <span
-            class="bg-primary text-inverted mb-4 inline-grid size-11 place-items-center rounded-xl text-sm font-bold"
-            >B</span
-          >
+          <BrandMark :size="64" class="text-primary mx-auto mb-4" />
           <h1 v-if="title" class="text-highlighted text-2xl font-semibold tracking-tight">{{ title }}</h1>
           <p v-if="subtitle" class="text-muted mt-1.5 text-sm">{{ subtitle }}</p>
         </div>
