@@ -1,0 +1,5 @@
+P7 selesai di working tree, belum di-commit.
+Desktop: Tauri 2 shell memuat SPA public/ yang sama; keyring token + fallback file 0600, dialog PDF 16 MB, deep link bajet://pair + single instance, updater hanya saat TAURI_SIGNING_PUBKEY ada.
+SPA: lib/platform.ts aman di browser, http.ts web cookie+CSRF vs desktop bearer, hash history desktop, /pair auto-submit, Import pick_pdf, kartu Aplikasi desktop (versi/backend/server/Putuskan).
+Bukti: just desktop-check 11 test lulus; AppImage 104.87 MiB + deb 6.62 MiB; pairing nyata token keyring -> GET /budgets bearer 200, cookie web 200; screenshot artifacts/ui/p7-*.png.
+Server: CORS tiga origin tauri saja (bug nyata), tanpa perubahan kontrak /api/v1; docs/DESKTOP.md + README + STATUS diperbarui; just verify exit 0.

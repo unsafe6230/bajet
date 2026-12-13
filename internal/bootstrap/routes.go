@@ -11,6 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/extractors"
+	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	fibersession "github.com/gofiber/fiber/v3/middleware/session"
 )
@@ -20,8 +21,23 @@ const (
 	sessionCookie    = "bajet_session"
 )
 
+// The desktop shell loads the SPA from Tauri's custom protocol, so its API
+// calls are cross-origin bearer requests. Web stays same-origin; no credentials
+// are allowed across origins.
+var desktopOrigins = []string{
+	"tauri://localhost",
+	"http://tauri.localhost",
+	"https://tauri.localhost",
+}
+
 func (a *application) register(app *fiber.App) {
 	app.Use(requestid.New())
+	app.Use(cors.New(cors.Config{
+		AllowOrigins: desktopOrigins,
+		AllowMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowHeaders: []string{"Authorization", "Content-Type", "Accept"},
+		MaxAge:       600,
+	}))
 
 	app.Get("/health", a.health)
 	app.Get("/ready", a.ready)

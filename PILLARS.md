@@ -703,3 +703,29 @@ bukan batas mode instrumentasi. `just verify` tetap menjalankan seluruh test
 lain di bawah race, dan `go test ./... -count=1` menjalankan uji performa.
 Exit: hapus tag setelah agregasi assignment dipindahkan ke SQL atau benchmark
 dijalankan sebagai job non-race tersendiri.
+
+Deviation: §5 Boundaries (CORS untuk shell desktop)
+Reason: Tauri memuat SPA dari `tauri://localhost` (Windows:
+`http://tauri.localhost`), jadi permintaan bearer ke `/api/v1` adalah
+cross-origin; tanpa CORS WebView memblokir semuanya. Middleware hanya
+mengizinkan tiga origin shell tanpa credentials; web tetap same-origin dengan
+cookie + CSRF. Ini satu-satunya perubahan server P7 dan dibuktikan
+`TestDesktopOriginsGetCORSWhileCookiesStaySameOrigin`.
+Exit: bila shell bisa memakai origin yang sama dengan server (reverse proxy
+per aplikasi), hapus middleware dan biarkan request tetap same-origin.
+
+Deviation: §5 Boundaries (resep desktop di chassis/justfile)
+Reason: P7 meminta `desktop-deps`, `desktop-dev`, `desktop-build`, dan
+`desktop-check` berada di `chassis/justfile`, padahal file itu disalin verbatim
+ke repo saudara. `scripts/chassis.manifest` di-pin ulang untuk salinan ini;
+resepnya khusus Bajet dan tidak berlaku di repo lain.
+Exit: pindahkan blok `# --- Desktop` ke `justfile` root saat sinkronisasi chassis
+berikutnya, lalu pulihkan hash chassis bersama.
+
+Deviation: §6 Verification (`desktop-check` opsional tanpa Rust)
+Reason: `just verify` harus tetap exit 0 di mesin tanpa toolchain Rust (CI
+frontend/Go, laptop baru). `desktop-check` mendeteksi `cargo`; bila tidak ada ia
+mencetak `cargo tidak ada, dilewati` dan keluar 0. Di mesin dengan cargo ia
+menjalankan `cargo fmt --check`, `cargo clippy -- -D warnings`, dan `cargo test`.
+Exit: jadikan Rust wajib di image CI setelah runner desktop tersedia; hapus
+cabang skip dan biarkan resep gagal bila cargo hilang.

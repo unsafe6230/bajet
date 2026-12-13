@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { errorEnvelopeSchema, type Problem } from "./contracts/error";
 import { csrfHeaders } from "./csrf";
+import { authHeaders, desktopServer, isDesktop, PlatformError } from "./platform";
 
 export class RequestError extends Error {
   readonly status: number;
@@ -43,22 +44,65 @@ function failure(status: number, payload: unknown): RequestError {
   return new RequestError(problem?.message ?? `Request failed (${status}).`, status, problem);
 }
 
-/**
- * Same-origin JSON request: validates the payload and turns a non-2xx response
- * into `RequestError`.
- */
-export async function requestJson<T>(path: string, schema: z.ZodType<T>, options: RequestJsonOptions = {}): Promise<T> {
-  const method = options.method ?? (options.body === undefined ? "GET" : "POST");
+export function joinUrl(base: string, path: string): string {
+  return `${base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+}
+
+async function requestUrl(path: string, base?: string): Promise<string> {
+  if (base !== undefined) {
+    return joinUrl(base, path);
+  }
+  if (!isDesktop()) {
+    return path;
+  }
+  const server = await desktopServer();
+  if (server === "") {
+    throw new RequestError("Server belum diatur.", 0);
+  }
+  return joinUrl(server, path);
+}
+
+type AuthMode = "web" | "desktop" | "anonymous";
+
+interface Target {
+  base: string | undefined;
+  mode: AuthMode;
+}
+
+async function requestHeaders(
+  method: string,
+  options: RequestJsonOptions,
+  mode: AuthMode,
+): Promise<Record<string, string>> {
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
-  if (method !== "GET") {
+  if (mode === "desktop") {
+    Object.assign(headers, await authHeaders());
+  }
+  if (mode === "web" && method !== "GET") {
     Object.assign(headers, csrfHeaders());
   }
+  return headers;
+}
+
+function credentials(): RequestCredentials {
+  return isDesktop() ? "omit" : "same-origin";
+}
+
+async function requestJsonInternal<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  options: RequestJsonOptions,
+  target: Target,
+): Promise<T> {
+  const method = options.method ?? (options.body === undefined ? "GET" : "POST");
+  const headers = await requestHeaders(method, options, target.mode);
   const body = options.body === undefined ? undefined : JSON.stringify(options.body);
   if (body !== undefined && headers["Content-Type"] === undefined) {
     headers["Content-Type"] = "application/json";
   }
 
-  const response = await fetch(path, { method, headers, body, credentials: "same-origin", signal: options.signal });
+  const url = await requestUrl(path, target.base);
+  const response = await fetch(url, { method, headers, body, credentials: credentials(), signal: options.signal });
 
   const payload = await parsePayload(response);
   if (!response.ok) {
@@ -70,13 +114,39 @@ export async function requestJson<T>(path: string, schema: z.ZodType<T>, options
   return schema.parse(payload);
 }
 
+/**
+ * Same-origin JSON request: validates the payload and turns a non-2xx response
+ * into `RequestError`.
+ *
+ * Web keeps the session cookie and double-submit CSRF header. Desktop sends the
+ * device token from the OS keychain and never touches cookies or CSRF.
+ */
+export async function requestJson<T>(path: string, schema: z.ZodType<T>, options: RequestJsonOptions = {}): Promise<T> {
+  return requestJsonInternal(path, schema, options, { base: undefined, mode: isDesktop() ? "desktop" : "web" });
+}
+
+/** Claim pairing before any token exists; the caller supplies the server. */
+export async function requestJsonAt<T>(
+  server: string,
+  path: string,
+  schema: z.ZodType<T>,
+  options: RequestJsonOptions = {},
+): Promise<T> {
+  return requestJsonInternal(path, schema, options, { base: server, mode: "anonymous" });
+}
+
 /** Multipart request for uploads; JSON requests still use requestJson. */
 export async function requestMultipart<T>(path: string, schema: z.ZodType<T>, form: FormData): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json", ...csrfHeaders() };
-  const response = await fetch(path, { method: "POST", headers, body: form, credentials: "same-origin" });
+  const headers = await requestHeaders("POST", {}, isDesktop() ? "desktop" : "web");
+  const url = await requestUrl(path);
+  const response = await fetch(url, { method: "POST", headers, body: form, credentials: credentials() });
   const payload = await parsePayload(response);
   if (!response.ok) {
     throw failure(response.status, payload);
   }
   return schema.parse(payload);
+}
+
+export function isPlatformError(cause: unknown): cause is PlatformError {
+  return cause instanceof PlatformError;
 }

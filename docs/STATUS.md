@@ -1,8 +1,78 @@
 # Status — Bajet
 
-Tanggal: 2026-12-13. Fase terakhir yang selesai: **P6 (pairing perangkat,
-scopes token, rotasi, cabut, audit akses)**. P0–P5b ter-commit di `8dc3138`;
-P6 ada di working tree dan belum di-commit.
+Tanggal: 2026-12-13. Fase terakhir yang selesai: **P7 (desktop Tauri 2)**.
+P0–P8 ter-commit sampai `04ab1c0`; P7 di-commit setelah review ini.
+
+## P7 — desktop Tauri 2 (shell tipis SPA yang sama)
+
+### Selesai
+
+- `desktop/src-tauri`: bin `bajet-desktop`, identifier `id.prodak.bajet`,
+  `frontendDist: ../../public`, `devUrl: http://localhost:5173`,
+  `withGlobalTauri`, target Linux `appimage` + `deb`, kategori `Finance`.
+  Plugin: single-instance, deep-link, dialog, opener, updater (opsional saat
+  build). Tidak ada SQLite, parser PDF, atau logika uang di Rust.
+- Command: `bajet_auth_store/load/clear` (keyring service `id.prodak.bajet`,
+  akun `session` + `server`, fallback berkas `0600`, balikan
+  `backend: keychain|file`), `bajet_pick_pdf` (filter PDF, batas 16 MB, kode
+  `file_too_large`), `bajet_open_external`, `bajet_version`,
+  `bajet_check_update`, `bajet_take_pair_link`. Semua error `{code,message}`.
+- Deep link `bajet://pair?server=...&code=......` dipancarkan sebagai event
+  `bajet://pair`; URL yang datang sebelum webview siap disimpan di state dan
+  diambil PairView. Instance kedua meneruskan argv ke instance pertama.
+- SPA: `lib/platform.ts` (deteksi Tauri, adapter `invoke` aman di browser,
+  token, PDF, event), satu provider auth di `lib/http.ts` (web cookie + CSRF,
+  desktop bearer tanpa CSRF + base URL dari keychain), `createWebHashHistory`
+  hanya di desktop, rute `/pair` (UCard/UForm/UFormField/UInput/UButton/UAlert/
+  UStepper, auto-submit bila `code` ada, pesan 401/410/429), Import memakai
+  `bajet_pick_pdf` di desktop dan `<input>` web tetap, kartu “Aplikasi desktop”
+  di Preferensi (versi, backend, server, Putuskan).
+- Server: middleware CORS untuk tiga origin shell saja, tanpa credentials;
+  cookie + CSRF web tidak berubah. Ini bug nyata yang ditemukan P7, bukan
+  perubahan kontrak `/api/v1` (OpenAPI tidak berubah).
+- Gate: `desktop-deps`, `desktop-dev`, `desktop-build`, `desktop-check`
+  (`cargo fmt --check`, `clippy -D warnings`, `cargo test`); `desktop-check`
+  masuk `verify` dan mencetak `cargo tidak ada, dilewati` lalu exit 0 di mesin
+  tanpa Rust.
+- Dokumen: `docs/DESKTOP.md` (build tiga OS, signing/updater, keychain per OS,
+  batasan WebView/deep link/CORS), README bagian Desktop, catatan
+  `deploy/compose.yml` bahwa desktop hanya butuh server + kode pairing.
+
+### Perbaikan saat review (main agent)
+
+- `/pair` menandai kolom “Alamat server” merah (`aria-invalid="true"`,
+  `ring-error`) sejak halaman dibuka karena `UFormField :error=""` dianggap
+  sebagai error oleh Nuxt UI 4. Diperbaiki dengan `:error="serverError ||
+  undefined"` (idem kolom kode); `input[inputmode=url].aria-invalid` kini
+  `"false"` sebelum submit dan tetap `"true"` setelah submit dengan alamat
+  tidak valid. Screenshot: `artifacts/ui/p7-pair-web-fixed.png`.
+
+### Bukti
+
+| Perintah | Hasil |
+| --- | --- |
+| `just desktop-check` | `cargo fmt --check` bersih, clippy `-D warnings` bersih, 11 test Rust lulus |
+| `just build && just desktop-build` | AppImage 104,87 MiB + deb 6,62 MiB; exit 0 |
+| `ls -la .../bundle/{appimage,deb}/` | `Bajet_0.1.0_amd64.AppImage`, `Bajet_0.1.0_amd64.deb` |
+| `bajet-desktop` di Xorg :0 | jendela “Bajet” menampilkan `/pair`, lalu `/budget/2026-12` setelah deep link |
+| pairing nyata | `POST /device-pairings` → kode 307221 → deep link → token 47 byte di keyring; `GET /budgets` bearer 200 |
+| web tidak rusak | `GET /budgets` dengan cookie sesi 200; preflight `tauri://localhost` 204 dengan ACAO |
+| browser `/pair` | hanya 404 `favicon.ico`; submit tanpa Tauri menampilkan “Hubungkan perangkat hanya bisa dari aplikasi desktop.”, bukan error invoke |
+| `just verify` | exit 0 (frontend, Go, hygiene, desktop-check) |
+| verifikasi ulang | bundle di-build ulang dari `public/` terbaru; pairing kode 106092 → keychain, deep link langsung ke `/budget/2026-12`; tanpa DBus kode 720420 → `session.json` mode 600 (dir 700); bearer `GET /budgets` 200 dan cookie 200 |
+
+The desktop layout lives in `desktop/README.md`; build detail in
+`docs/DESKTOP.md`.
+
+Screenshot: `artifacts/ui/p7-pair-desktop.png`, `p7-pair-mobile.png`,
+`p7-settings-desktop.png`, `p7-settings-mobile.png`,
+`p7-desktop-after-pair.png` (anggaran setelah pairing), `p7-pair-web-1280.png`
+dan `p7-pair-web-390.png` (browser tanpa Tauri).
+
+Deviation: CORS shell desktop.
+Reason: WebView memuat SPA dari `tauri://localhost`; request bearer ke server
+adalah cross-origin, dan tanpa CORS WebKit memblokir seluruh `/api/v1`.
+Exit: hapus middleware bila shell kelak memakai origin yang sama dengan server.
 
 ## Aturan migrasi
 

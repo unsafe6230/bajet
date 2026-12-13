@@ -506,3 +506,57 @@ func TestPasskeyEndpointsNeedASession(t *testing.T) {
 		t.Fatalf("begin login: %d %s", loginBegin.status, loginBegin.body)
 	}
 }
+
+func TestDesktopOriginsGetCORSWhileCookiesStaySameOrigin(t *testing.T) {
+	h := newHarness(t)
+	owner := h.seeded(t)
+	user, err := h.users().Credentials(context.Background(), "budi")
+	if err != nil {
+		t.Fatalf("lookup budi: %v", err)
+	}
+	created, err := h.devices.Create(context.Background(), user.ID, apitoken.CreateRequest{
+		Name: "desktop", Platform: apitoken.PlatformDesktop,
+	})
+	if err != nil {
+		t.Fatalf("device token: %v", err)
+	}
+
+	anonymous := h.client()
+	preflight := anonymous.do(t, http.MethodOptions, "/api/v1/me", nil, map[string]string{
+		fiber.HeaderOrigin:                      "tauri://localhost",
+		fiber.HeaderAccessControlRequestMethod:  http.MethodGet,
+		fiber.HeaderAccessControlRequestHeaders: "authorization",
+	})
+	if preflight.status != http.StatusNoContent {
+		t.Fatalf("preflight: %d %s", preflight.status, preflight.body)
+	}
+	if origin := preflight.header.Get(
+		fiber.HeaderAccessControlAllowOrigin,
+	); origin != "tauri://localhost" {
+		t.Fatalf("preflight allow-origin = %q", origin)
+	}
+
+	bearer := &client{app: h.app, cookies: map[string]string{}}
+	response := bearer.do(t, http.MethodGet, "/api/v1/me", nil, map[string]string{
+		fiber.HeaderAuthorization: "Bearer " + created.Token,
+		fiber.HeaderOrigin:        "http://tauri.localhost",
+	})
+	if response.status != http.StatusOK {
+		t.Fatalf("desktop me: %d %s", response.status, response.body)
+	}
+	if origin := response.header.Get(
+		fiber.HeaderAccessControlAllowOrigin,
+	); origin != "http://tauri.localhost" {
+		t.Fatalf("desktop allow-origin = %q", origin)
+	}
+
+	foreign := anonymous.do(t, http.MethodGet, "/api/v1/setup", nil, map[string]string{
+		fiber.HeaderOrigin: "https://evil.example",
+	})
+	if origin := foreign.header.Get(fiber.HeaderAccessControlAllowOrigin); origin != "" {
+		t.Fatalf("foreign origin was allowed: %q", origin)
+	}
+	if got := owner.get(t, "/api/v1/me"); got.status != http.StatusOK {
+		t.Fatalf("cookie session broke: %d %s", got.status, got.body)
+	}
+}

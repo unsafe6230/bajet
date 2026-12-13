@@ -7,7 +7,9 @@ import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { ImportRecord } from "@/lib/contracts/imports";
 import { shortDate } from "@/lib/dates";
+import { isPlatformError } from "@/lib/http";
 import { icons } from "@/lib/icons";
+import { isDesktop, pickPdf, pickedPdfToFile } from "@/lib/platform";
 import { useBudgetsQuery } from "@/queries/budget";
 import {
   importErrorMessage,
@@ -60,7 +62,9 @@ const accountOptions = computed<AccountOption[]>(() =>
 );
 const totalPages = computed(() => Math.max(1, Math.ceil((imports.data.value?.page.total ?? 0) / 50)));
 
+const desktop = isDesktop();
 const uploadOpen = ref(false);
+const picking = ref(false);
 const file = ref<File | null>(null);
 const uploadAccount = ref("");
 const uploadPassword = ref("");
@@ -96,6 +100,23 @@ function openUpload(): void {
   uploadPassword.value = "";
   uploadError.value = "";
   uploadOpen.value = true;
+}
+
+async function choosePdf(): Promise<void> {
+  uploadError.value = "";
+  picking.value = true;
+  try {
+    const picked = await pickPdf();
+    if (picked === null) {
+      return;
+    }
+    file.value = await pickedPdfToFile(picked);
+  } catch (cause) {
+    uploadError.value =
+      isPlatformError(cause) && cause.code === "file_too_large" ? t("import.errorTooLarge") : t("import.pickFailed");
+  } finally {
+    picking.value = false;
+  }
 }
 
 function submitUpload(): void {
@@ -236,7 +257,18 @@ function bankName(item: ImportRecord): string {
       <template #body>
         <UForm :state="{ file, account: uploadAccount, password: uploadPassword }" class="space-y-4">
           <UFormField :label="t('import.file')" required>
+            <div v-if="desktop" class="flex items-center gap-3">
+              <UButton
+                :icon="icons.import"
+                :label="t('import.choosePdf')"
+                :loading="picking"
+                color="neutral"
+                variant="outline"
+                @click="choosePdf" />
+              <span class="text-muted min-w-0 truncate text-sm">{{ file?.name ?? t("import.fileHint") }}</span>
+            </div>
             <UFileUpload
+              v-else
               v-model="file"
               accept=".pdf,application/pdf"
               :label="t('import.fileHint')"

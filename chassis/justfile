@@ -169,6 +169,69 @@ coverage:
     go test ./... -coverprofile=build/cover.out
     @go tool cover -func=build/cover.out | tail -n 1
 
+# --- Desktop ----------------------------------------------------------------
+#
+# The Tauri shell is an application-specific extra in this chassis copy. The
+# Rust toolchain is optional: desktop-check prints a skip and exits 0 so a
+# machine without cargo can still run `just verify`.
+
+[doc('Install the desktop JS toolchain and prefetch Rust crates.')]
+[group('desktop')]
+desktop-deps:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bun install --cwd desktop
+    if command -v cargo >/dev/null 2>&1; then
+      cargo fetch --manifest-path desktop/src-tauri/Cargo.toml
+    else
+      printf 'cargo tidak ada, crate tidak di-prefetch\n'
+    fi
+
+[doc('Run the Tauri shell against the Vite dev server.')]
+[group('desktop')]
+desktop-dev:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v cargo >/dev/null 2>&1; then
+      printf 'cargo tidak ada, desktop-dev dilewati\n' >&2
+      exit 1
+    fi
+    bun run --cwd desktop dev
+
+[doc('Build the SPA into public/ and bundle the desktop app.')]
+[group('desktop')]
+desktop-build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v cargo >/dev/null 2>&1; then
+      printf 'cargo tidak ada, desktop-build dilewati\n' >&2
+      exit 1
+    fi
+    bun run build
+    if [[ -n "${TAURI_SIGNING_PUBKEY:-}" ]]; then
+      config="$(mktemp)"
+      sed "s|__TAURI_SIGNING_PUBKEY__|${TAURI_SIGNING_PUBKEY}|" \
+        desktop/src-tauri/tauri.updater.conf.json >"$config"
+      bun run --cwd desktop tauri build --config "$config"
+      rm -f "$config"
+    else
+      bun run --cwd desktop tauri build
+    fi
+
+[doc('Format, lint, and test the desktop shell; skipped without cargo.')]
+[group('desktop')]
+desktop-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v cargo >/dev/null 2>&1; then
+      printf 'cargo tidak ada, dilewati\n'
+      exit 0
+    fi
+    cd desktop/src-tauri
+    cargo fmt --check
+    cargo clippy -- -D warnings
+    cargo test
+
 # --- Gates ------------------------------------------------------------------
 #
 # `verify` is the contract: it is the only definition of "this change is clean".
@@ -177,7 +240,7 @@ coverage:
 
 [doc('Gate before committing: types, tests, lint, format, structure.')]
 [group('gate')]
-verify: verify-frontend verify-go verify-hygiene
+verify: verify-frontend verify-go verify-hygiene desktop-check
 
 [doc('verify plus the secret scan and the dependency audit.')]
 [group('gate')]

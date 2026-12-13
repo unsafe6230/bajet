@@ -1,8 +1,9 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
+import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw } from "vue-router";
 
 import { setupStatusSchema } from "@/lib/contracts/auth";
 import { currentMonth } from "@/lib/dates";
 import { requestJson } from "@/lib/http";
+import { ensureSession, isDesktop } from "@/lib/platform";
 import { resetSession, session } from "@/lib/session";
 
 export { currentMonth };
@@ -10,6 +11,7 @@ export { currentMonth };
 export const routes: RouteRecordRaw[] = [
   { path: "/", redirect: () => `/budget/${currentMonth()}` },
   { path: "/login", name: "login", component: () => import("@/pages/LoginView.vue") },
+  { path: "/pair", name: "pair", component: () => import("@/pages/PairView.vue") },
   { path: "/setup", name: "setup", component: () => import("@/pages/SetupView.vue") },
   { path: "/budget/:month", name: "budget", component: () => import("@/pages/BudgetView.vue"), props: true },
   { path: "/transactions", name: "transactions", component: () => import("@/pages/TransactionsView.vue") },
@@ -26,7 +28,9 @@ export const routes: RouteRecordRaw[] = [
   { path: "/:pathMatch(.*)*", redirect: "/404" },
 ];
 
-export const router = createRouter({ history: createWebHistory(), routes });
+// One place decides the history mode: the desktop shell loads the SPA from a
+// custom protocol where path history cannot resolve, web keeps clean URLs.
+export const router = createRouter({ history: isDesktop() ? createWebHashHistory() : createWebHistory(), routes });
 
 async function setupRequired(): Promise<boolean> {
   try {
@@ -38,10 +42,19 @@ async function setupRequired(): Promise<boolean> {
 }
 
 router.beforeEach(async (to) => {
+  if (to.name === "pair") {
+    return true;
+  }
+  if (isDesktop() && (await ensureSession()) === null) {
+    return { name: "pair" };
+  }
   if (to.name === "setup") {
     return (await setupRequired()) ? true : { name: "login" };
   }
   if (to.name === "login") {
+    if (isDesktop()) {
+      return `/budget/${currentMonth()}`;
+    }
     if (await setupRequired()) {
       return { name: "setup" };
     }
@@ -54,7 +67,10 @@ router.beforeEach(async (to) => {
     return { name: "setup" };
   }
   const me = await session();
-  return me ? true : { name: "login" };
+  if (me) {
+    return true;
+  }
+  return isDesktop() ? { name: "pair" } : { name: "login" };
 });
 
 export function signOut(): void {

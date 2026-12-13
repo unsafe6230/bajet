@@ -23,6 +23,8 @@ services:
     volumes:
       # Satu volume: database, lampiran, dan cadangan hidup di DATA_DIR.
       - bajet-data:/data
+    # Desktop (Tauri) tidak butuh service tambahan: arahkan ke server ini
+    # (http://host:8080) dan masukkan kode dari Pengaturan -> Perangkat.
     # Backup tidak butuh container lain. Contoh sidecar/cron di host:
     #   15 2 * * * docker compose exec bajet /app/bajet backup --out /data/backups
     # Atau sidecar yang memakai image yang sama:

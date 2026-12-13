@@ -15,6 +15,26 @@ APP_DATA_DIR=$(mktemp -d) ./build/bajet
 
 Buka <http://localhost:8080>. `/health` dan `/ready` untuk probe.
 
+## Desktop
+
+Desktop adalah shell Tauri 2 dari build SPA yang sama, bukan aplikasi kedua.
+Server tetap satu dan sama; desktop hanya perlu alamat server + kode pairing.
+
+```sh
+just desktop-deps     # toolchain JS desktop + crate Rust
+just dev              # server Go + Vite
+just desktop-dev      # jendela Tauri (devUrl 5173)
+just desktop-build    # SPA ke public/ lalu AppImage + deb di Linux
+just desktop-check    # cargo fmt --check, clippy -D warnings, cargo test
+```
+
+Pasangkan lewat **Pengaturan → Perangkat** di web, lalu masukkan alamat server +
+kode di layar **Hubungkan perangkat** desktop, atau pakai deep link
+`bajet://pair?server=http://localhost:8080&code=123456`. Token disimpan di
+keychain OS; bila tidak ada Secret Service, fallback ke
+`$XDG_CONFIG_HOME/bajet/session.json` bermode `0600`. Detail build tiga OS,
+signing/updater, dan batasan ada di [`docs/DESKTOP.md`](docs/DESKTOP.md).
+
 ## Gate
 
 ```sh

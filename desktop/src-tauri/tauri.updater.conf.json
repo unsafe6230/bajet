@@ -1,0 +1,8 @@
+{
+  "plugins": {
+    "updater": {
+      "pubkey": "__TAURI_SIGNING_PUBKEY__",
+      "endpoints": ["https://forgejo/forgejo/mrrizkin/bajet/releases/latest/download/latest.json"]
+    }
+  }
+}
