@@ -21,7 +21,16 @@ services:
       APP_IMPORT_WORKERS: "2"
       APP_IMPORT_MAX_BYTES: "16777216"
     volumes:
+      # Satu volume: database, lampiran, dan cadangan hidup di DATA_DIR.
       - bajet-data:/data
+    # Backup tidak butuh container lain. Contoh sidecar/cron di host:
+    #   15 2 * * * docker compose exec bajet /app/bajet backup --out /data/backups
+    # Atau sidecar yang memakai image yang sama:
+    #   backup:
+    #     image: bajet:latest
+    #     entrypoint: ["/app/bajet", "backup", "--out", "/data/backups"]
+    #     volumes:
+    #       - bajet-data:/data
 
 volumes:
   bajet-data:

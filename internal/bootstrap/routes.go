@@ -88,6 +88,7 @@ func (a *application) register(app *fiber.App) {
 	api.Delete("/budgets/:id/targets/:categoryID", a.budgetScope, a.budget.DeleteTarget)
 	registerLedger(api, a)
 	registerImports(api, a)
+	registerOperations(api, a)
 
 	api.Get("/budgets/:id/members", a.budgetScope, a.budget.ListMembers)
 	api.Post("/budgets/:id/members", a.budgetScope, a.budget.AddMember)
@@ -142,23 +143,33 @@ func registerLedger(api fiber.Router, a *application) {
 }
 
 func registerImports(api fiber.Router, a *application) {
-	api.Post("/imports", a.importScope, a.imports.Upload)
-	api.Get("/imports", a.importScope, a.imports.List)
-	api.Get("/imports/:id", a.importScope, a.imports.Get)
-	api.Delete("/imports/:id", a.importScope, a.imports.Delete)
-	api.Get("/imports/:id/rows", a.importScope, a.imports.Rows)
-	api.Patch("/imports/:id/rows", a.importScope, a.imports.UpdateRows)
-	api.Post("/imports/:id/commit", a.importScope, a.imports.Commit)
-	api.Post("/imports/:id/retry", a.importScope, a.imports.Retry)
-	api.Get("/attachments", a.importScope, a.imports.Attachments)
-	api.Delete("/attachments", a.importScope, a.imports.DeleteAttachments)
-	api.Get("/attachments/:id/file", a.importScope, a.imports.File)
-	api.Delete("/attachments/:id", a.importScope, a.imports.DeleteAttachment)
+	api.Post("/imports", a.defaultScope, a.imports.Upload)
+	api.Get("/imports", a.defaultScope, a.imports.List)
+	api.Get("/imports/:id", a.defaultScope, a.imports.Get)
+	api.Delete("/imports/:id", a.defaultScope, a.imports.Delete)
+	api.Get("/imports/:id/rows", a.defaultScope, a.imports.Rows)
+	api.Patch("/imports/:id/rows", a.defaultScope, a.imports.UpdateRows)
+	api.Post("/imports/:id/commit", a.defaultScope, a.imports.Commit)
+	api.Post("/imports/:id/retry", a.defaultScope, a.imports.Retry)
+	api.Get("/attachments", a.defaultScope, a.imports.Attachments)
+	api.Delete("/attachments", a.defaultScope, a.imports.DeleteAttachments)
+	api.Get("/attachments/:id/file", a.defaultScope, a.imports.File)
+	api.Delete("/attachments/:id", a.defaultScope, a.imports.DeleteAttachment)
 }
 
-// importScope resolves the default budget for routes that are not nested under
+func registerOperations(api fiber.Router, a *application) {
+	session := access.RequireSession()
+	api.Get("/backup", session, a.ownerScope, a.backup.Status)
+	api.Post("/backup", session, a.ownerScope, a.backup.Create)
+	api.Post("/backup/prune", session, a.ownerScope, a.backup.Prune)
+	api.Get("/backup/:filename", session, a.ownerScope, a.backup.Download)
+	api.Delete("/backup/:filename", session, a.ownerScope, a.backup.Delete)
+	api.Get("/export", a.defaultScope, a.exports.Export)
+}
+
+// defaultScope resolves the default budget for routes that are not nested under
 // /budgets/:id. A caller without a budget gets the same 404 as a non-member.
-func (a *application) importScope(c fiber.Ctx) error {
+func (a *application) defaultScope(c fiber.Ctx) error {
 	principal, ok := access.From(c)
 	if !ok {
 		return httperror.Write(c, fiber.StatusUnauthorized, "unauthorized", "Sesi tidak ditemukan.")

@@ -192,3 +192,46 @@ sql:
         sql_package: database/sql
         emit_prepared_queries: true
         omit_unused_structs: true
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/backup/queries.sql
+    gen:
+      go:
+        package: backupsqlc
+        out: internal/features/backup/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/export/queries.sql
+    gen:
+      go:
+        package: exportsqlc
+        out: internal/features/export/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+        overrides:
+          - column: "accounts.opening_balance_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "transactions.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "transaction_splits.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "budget_assignments.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "category_targets.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "statement_imports.opening_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount", pointer: true }
+          - column: "statement_imports.closing_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount", pointer: true }
+          - column: "statement_imports.computed_closing_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount", pointer: true }
+          - column: "statement_rows.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "statement_rows.balance_after_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount", pointer: true }

@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
   title: Bajet API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Kontrak transport untuk web, desktop, dan mobile. P3 menambah bulan
     anggaran: RTA, assigned/activity/available, target, snooze, rollover, dan
     pos pembayaran kartu kredit. P5b menambah impor e-statement: unggah PDF,
     pekerjaan baca asinkron, review baris, dedupe, commit, dan lampiran. P6
     menambah pairing perangkat, scope token, rotasi, pencabutan, dan audit akses.
+    P8 menambah cadangan, restore CLI, ekspor CSV/JSON, dan catatan upgrade.
   license:
     name: Private
 servers:
@@ -25,6 +26,7 @@ tags:
   - name: ledger
   - name: devices
   - name: audit
+  - name: backup
 paths:
   /health:
     get:
@@ -2682,6 +2684,196 @@ paths:
                   code: file_gone
                   message: Berkas lampiran sudah tidak ada.
 
+  /api/v1/backup:
+    get:
+      tags: [backup]
+      operationId: getBackupStatus
+      summary: Status cadangan, ukuran basis data, dan daftar arsip
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Status cadangan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupStatus"
+        "403":
+          description: Bukan pemilik anggaran atau memakai token perangkat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Anggaran tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [backup]
+      operationId: postBackup
+      summary: Buat satu arsip cadangan di DATA_DIR/backups
+      security:
+        - cookieAuth: []
+      responses:
+        "201":
+          description: Arsip dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupFile"
+        "403":
+          description: Bukan pemilik anggaran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Masih ada job cadangan berjalan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                error:
+                  code: backup_running
+                  message: Masih ada cadangan yang sedang dibuat.
+  /api/v1/backup/prune:
+    post:
+      tags: [backup]
+      operationId: postBackupPrune
+      summary: Pertahankan n arsip terbaru dan hapus sisanya
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupPruneRequest"
+      responses:
+        "200":
+          description: Arsip yang dihapus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupPruneResponse"
+        "403":
+          description: Bukan pemilik anggaran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/backup/{filename}:
+    get:
+      tags: [backup]
+      operationId: getBackupFile
+      summary: Unduh satu arsip cadangan
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^bajet-backup-\\d{8}-\\d{6}\\.tar\\.gz$"
+      responses:
+        "200":
+          description: Arsip tar.gz
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Nama berkas tidak valid atau path traversal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Arsip tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [backup]
+      operationId: deleteBackupFile
+      summary: Hapus satu arsip cadangan
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^bajet-backup-\\d{8}-\\d{6}\\.tar\\.gz$"
+      responses:
+        "204":
+          description: Arsip dihapus
+        "400":
+          description: Nama berkas tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Arsip tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/export:
+    get:
+      tags: [backup]
+      operationId: getExport
+      summary: Unduh seluruh anggaran sebagai CSV (zip) atau JSON
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [csv, json]
+            default: json
+      responses:
+        "200":
+          description: Berkas ekspor
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: Token tidak punya scope budget:read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Anggaran tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Format bukan csv atau json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
 components:
   parameters:
     AccountID:
@@ -4262,3 +4454,62 @@ components:
           type: [string, "null"]
         end_month:
           type: [string, "null"]
+
+    BackupFile:
+      type: object
+      additionalProperties: false
+      required: [filename, size_bytes, created_at]
+      properties:
+        filename:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+    BackupStatus:
+      type: object
+      additionalProperties: false
+      required:
+        [database_bytes, attachment_count, attachment_bytes, schema_version, running, last_backup_at, backups]
+      properties:
+        database_bytes:
+          type: integer
+          format: int64
+        attachment_count:
+          type: integer
+          format: int64
+        attachment_bytes:
+          type: integer
+          format: int64
+        schema_version:
+          type: integer
+          format: int64
+        running:
+          type: boolean
+        last_backup_at:
+          type: string
+        backups:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupFile"
+    BackupPruneRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        keep:
+          type: integer
+          minimum: 1
+          default: 5
+    BackupPruneResponse:
+      type: object
+      additionalProperties: false
+      required: [removed, keep]
+      properties:
+        removed:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupFile"
+        keep:
+          type: integer

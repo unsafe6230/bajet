@@ -13,6 +13,7 @@ import (
 	"bajet/config"
 	"bajet/internal/bootstrap"
 	"bajet/internal/features/apitoken"
+	"bajet/internal/features/backup"
 	"bajet/internal/features/users"
 	"bajet/internal/pkg/log"
 	"bajet/internal/platform/database"
@@ -33,6 +34,7 @@ type fixture struct {
 	db        *database.DB
 	token     string
 	dataDir   string
+	backup    *backup.Service
 }
 
 func newFixtureWithImportMax(t *testing.T, seeded bool, importMax int64) fixture {
@@ -74,6 +76,11 @@ func newFixtureWithImportMax(t *testing.T, seeded bool, importMax int64) fixture
 	}
 
 	dataDir := t.TempDir()
+	backupPath := filepath.Join(dataDir, "bajet.db")
+	backupService := backup.NewService(backup.Options{
+		DB: db.DB, DBPath: backupPath, DataDir: dataDir,
+		BackupsDir: filepath.Join(dataDir, "backups"), Version: "test", Now: now,
+	})
 	cfg := config.Config{
 		App: config.AppConfig{
 			Name:    "Bajet",
@@ -92,11 +99,19 @@ func newFixtureWithImportMax(t *testing.T, seeded bool, importMax int64) fixture
 		Log:          log.NewWriter(io.Discard, "error"),
 		SessionStore: sessions,
 		Devices:      devices,
+		Backup:       backupService,
 		Readiness:    bootstrap.ReadinessChecks{Database: db.DB, Sessions: sessions},
 		Now:          now,
 	})
 	t.Cleanup(func() { _ = app.Shutdown() })
-	return fixture{validator: validator, app: app, db: db, token: token, dataDir: dataDir}
+	return fixture{
+		validator: validator,
+		app:       app,
+		db:        db,
+		token:     token,
+		dataDir:   dataDir,
+		backup:    backupService,
+	}
 }
 
 func newFixture(t *testing.T, seeded bool) fixture {

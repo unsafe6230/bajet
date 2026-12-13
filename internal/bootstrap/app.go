@@ -12,8 +12,10 @@ import (
 	"bajet/internal/features/apitoken"
 	"bajet/internal/features/audit"
 	"bajet/internal/features/auth"
+	"bajet/internal/features/backup"
 	"bajet/internal/features/budget"
 	"bajet/internal/features/categories"
+	"bajet/internal/features/export"
 	"bajet/internal/features/imports"
 	"bajet/internal/features/passkeys"
 	"bajet/internal/features/payees"
@@ -56,6 +58,7 @@ type Dependencies struct {
 	Log          *log.Logger
 	SessionStore *sessionstore.Store
 	Devices      *apitoken.Service
+	Backup       *backup.Service
 	Readiness    ReadinessChecks
 
 	// Now overrides the wall clock; nil uses the system clock. Tests pin it.
@@ -68,6 +71,7 @@ type application struct {
 	db        *sql.DB
 	sessions  *sessionstore.Store
 	devices   *apitoken.Service
+	backupSvc *backup.Service
 	now       func() time.Time
 	readiness ReadinessChecks
 	publicDir string
@@ -88,6 +92,8 @@ type application struct {
 	importRunner *imports.Service
 	deviceTokens *apitoken.Handler
 	audit        *audit.Handler
+	backup       *backup.Handler
+	exports      *export.Handler
 }
 
 // budgetScoper resolves the membership a budget route runs under.
@@ -119,6 +125,7 @@ func NewApp(dependencies Dependencies) *fiber.App {
 		db:        dependencies.Database.DB,
 		sessions:  dependencies.SessionStore,
 		devices:   dependencies.Devices,
+		backupSvc: dependencies.Backup,
 		now:       now,
 		readiness: dependencies.Readiness,
 		publicDir: "public",

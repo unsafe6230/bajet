@@ -803,6 +803,45 @@ di-resolve, dan menebak anggaran akan membocorkan relasi.
 Exit: event tetap tercatat dengan `actor_user_id`/`budget_id` NULL; login gagal
 untuk username yang ada memakai user tersebut. Tidak perlu tindakan lanjut.
 
+## P8 — operasi: backup, restore, ekspor, catatan upgrade (selesai, working tree)
+
+- CLI: `bajet backup --out <dir|file>` (VACUUM INTO + `attachments/` +
+  `manifest.json` berisi `schema_version`, `app_version`, `created_at`,
+  `counts`, sha256 per entri, `checksums_sha256`), `bajet restore --from
+  <arsip> [--data-dir] [--force]` (staging + verifikasi sha256 + swap atomik,
+  tolak skema lebih baru), `bajet export --budget <id|nama> --format csv|json
+  --out <file|->`, `bajet upgrade-notes`. `--data-dir` diterima semua
+  subperintah.
+- API/P8: `GET/POST /api/v1/backup`, `POST /api/v1/backup/prune`,
+  `GET|DELETE /api/v1/backup/:filename`, `GET /api/v1/export?format=csv|json`
+  (stream). Backup menolak job paralel dengan 409 `backup_running`; unduhan
+  hanya menerima pola nama arsip; audit `backup.created` tercatat.
+- UI: Pengaturan → Cadangan menampilkan ukuran DB, jumlah/ukuran lampiran,
+  versi skema, tombol buat cadangan (badge saat berjalan), tabel arsip
+  (unduh/hapus), input “Simpan N cadangan terakhir”, tombol ekspor CSV/JSON.
+- Dokumen: `docs/UPGRADE.md` (prosedur, tabel versi→migrasi, rollback,
+  checksums append-only), README “Backup & restore” + “Ekspor”, komentar
+  sidecar/cron di `deploy/compose.yml`, kontrak `api/openapi.yaml` 0.7.0.
+- Bukti: `just verify` exit 0; test `-race` baru: `TestCLIBackupRestoreRoundTrip`,
+  `TestRestoreRejectsCorruptChecksumWithoutPartialFiles`,
+  `TestRestoreRejectsNewerSchema`, `TestRestoreRefusesDataWithoutForce`,
+  `TestBackupWhileWritingIsConsistent`, `TestCSVHeadersAndRowCountsMatchDatabase`,
+  `TestCSVMoneyIsAlwaysDecimalString`, `TestJSONStreamsFiveThousandTransactions`,
+  `TestExportPathHasNoFloat64`, `TestBackupLifecycleMatchesSpec`,
+  `TestBackupConflictAndPathValidation`, `TestBackupPruneKeepsNewest`,
+  `TestExportMatchesSpec`.
+
+Deviation: PLAN §10 P6 (audit `backup.created`)
+Reason: slice backup baru ada di P8. Exit: sudah ditutup — HTTP backup mencatat
+`backup.created` lewat `audit.Service`; CLI `bajet backup` juga mencatat event
+yang sama (aktor sistem, `budget_id` NULL).
+
+Deviation: PILLARS §5 (SQL di luar sqlc untuk `VACUUM INTO`)
+Reason: `VACUUM INTO` bukan statement yang bisa digenerate sqlc dan memang satu-
+satunya cara snapshot konsisten saat WAL berjalan; seluruh query hitung/ekspor
+tetap lewat sqlc (`backup/sqlc`, `export/sqlc`). Exit: tidak perlu selama backup
+memakai SQLite.
+
 ## P0 — fondasi chassis SQLite + SPA (selesai, jangan diulang)
 
 - Chassis di-fork dari `oss/kinstack`; `CHASSIS_SLUG=bajet`, `CHASSIS_MODULE=bajet`,

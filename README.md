@@ -30,3 +30,53 @@ race detector, `check-sqlc`, `check-api`, `check-money`, `check-sqlite`, dan
 `api/openapi.yaml` adalah satu-satunya kontrak transport untuk web, desktop, dan
 mobile. Test di `internal/platform/httpcontract` memvalidasi request/response
 nyata terhadap spec itu.
+
+## Backup & restore
+
+Cadangan adalah satu arsip `bajet-backup-YYYYMMDD-HHMMSS.tar.gz` berisi snapshot
+SQLite (`VACUUM INTO`, aman saat server berjalan), direktori `attachments/`, dan
+`manifest.json` dengan versi skema serta sha256 setiap entri.
+
+```sh
+# server berjalan: snapshot konsisten tanpa mematikan proses
+./build/bajet backup --data-dir /data --out /data/backups
+
+# pindah ke mesin lain atau pulihkan setelah upgrade
+./build/bajet restore --from bajet-backup-20261213-040506.tar.gz --data-dir /data
+```
+
+Restore memverifikasi manifest dan semua sha256 di direktori staging, menolak
+arsip dari skema yang lebih baru, dan tidak menyentuh direktori tujuan bila
+verifikasi gagal. Tanpa `--force`, restore menolak direktori yang sudah berisi
+data.
+
+Dari UI: **Pengaturan → Cadangan** menampilkan ukuran basis data, jumlah dan
+ukuran lampiran, versi skema, daftar arsip (unduh/hapus), tombol “Buat cadangan
+sekarang”, dan pembersihan otomatis yang menyimpan N arsip terbaru.
+
+Contoh cron harian (backup lalu simpan 14 arsip terbaru):
+
+```cron
+15 2 * * * cd /srv/bajet && ./bajet backup --data-dir /data --out /data/backups && \
+  find /data/backups -name 'bajet-backup-*.tar.gz' -type f | sort | head -n -14 | xargs -r rm --
+```
+
+## Ekspor
+
+Ekspor seluruh anggaran untuk portabilitas atau analisis:
+
+```sh
+./build/bajet export --data-dir /data --budget "Rumah" --format csv --out /tmp/rumah.zip
+./build/bajet export --data-dir /data --budget "Rumah" --format json --out /tmp/rumah.json
+```
+
+CSV adalah zip berisi `accounts.csv`, `categories.csv`, `payees.csv`,
+`transactions.csv`, `splits.csv`, `assignments.csv`, `targets.csv`,
+`imports.csv`, `import_rows.csv`, dan `README.txt`. JSON adalah satu dokumen
+dengan `{version, exported_at, budget, accounts, categories, ...}`. Uang selalu
+string desimal (`"150000.00"`), tanggal `YYYY-MM-DD`, waktu RFC3339; tidak ada
+float di jalur ekspor.
+
+Dari UI, tombol **Ekspor CSV** dan **Ekspor JSON** mengunduh lewat
+`GET /api/v1/export?format=csv|json` (stream, tanpa menampung seluruh ledger di
+memori).

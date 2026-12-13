@@ -1,0 +1,5 @@
+P8 selesai di working tree, belum di-commit.
+CLI: backup (VACUUM INTO + lampiran + manifest sha256), restore (staging, verifikasi, tolak skema lebih baru, --force), export CSV zip/JSON stream, upgrade-notes; --data-dir di semua subperintah.
+API: GET/POST /api/v1/backup (409 backup_running), GET/DELETE /api/v1/backup/:filename (400 nama tidak valid, 404), POST /api/v1/backup/prune, GET /api/v1/export; audit backup.created.
+UI: Pengaturan → Cadangan (status DB/lampiran/skema, buat cadangan + badge, tabel unduh/hapus, simpan N, ekspor CSV/JSON), screenshot desktop+mobile.
+Bukti: just verify exit 0; round-trip demo 24 transaksi + 2 lampiran sha256 identik, integrity_check ok, CSV/JSON export valid, contract openapi 0.7.0.

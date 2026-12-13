@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -26,20 +27,49 @@ import (
 const healthcheckTimeout = 5 * time.Second
 
 func main() {
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
+	args := extractDataDir(os.Args[1:])
+	if len(args) > 0 {
+		switch args[0] {
 		case "healthcheck":
 			healthcheck()
 			return
 		case "user":
-			os.Exit(runUser(os.Args[2:]))
+			os.Exit(runUser(args[1:]))
 		case "demo":
-			os.Exit(runDemo(os.Args[2:], os.Stdout))
+			os.Exit(runDemo(args[1:], os.Stdout))
 		case "statement":
-			os.Exit(runStatement(os.Args[2:], os.Stdout, os.Stderr))
+			os.Exit(runStatement(args[1:], os.Stdout, os.Stderr))
+		case "backup":
+			os.Exit(runBackup(args[1:], os.Stdout))
+		case "restore":
+			os.Exit(runRestore(args[1:], os.Stdout))
+		case "export":
+			os.Exit(runExport(args[1:], os.Stdout))
+		case "upgrade-notes":
+			os.Exit(runUpgradeNotes(args[1:], os.Stdout))
 		}
 	}
 	serve()
+}
+
+// extractDataDir makes --data-dir available to every subcommand without each
+// flag set repeating it. The value wins over APP_DATA_DIR for one invocation.
+func extractDataDir(args []string) []string {
+	kept := make([]string, 0, len(args))
+	for index := 0; index < len(args); index++ {
+		value := args[index]
+		if value == "--data-dir" && index+1 < len(args) {
+			_ = os.Setenv("APP_DATA_DIR", args[index+1])
+			index++
+			continue
+		}
+		if strings.HasPrefix(value, "--data-dir=") {
+			_ = os.Setenv("APP_DATA_DIR", strings.TrimPrefix(value, "--data-dir="))
+			continue
+		}
+		kept = append(kept, value)
+	}
+	return kept
 }
 
 // runUser is the administrative CLI. It reuses the same services the HTTP

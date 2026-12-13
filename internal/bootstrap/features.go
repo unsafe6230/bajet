@@ -8,8 +8,10 @@ import (
 	"bajet/internal/features/apitoken"
 	"bajet/internal/features/audit"
 	"bajet/internal/features/auth"
+	"bajet/internal/features/backup"
 	"bajet/internal/features/budget"
 	"bajet/internal/features/categories"
+	"bajet/internal/features/export"
 	"bajet/internal/features/imports"
 	"bajet/internal/features/passkeys"
 	"bajet/internal/features/payees"
@@ -55,6 +57,20 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	if a.devices != nil {
 		a.devices.WithAudit(auditService).WithBudgets(deviceBudgetLookup{budgets: budgetService})
 	}
+	backupService := a.backupSvc
+	if backupService == nil {
+		backupService = backup.NewService(backup.Options{
+			DB:         a.db,
+			DBPath:     dependencies.Config.DB.FilePath(dependencies.Config.App.DataDir),
+			DataDir:    dependencies.Config.App.DataDir,
+			BackupsDir: dependencies.Config.App.DataDir + "/backups",
+			Version:    Version(),
+			Now:        a.now,
+			Recorder:   auditService,
+		})
+	}
+	a.backupSvc = backupService
+	exportService := export.NewService(a.db, Version(), a.now)
 
 	signer := sessionSigner{users: userService, budgets: budgetService}
 	webAuthn := newWebAuthn(dependencies)
@@ -85,6 +101,8 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 		a.deviceTokens = apitoken.NewHandler(dependencies.Devices, a.log)
 	}
 	a.audit = audit.NewHandler(auditService, a.log)
+	a.backup = backup.NewHandler(backupService, a.log)
+	a.exports = export.NewHandler(exportService, a.now, a.log)
 	a.scopes = budgetService
 	a.accounts = userService
 }
