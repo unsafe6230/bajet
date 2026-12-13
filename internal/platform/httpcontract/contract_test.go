@@ -32,9 +32,10 @@ type fixture struct {
 	app       *fiber.App
 	db        *database.DB
 	token     string
+	dataDir   string
 }
 
-func newFixture(t *testing.T, seeded bool) fixture {
+func newFixtureWithImportMax(t *testing.T, seeded bool, importMax int64) fixture {
 	t.Helper()
 	validator, err := httpcontract.Load(specPath)
 	if err != nil {
@@ -72,15 +73,17 @@ func newFixture(t *testing.T, seeded bool) fixture {
 		token = created.Token
 	}
 
+	dataDir := t.TempDir()
 	cfg := config.Config{
 		App: config.AppConfig{
 			Name:    "Bajet",
 			Env:     "test",
 			Addr:    ":0",
 			BaseURL: "http://localhost:8080",
-			DataDir: t.TempDir(),
+			DataDir: dataDir,
 		},
 		Ingest:   config.IngestConfig{MaxBytes: 16 * 1024 * 1024},
+		Import:   config.ImportConfig{MaxBytes: importMax},
 		Security: config.SecurityConfig{CookieSameSite: "Lax", SessionTimeout: time.Hour},
 	}
 	app := bootstrap.NewApp(bootstrap.Dependencies{
@@ -92,7 +95,11 @@ func newFixture(t *testing.T, seeded bool) fixture {
 		Readiness:    bootstrap.ReadinessChecks{Database: db.DB, Sessions: sessions},
 		Now:          now,
 	})
-	return fixture{validator: validator, app: app, db: db, token: token}
+	return fixture{validator: validator, app: app, db: db, token: token, dataDir: dataDir}
+}
+
+func newFixture(t *testing.T, seeded bool) fixture {
+	return newFixtureWithImportMax(t, seeded, 0)
 }
 
 type client struct {

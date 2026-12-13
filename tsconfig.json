@@ -1,1 +1,8 @@
-{ "files": [], "references": [{ "path": "./tsconfig.node.json" }, { "path": "./tsconfig.app.json" }] }
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@/*": ["./resources/js/*"] }
+  },
+  "files": [],
+  "references": [{ "path": "./tsconfig.node.json" }, { "path": "./tsconfig.app.json" }]
+}

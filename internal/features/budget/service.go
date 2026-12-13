@@ -26,6 +26,20 @@ func (s *Service) List(ctx context.Context, userID int64) ([]Budget, error) {
 	return s.repo.ListForMember(ctx, userID)
 }
 
+// DefaultScope resolves the first budget the caller belongs to. Routes that are
+// not nested under /budgets/:id (imports, attachments) use it so the same
+// budgetScope rule still applies.
+func (s *Service) DefaultScope(ctx context.Context, userID int64) (Membership, error) {
+	budgets, err := s.repo.ListForMember(ctx, userID)
+	if err != nil {
+		return Membership{}, err
+	}
+	if len(budgets) == 0 {
+		return Membership{}, ErrNotFound
+	}
+	return s.repo.Membership(ctx, budgets[0].PublicID, userID)
+}
+
 // Scope resolves the caller's membership; everything scoped by :id goes through
 // it so a non-member gets ErrNotFound, never "forbidden".
 func (s *Service) Scope(

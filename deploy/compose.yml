@@ -18,6 +18,8 @@ services:
       SECURITY_COOKIE_SECURE: "false"
       SECURITY_CSRF_ENABLED: "true"
       INGEST_MAX_BYTES: "16777216"
+      APP_IMPORT_WORKERS: "2"
+      APP_IMPORT_MAX_BYTES: "16777216"
     volumes:
       - bajet-data:/data
 

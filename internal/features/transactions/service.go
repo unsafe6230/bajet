@@ -61,10 +61,35 @@ func (s *Service) Create(
 	budgetID, userID int64,
 	request CreateRequest,
 ) (Transaction, error) {
+	return s.create(ctx, s.repo, budgetID, userID, request, "manual")
+}
+
+// CreateFromImport is Create with the import source. The import slice owns the
+// unit of work, so it passes a repository bound to its transaction instead of
+// letting each row begin its own.
+func (s *Service) CreateFromImport(
+	ctx context.Context,
+	budgetID, userID int64,
+	request CreateRequest,
+) (Transaction, error) {
+	return s.create(ctx, s.repo, budgetID, userID, request, "import")
+}
+
+func (s *Service) WithRepository(repo Repository) *Service {
+	return &Service{repo: repo, now: s.now}
+}
+
+func (s *Service) create(
+	ctx context.Context,
+	repo Repository,
+	budgetID, userID int64,
+	request CreateRequest,
+	source string,
+) (Transaction, error) {
 	if !datePattern.MatchString(request.OccurredOn) {
 		return Transaction{}, ErrInvalidDate
 	}
-	account, err := s.repo.Account(ctx, budgetID, request.AccountPublicID)
+	account, err := repo.Account(ctx, budgetID, request.AccountPublicID)
 	if err != nil {
 		return Transaction{}, ErrAccountNotFound
 	}
@@ -94,23 +119,23 @@ func (s *Service) Create(
 	if err != nil {
 		return Transaction{}, err
 	}
-	created, err := s.repo.Create(ctx, NewTransaction{
+	created, err := repo.Create(ctx, NewTransaction{
 		PublicID: id, BudgetID: budgetID, AccountID: account.ID, PayeeID: payeeID,
 		CategoryID: categoryID, OccurredOn: request.OccurredOn, Amount: amount,
-		Memo: request.Memo, State: state, Source: "manual", CreatedBy: userID,
+		Memo: request.Memo, State: state, Source: source, CreatedBy: userID,
 		Splits: splits,
 	}, s.now().UTC())
 	if err != nil {
 		return Transaction{}, err
 	}
 	if payeeID > 0 && categoryID > 0 {
-		if err := s.repo.SetPayeeLastCategory(
+		if err := repo.SetPayeeLastCategory(
 			ctx, budgetID, payeeID, categoryID, s.now().UTC(),
 		); err != nil {
 			return Transaction{}, err
 		}
 	}
-	return s.repo.Get(ctx, budgetID, created.PublicID)
+	return repo.Get(ctx, budgetID, created.PublicID)
 }
 
 func (s *Service) Update(

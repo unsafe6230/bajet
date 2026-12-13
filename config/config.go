@@ -15,6 +15,7 @@ type Config struct {
 	Log      LogConfig
 	Security SecurityConfig
 	Ingest   IngestConfig
+	Import   ImportConfig
 }
 
 // Load reads and validates every configuration section. Invalid configuration
@@ -27,6 +28,7 @@ func Load() Config {
 		&cfg.Log,
 		&cfg.Security,
 		&cfg.Ingest,
+		&cfg.Import,
 	}
 	for _, section := range sections {
 		section.Load()

@@ -532,6 +532,175 @@ tersedia lewat `-tags pdf_oxide_stub` dan mengembalikan `ErrNotInstalled`. / Exi
 kembalikan ke penamaan `pdf_oxide_installed` bila build default kelak boleh
 memakai stub.
 
+## P5b — impor e-statement end-to-end (selesai)
+
+Migrasi `202601010015_create_imports.sql` menambah `attachments`,
+`statement_imports`, dan `statement_rows`, lalu di-seal. Slice baru
+`internal/features/imports` memiliki file kanonik, query sqlc, worker, dan
+handler; jalur lama `internal/features/import/parsers` tetap murni.
+
+- Unggah: maksimal 16 MB, hanya PDF, sha256 → `DATA_DIR/attachments/<sha>.pdf`
+  idempoten, satu lampiran per budget, kata sandi PDF diperiksa sebelum pekerjaan
+  dibuat. Balasan `202 {id,status}`; pekerjaan berjalan di worker (2 default,
+  `APP_IMPORT_WORKERS`).
+- Baca: `pdfx.ExtractBytes` → deteksi bank atau bank pilihan → parser →
+  adapter `estatement` → validasi aritmetika → simpan baris (baris nol dibuang)
+  → dedupe → `needs_review`. Kode galat: `password_required`,
+  `password_incorrect`, `unknown_bank`, `ambiguous_bank`, `parse_failed`,
+  `balance_mismatch` (detail opening/closing/computed), `date_unparsable`,
+  `interrupted`. Boot menandai `parsing` lama sebagai `failed/interrupted`.
+- Dedupe: hash dalam satu impor; transaksi yang sudah ada (akun, nominal absolut,
+  ±3 hari, Dice bigram ≥ 80 persen dengan aritmetika integer, tanpa `float64` di
+  luar parser); baris impor committed lain lewat `transaction_id`.
+- Commit: satu transaksi DB, hanya `accepted` (`pending` bila diminta), memakai
+  `transactions.Service.CreateFromImport`, mengisi `statement_rows.transaction_id`,
+  membuat payee baru bila perlu, dan mencatat saldo awal akun baru lewat
+  `accounts.opening_balance_minor`. Commit kedua `409 already_committed`.
+- Lampiran: daftar, hapus satu/beberapa/semua (berkas + baris, impor
+  `attachment_id` menjadi null), unduh inline, berkas hilang atau baris lampiran
+  yang sudah dihapus `410 file_gone`.
+- UI: `/import` (tabel, unggah, polling 2 detik hanya saat parsing, ulangi,
+  hapus), `/import/:id` (ringkasan, checkbox pilih baris, review per baris,
+  pilih massal, setujui/lewati/lewati duplikat, tautan duplikat ke transaksi,
+  commit, retry kata sandi/bank), dan Pengaturan → Lampiran (ukuran total pada
+  halaman). Semua teks baru ada di `i18n/id.ts`.
+- Konfigurasi: `APP_IMPORT_WORKERS=2`, `APP_IMPORT_MAX_BYTES=16777216` di
+  `config`, `.env.example`, dan `deploy/compose.yml`; path dari `APP_DATA_DIR`.
+- `computed_closing_minor` dihitung dari opening + Σ nominal baris, bukan
+  menyalin closing; contoh respons 202/409/410 ada di OpenAPI. `tsconfig.json`
+  memuat `paths` `@/*` agar `bun test` ikut meresolusi impor yang sama dengan Vite.
+
+### Perintah dan hasil
+
+| Perintah | Hasil |
+| --- | --- |
+| `just verify` | exit 0 (race, check-api, check-money, check-sqlite, check-ui, check-icons) |
+| `go test ./internal/features/imports -race -v` | 8 test lulus: upload→review→commit BCA 104 baris, commit kedua 409, dedupe file sama, irisan committed, balance mismatch, kata sandi, recovery+retry, hapus lampiran, dua unggahan bersamaan |
+| `go test ./internal/platform/httpcontract` | kontrak 202 unggah, 422 kata sandi, 409 commit ganda, 410 berkas hilang, 404 non-anggota, 413 terlalu besar |
+| `bun test resources/js` | 21 test lulus, termasuk mapper status impor (`Sedang dibaca`, `Perlu dicek`, `Selesai`, `Gagal`) dan warna badge |
+| `sqlite3` pada data demo | 4 impor `committed`; baris `accepted=103`, `pending=200`, `skipped=113`; `attachments=1` untuk empat unggahan sha256 sama |
+| API transaksi demo | 24 → 27 setelah commit 3 baris; setelah impor penuh 104 baris total 127; unggahan berikutnya `pending=0`, `duplicates=104`, commit `imported=0`, transaksi tetap 127 |
+| `playwright-cli` | `artifacts/ui/import-before-desktop.png` (0 impor), `import-review-desktop.png`, `import-review-mobile.png` (390×844); status berubah ke `Perlu dicek` tanpa reload |
+| API manual (`curl`) | transaksi 24 → 27 setelah commit 3 baris; impor penuh 104 baris → 127; unggah ulang berkas sama `pending=0`, `duplicates=104`, commit `imported=0`, transaksi tetap 127 |
+
+### Verifikasi ulang (pass 1)
+
+Dijalankan ulang dari nol pada `APP_DATA_DIR` sementara (`/tmp/bajet-p5b`) +
+`bajet demo seed`, server `build/bajet serve`, login `demo`, berkas nyata
+`testdata/corpus/bca/1350672202Oct2026 GALERI.pdf` (bukan berkas palsu).
+
+| Langkah | Hasil |
+| --- | --- |
+| `just verify` | exit 0 |
+| `go test ./internal/features/imports -race -v` | 8/8 lulus (`TestUploadParseReviewCommit` … `TestConcurrentUploadsCreateTwoImports`) |
+| `go test ./internal/platform/httpcontract -run 'Import\|Attachment'` | 4/4 lulus (202, 422, 409, 410, 404, 413) |
+| `bun test resources/js` | 21/21 lulus termasuk `import status mapper` 2 test |
+| `rg float64 internal/features/imports` | kosong |
+| POST `/imports` | 202 `{id,status:parsing}` lalu `needs_review` (104 baris) tanpa menunggu parse |
+| PATCH semua baris `pending` → `accepted` | `accepted=103`, `skipped=1` (kembar dalam berkas), `duplicates=0` |
+| POST commit | `{imported:103,skipped:1,duplicates:0}`; transaksi `24 → 127` |
+| POST commit kedua | 409 `already_committed` |
+| Unggah ulang berkas sama | `pending=0`, `skipped=104`, `duplicates=104`; commit `imported=0`; transaksi tetap 127 |
+| `sqlite3` | `statement_imports`: `committed=2`; `statement_rows`: `accepted=103`, `skipped=105`; `duplicate_of_transaction_id` terisi `104`; `attachments=1` |
+| DELETE lampiran | 204; folder `attachments/` kosong; `GET /attachments/:id/file` 410 `file_gone`; `attachment_id` kedua impor NULL |
+| Recovery saat boot | baris `parsing` buatan → `failed/interrupted`; `POST /retry` 202 → `needs_review` (duplikat 104) |
+| Playwright | `artifacts/ui/import-before-desktop.png` (0 impor) → unggah lewat `UFileUpload` → `Perlu dicek` tanpa reload; `import-review-desktop.png`, `import-detail-{desktop,mobile}.png`, `import-review-mobile.png` (390×844) |
+| UI kata sandi salah | `UAlert` di modal: “Kata sandi PDF salah. Periksa lalu coba lagi.” (bukan toast generik) |
+| Pengaturan → Lampiran | tabel + `Total ukuran · 63.5 KB`; konfirmasi hapus semua menyebut “Hapus semua 1 lampiran (63.5 KB)?” |
+
+### Test unit (nama + angka kunci)
+
+| Test | Angka kunci |
+| --- | --- |
+| `TestUploadParseReviewCommit` | 104 baris; 3 diterima; 3 transaksi; 3 `statement_rows.transaction_id`; opening akun = opening statement |
+| `TestDedupeSameStatementAllSkipped` | `duplicates=104`, `imported=0`, jumlah transaksi tidak berubah |
+| `TestDedupeOnlyCommittedIntersection` | `duplicates=5`; sisanya tetap `pending` |
+| `TestBalanceMismatchRejectsCommit` | `error_code=balance_mismatch`; commit `ErrNotReady` (409) |
+| `TestPasswordRequiredIncorrectAndCorrect` | tanpa kata sandi `ErrPasswordRequired`; salah `ErrPasswordIncorrect`; benar `needs_review` |
+| `TestRecoveryAndRetry` | `failed/interrupted` → `retry` → `needs_review` |
+| `TestDeleteAttachmentLeavesFileGone` | berkas hilang dari disk; `FilePath` = `ErrAttachmentGone` (HTTP 410); `attachment_id` null |
+| `TestConcurrentUploadsCreateTwoImports` | 2 impor `needs_review` × 104 baris; 1 baris `attachments` untuk sha256 sama; `-race` bersih |
+
+### Temuan
+
+- Skor kemiripan dedupe semula `float64` (Dice 0..1) di
+  `internal/features/imports`, padahal batasan P5b melarang `float64` di luar
+  `internal/features/import/parsers/**`. Diubah ke persen integer
+  (`200*shared/total ≥ 80`) dengan perilaku ambang yang sama; `rg float64` di
+  slice `imports` sekarang kosong dan `just check-money` tetap hijau.
+- `just migrations-seal` (`go run ./cmd/seal`) hijau: “every migration is
+  already sealed”; checksums.tsv memuat `202601010015_create_imports.sql`.
+- Alur manual pada `APP_DATA_DIR` sementara: 4 impor `committed` (104 baris
+  masing-masing), baris `accepted=103`, `pending=200`, `skipped=113`, duplikat
+  `110`, `attachments=1` untuk empat unggahan sha256 sama, transaksi `127`.
+  Hapus satu lampiran → 204, berkas hilang dari disk, `GET /file` 410, empat
+  impor `attachment_id` NULL.
+
+### Perbaikan keterbacaan baris review (pass 2)
+
+Review visual `artifacts/ui/import-detail-desktop.png` menemukan lima cacat.
+Perbaikan hanya menyentuh jalur baca/review, bukan parser bank P5a.
+
+| Cacat | Perbaikan | Bukti |
+| --- | --- | --- |
+| Kolom `Keterangan` menampilkan dump parser (nomor kartu, nominal, enter) | `estatement.DerivePayee` membersihkan teks lalu `statement_rows.payee_text` diisi hasilnya; `description` tetap teks penuh. UI menampilkan payee satu baris + description kecil `text-muted`, dengan `UTooltip` teks penuh | `TestDerivePayee` 9 kasus; baris pertama `E-BANKING salary joni sept NI PUTU OKA PURWAS`; snapshot tidak lagi memuat nomor kartu di baris utama |
+| `Saldo` `Rp0` untuk baris tanpa saldo berjalan | Parser yang tidak memberi saldo tersimpan sebagai `NULL` (bukan `0`); UI merender `—`. Kolom `Saldo` disembunyikan bila ≥80% baris tanpa saldo, total tetap di ringkasan header (`Saldo akhir`) dengan keterangan kecil | `sqlite3`: `balance_after_minor = 0` untuk statement BCA = `0`; 66/104 baris `NULL` dan tampil `—`. Salinan fixture yang seluruh barisnya `NULL` (`104/104`) menyembunyikan kolom `Saldo` dan menampilkan keterangan `Saldo per baris tidak dicetak bank…`: `artifacts/ui/import-detail-nobalance-desktop.png` |
+| Header `BCA · BCA` | Migrasi `202601010016_add_import_account_number.sql` menyimpan `account_number`; header menampilkan nama rekening hanya bila berbeda dari bank, selain itu 4 digit terakhir nomor rekening | Header menjadi `BCA · 2202` |
+| Kolom `Duplikat` tidak terlihat | Kolom selalu ada saat `duplicate_count > 0`: `UBadge` + tautan ke transaksi, tooltip menyebut tanggal dan nominal transaksi yang dicocokkan. Badge hanya dirender pada baris yang benar-benar punya `duplicate_of_transaction_id`, baris lain sel kosong. Row API membawa `duplicate_posted_at` dan `duplicate_amount` | Unggah ulang berkas BCA: `duplicates=104`, kolom `Duplikat` tampil, tooltip `Cocok dengan transaksi 01/10/2026 · -Rp3.100.000`; impor `committed` dengan `duplicates=0` tidak menampilkan kolom itu; `artifacts/ui/import-detail-duplicates-desktop.png` |
+| Filter `Semua` ala `<select>` dan empat tombol massal | `USelectMenu` dengan `:search-input="false"`, `USwitch` `Hanya duplikat`, aksi massal dalam `UDropdownMenu` `Aksi`. Opsi `Semua` memakai nilai `all` (bukan `""`) karena `USelectMenu` tidak merender item bernilai string kosong, sehingga filter bisa dikembalikan ke semua status | Opsi terbaca `Semua/Menunggu/Disetujui/Dilewati`; memilih `Dilewati` menyisakan 100 baris `Dilewati`, memilih `Semua` mengembalikan seluruh baris; screenshot `artifacts/ui/import-detail-{desktop,mobile}.png` |
+
+Contoh `sebelum → sesudah` pada fixture BCA yang sama:
+
+| Bagian | Sebelum | Sesudah |
+| --- | --- | --- |
+| Keterangan | `TRSF E-BANKING DB 0110/FTSCY/WS95011 3100000.00 salary joni sept NI PUTU OKA PURWAS` | `E-BANKING salary joni sept NI PUTU OKA PURWAS` (+ teks penuh kecil di bawahnya) |
+| Keterangan | `KARTU DEBIT FINNFIT & LANGIT M 5260512061054720` | `KARTU DEBIT FINNFIT & LANGIT M` |
+| Saldo | `Rp0` | `—` |
+| Header | `BCA · BCA` | `BCA · 2202` |
+
+| Perintah | Hasil |
+| --- | --- |
+| `just verify` | exit 0 |
+| `go test ./internal/features/import/... -race -count=1` | hijau; `TestDerivePayee` 9 kasus termasuk kedua contoh laporan |
+| `go test ./internal/features/imports/... -race -count=1` | 8 test hijau; `TestUploadParseReviewCommit` menambah cek `payee_text` bersih, `description` penuh, `account_number` terisi, dan 0 baris `balance_after_minor = 0` |
+| `sqlite3` statement BCA | `SELECT COUNT(*) ... WHERE balance_after_minor = 0` → `0` |
+| `playwright-cli` | `artifacts/ui/import-detail-desktop.png`, `import-detail-mobile.png` (390×844), `import-detail-duplicates-desktop.png`, `import-detail-nobalance-desktop.png` |
+| `just migrations-seal` | checksums memuat `202601010016_add_import_account_number.sql` |
+| `just sqlc-generate` | query/generated SQL sinkron (`check-sqlc` hijau) |
+
+### Deviasi
+
+Deviation: Permintaan versi `api/openapi.yaml` 0.3.0 / Reason: berkas sudah
+0.4.0 setelah P3, jadi versi dinaikkan ke 0.5.0 agar tidak mundur. / Exit:
+tidak perlu.
+
+Deviation: Uji irisan dua berkas BCA berbeda / Reason: korpus BCA yang tersedia
+terbagi per bulan tanpa irisan transaksi. Uji memakai berkas BCA yang sama:
+commit 5 baris lebih dulu, lalu impor ulang; hanya 5 baris itu yang ditandai
+duplikat dan sisanya tetap pending. / Exit: tambahkan dua fixture BCA yang
+periodenya beririsan, lalu ganti uji.
+
+Deviation: `UFileUpload` disimpan sebagai satu `File` (bukan `File[]`) /
+Reason: komponen Nuxt UI 4 mengetik `modelValue` sebagai `File | File[]`;
+mode satu berkas adalah kasus produk. / Exit: ubah ke larik bila unggah banyak
+berkas dibutuhkan.
+
+Deviation: `DELETE /api/v1/imports/:id` menghapus baris review bersama impor /
+Reason: “baris tetap” dibaca sebagai transaksi ledger hasil commit yang tidak
+ikut terhapus; `statement_rows.import_id` NOT NULL sehingga baris review tidak
+bisa hidup tanpa induknya, dan produk menyebut hal ini di dialog hapus. /
+Exit: pindahkan impor ke soft delete bila baris review harus diarsipkan.
+
+Deviation: saran kategori “aturan payees” / Reason: tabel `payees` di repo ini
+hanya punya `last_category_id` (riwayat), tidak ada kolom kategori default
+tersendiri; saran memakai kolom itu lalu jatuh ke null. / Exit: tambahkan kolom
+default bila aturan berbeda dari riwayat dibutuhkan.
+
+Deviation: saldo awal impor / Reason: repo tidak punya mekanisme
+`starting_balance` transaksi; yang ada adalah `accounts.opening_balance_minor`.
+Commit menulis kolom itu (hanya bila akun masih 0 dan belum punya transaksi)
+di dalam transaksi DB yang sama. / Exit: tidak perlu.
+
 ## P0 — fondasi chassis SQLite + SPA (selesai, jangan diulang)
 
 - Chassis di-fork dari `oss/kinstack`; `CHASSIS_SLUG=bajet`, `CHASSIS_MODULE=bajet`,

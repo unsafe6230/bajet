@@ -1,0 +1,5 @@
+P5b selesai di working tree, belum di-commit.
+Alur: unggah PDF → worker 2 → parser bank → validasi → dedupe → review → commit satu transaksi DB → transaksi ledger + lampiran.
+Bukti (pass 1, data dir bersih): `just verify` exit 0; `go test ./internal/features/imports -race -v` 8/8; kontrak HTTP 202/409/410/413/422/404 4/4; transaksi 24→127 setelah 103 baris diterima; unggahan ulang pending=0, duplicates=104, imported=0, transaksi tetap 127; sqlite committed=2, accepted=103, skipped=105, attachments=1.
+UI: `/import`, `/import/:id`, Pengaturan → Lampiran; screenshot artifacts/ui/import-{before-desktop,review-desktop,detail-desktop,detail-mobile,review-mobile}.png; kata sandi salah tampil sebagai UAlert, bukan toast generik.
+Deviasi: openapi 0.5.0 (bukan 0.3.0), uji irisan memakai berkas BCA sama dengan commit sebagian, UFileUpload satu berkas.

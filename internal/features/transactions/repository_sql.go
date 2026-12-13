@@ -13,11 +13,34 @@ import (
 
 type SQLRepository struct {
 	db      *sql.DB
+	tx      *sql.Tx
 	queries *transactionssqlc.Queries
 }
 
 func NewSQLRepository(db *sql.DB) *SQLRepository {
 	return &SQLRepository{db: db, queries: transactionssqlc.New(db)}
+}
+
+// NewSQLRepositoryWithTx binds a repository to a caller-owned transaction so a
+// batch (import commit) is atomic while still going through the service.
+func NewSQLRepositoryWithTx(db *sql.DB, tx *sql.Tx) *SQLRepository {
+	return &SQLRepository{db: db, tx: tx, queries: transactionssqlc.New(tx)}
+}
+
+func (r *SQLRepository) unit(ctx context.Context) (
+	*transactionssqlc.Queries,
+	func() error,
+	func(),
+	error,
+) {
+	if r.tx != nil {
+		return r.queries, func() error { return nil }, func() {}, nil
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return r.queries.WithTx(tx), tx.Commit, func() { _ = tx.Rollback() }, nil
 }
 
 func (r *SQLRepository) List(
@@ -92,12 +115,11 @@ func (r *SQLRepository) Create(
 	input NewTransaction,
 	at time.Time,
 ) (Transaction, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	queries, commit, rollback, err := r.unit(ctx)
 	if err != nil {
 		return Transaction{}, err
 	}
-	defer func() { _ = tx.Rollback() }()
-	queries := r.queries.WithTx(tx)
+	defer rollback()
 	row, err := queries.CreateTransaction(ctx, transactionssqlc.CreateTransactionParams{
 		PublicID: input.PublicID, BudgetID: input.BudgetID, AccountID: input.AccountID,
 		PayeeID: nullInt(input.PayeeID), CategoryID: nullInt(input.CategoryID),
@@ -113,7 +135,7 @@ func (r *SQLRepository) Create(
 	if err := insertSplits(ctx, queries, input.BudgetID, row.ID, input.Splits, at); err != nil {
 		return Transaction{}, err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commit(); err != nil {
 		return Transaction{}, err
 	}
 	return Transaction{ID: row.ID, PublicID: row.PublicID}, nil
@@ -129,12 +151,11 @@ func (r *SQLRepository) Update(
 	if err != nil {
 		return Transaction{}, err
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
+	queries, commit, rollback, err := r.unit(ctx)
 	if err != nil {
 		return Transaction{}, err
 	}
-	defer func() { _ = tx.Rollback() }()
-	queries := r.queries.WithTx(tx)
+	defer rollback()
 	affected, err := queries.UpdateTransaction(ctx, transactionssqlc.UpdateTransactionParams{
 		AccountID: input.AccountID, PayeeID: nullInt(input.PayeeID),
 		CategoryID: nullInt(input.CategoryID), OccurredOn: input.OccurredOn,
@@ -155,7 +176,7 @@ func (r *SQLRepository) Update(
 			return Transaction{}, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commit(); err != nil {
 		return Transaction{}, err
 	}
 	return Transaction{ID: existing.ID, PublicID: existing.PublicID}, nil
@@ -188,12 +209,11 @@ func (r *SQLRepository) TransferCreate(
 	input TransferInput,
 	at time.Time,
 ) ([]Transaction, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	queries, commit, rollback, err := r.unit(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = tx.Rollback() }()
-	queries := r.queries.WithTx(tx)
+	defer rollback()
 	amounts := []money.Amount{input.Amount.Neg(), input.Amount}
 	accounts := []int64{input.FromAccountID, input.ToAccountID}
 	for index, publicID := range input.PublicIDs {
@@ -212,7 +232,7 @@ func (r *SQLRepository) TransferCreate(
 			return nil, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commit(); err != nil {
 		return nil, err
 	}
 	return r.TransferRows(ctx, input.BudgetID, input.GroupID)

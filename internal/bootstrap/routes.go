@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"bajet/internal/features/budget"
 	"bajet/internal/platform/access"
 	"bajet/internal/platform/csrf"
 	"bajet/internal/platform/httperror"
@@ -81,6 +82,7 @@ func (a *application) register(app *fiber.App) {
 	api.Put("/budgets/:id/targets/:categoryID", a.budgetScope, a.budget.PutTarget)
 	api.Delete("/budgets/:id/targets/:categoryID", a.budgetScope, a.budget.DeleteTarget)
 	registerLedger(api, a)
+	registerImports(api, a)
 
 	api.Get("/budgets/:id/members", a.budgetScope, a.budget.ListMembers)
 	api.Post("/budgets/:id/members", a.budgetScope, a.budget.AddMember)
@@ -132,6 +134,46 @@ func registerLedger(api fiber.Router, a *application) {
 	api.Patch("/budgets/:id/schedules/:scheduleID", a.budgetScope, a.schedules.Update)
 	api.Delete("/budgets/:id/schedules/:scheduleID", a.budgetScope, a.schedules.Delete)
 	api.Post("/budgets/:id/schedules/:scheduleID/post", a.budgetScope, a.schedules.Post)
+}
+
+func registerImports(api fiber.Router, a *application) {
+	api.Post("/imports", a.importScope, a.imports.Upload)
+	api.Get("/imports", a.importScope, a.imports.List)
+	api.Get("/imports/:id", a.importScope, a.imports.Get)
+	api.Delete("/imports/:id", a.importScope, a.imports.Delete)
+	api.Get("/imports/:id/rows", a.importScope, a.imports.Rows)
+	api.Patch("/imports/:id/rows", a.importScope, a.imports.UpdateRows)
+	api.Post("/imports/:id/commit", a.importScope, a.imports.Commit)
+	api.Post("/imports/:id/retry", a.importScope, a.imports.Retry)
+	api.Get("/attachments", a.importScope, a.imports.Attachments)
+	api.Delete("/attachments", a.importScope, a.imports.DeleteAttachments)
+	api.Get("/attachments/:id/file", a.importScope, a.imports.File)
+	api.Delete("/attachments/:id", a.importScope, a.imports.DeleteAttachment)
+}
+
+// importScope resolves the default budget for routes that are not nested under
+// /budgets/:id. A caller without a budget gets the same 404 as a non-member.
+func (a *application) importScope(c fiber.Ctx) error {
+	principal, ok := access.From(c)
+	if !ok {
+		return httperror.Write(c, fiber.StatusUnauthorized, "unauthorized", "Sesi tidak ditemukan.")
+	}
+	identity, _ := readIdentity(c)
+	var membership budget.Membership
+	var err error
+	if identity.BudgetPublicID != "" {
+		membership, err = a.scopes.Scope(c.Context(), identity.BudgetPublicID, principal.UserID)
+	} else {
+		membership, err = a.scopes.DefaultScope(c.Context(), principal.UserID)
+	}
+	if err != nil {
+		return httperror.Write(c, fiber.StatusNotFound, "not_found", "Anggaran tidak ditemukan.")
+	}
+	principal.BudgetID = membership.ID
+	principal.BudgetPublicID = membership.PublicID
+	principal.BudgetRole = access.BudgetRole(membership.Role)
+	access.Set(c, principal)
+	return c.Next()
 }
 
 // budgetScope resolves membership once per budget route and attaches the tenant

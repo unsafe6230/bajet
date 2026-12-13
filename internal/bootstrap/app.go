@@ -13,6 +13,7 @@ import (
 	"bajet/internal/features/auth"
 	"bajet/internal/features/budget"
 	"bajet/internal/features/categories"
+	"bajet/internal/features/imports"
 	"bajet/internal/features/passkeys"
 	"bajet/internal/features/payees"
 	"bajet/internal/features/schedules"
@@ -82,12 +83,26 @@ type application struct {
 	payees       *payees.Handler
 	transactions *transactions.Handler
 	schedules    *schedules.Handler
+	imports      *imports.Handler
+	importRunner *imports.Service
 	deviceTokens *apitoken.Handler
 }
 
 // budgetScoper resolves the membership a budget route runs under.
 type budgetScoper interface {
 	Scope(ctx context.Context, budgetPublicID string, userID int64) (budget.Membership, error)
+	DefaultScope(ctx context.Context, userID int64) (budget.Membership, error)
+}
+
+func bodyLimit(cfg config.Config) int64 {
+	limit := cfg.Ingest.MaxBytes
+	if cfg.Import.MaxBytes > limit {
+		limit = cfg.Import.MaxBytes
+	}
+	if limit < 1 {
+		return 16 * 1024 * 1024
+	}
+	return limit
 }
 
 // NewApp composes the HTTP surface. The caller owns closing the database.
@@ -109,9 +124,15 @@ func NewApp(dependencies Dependencies) *fiber.App {
 	app.buildFeatures(dependencies)
 	fiberApp := fiber.New(fiber.Config{
 		AppName:      dependencies.Config.App.Name,
-		BodyLimit:    int(dependencies.Config.Ingest.MaxBytes),
+		BodyLimit:    int(bodyLimit(dependencies.Config)),
 		ErrorHandler: handleError,
 	})
 	app.register(fiberApp)
+	fiberApp.Hooks().OnPostShutdown(func(error) error {
+		if app.importRunner != nil {
+			app.importRunner.Close()
+		}
+		return nil
+	})
 	return fiberApp
 }

@@ -363,6 +363,21 @@ func readInfo(data []byte) Info {
 	return info
 }
 
+// CheckPassword authenticates a document without extracting it. Upload uses it
+// so a wrong or missing password is a 422 before a job starts, while a document
+// that opens cleanly still parses in the background.
+func CheckPassword(data []byte, password string) error {
+	if len(data) == 0 {
+		return errors.New("pdfx: pdf is empty")
+	}
+	doc, err := pdfoxide.OpenFromBytes(data)
+	if err != nil {
+		return fmt.Errorf("pdfx: open: %w", err)
+	}
+	defer func() { _ = doc.Close() }()
+	return authenticate(doc, password)
+}
+
 // open reads a file and authenticates it the same way an upload is opened, so
 // a path-based caller and the service cannot disagree about encrypted files.
 func open(path, password string) (*pdfoxide.PdfDocument, error) {

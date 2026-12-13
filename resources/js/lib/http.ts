@@ -69,3 +69,14 @@ export async function requestJson<T>(path: string, schema: z.ZodType<T>, options
   }
   return schema.parse(payload);
 }
+
+/** Multipart request for uploads; JSON requests still use requestJson. */
+export async function requestMultipart<T>(path: string, schema: z.ZodType<T>, form: FormData): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json", ...csrfHeaders() };
+  const response = await fetch(path, { method: "POST", headers, body: form, credentials: "same-origin" });
+  const payload = await parsePayload(response);
+  if (!response.ok) {
+    throw failure(response.status, payload);
+  }
+  return schema.parse(payload);
+}

@@ -104,3 +104,27 @@ func (c IngestConfig) Validate() error {
 	}
 	return nil
 }
+
+type ImportConfig struct {
+	Workers  int
+	MaxBytes int64
+}
+
+func (c *ImportConfig) Load() {
+	c.Workers = assert.OK(envInt("APP_IMPORT_WORKERS", 2))
+	c.MaxBytes = int64(assert.OK(envInt("APP_IMPORT_MAX_BYTES", 16*1024*1024)))
+}
+
+func (c ImportConfig) Validate() error {
+	if c.Workers < 1 || c.Workers > 16 {
+		return fmt.Errorf("APP_IMPORT_WORKERS must be between 1 and 16")
+	}
+	if c.MaxBytes < 1 {
+		return fmt.Errorf("APP_IMPORT_MAX_BYTES must be positive")
+	}
+	const hardCeiling = 64 * 1024 * 1024
+	if c.MaxBytes > hardCeiling {
+		return fmt.Errorf("APP_IMPORT_MAX_BYTES must not exceed %d", hardCeiling)
+	}
+	return nil
+}

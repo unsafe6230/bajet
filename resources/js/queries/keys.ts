@@ -21,6 +21,10 @@ export const keys = {
   targets: (budgetId: string) => ["targets", budgetId] as const,
   members: (budgetId: string) => ["members", budgetId] as const,
   devices: ["devices"] as const,
+  imports: (budgetId: string, page = 1) => ["imports", budgetId, page] as const,
+  import: (budgetId: string, id: string) => ["import", budgetId, id] as const,
+  importRows: (budgetId: string, id: string, filters: object = {}) => ["import-rows", budgetId, id, filters] as const,
+  attachments: (budgetId: string, page = 1) => ["attachments", budgetId, page] as const,
 };
 
 /** Assign, move, snooze, and target edits all change the month view. */

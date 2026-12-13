@@ -75,6 +75,9 @@ func ExtractBytes([]byte, string, float64) (*Extraction, error) {
 	return nil, ErrNotInstalled
 }
 
+// CheckPassword cannot authenticate without the native reader.
+func CheckPassword([]byte, string) error { return ErrNotInstalled }
+
 // FirstPageText returns nothing, because extraction failed.
 func FirstPageText(*Result) string { return "" }
 

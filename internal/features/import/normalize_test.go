@@ -212,3 +212,64 @@ func TestStatementJSONUsesMoneyStrings(t *testing.T) {
 		}
 	}
 }
+
+func TestDerivePayee(t *testing.T) {
+	cases := []struct {
+		name        string
+		description string
+		want        string
+	}{
+		{
+			name:        "transfer bank drops codes nominal and account code",
+			description: "TRSF\nE-BANKING\nDB 0110/FTSCY/WS95011\n3100000.00\nsalary\njoni\nsept",
+			want:        "E-BANKING salary joni sept",
+		},
+		{
+			name:        "card number at the end is dropped",
+			description: "KARTU DEBIT FINNFIT & LANGIT M 5260512061054720",
+			want:        "KARTU DEBIT FINNFIT & LANGIT M",
+		},
+		{
+			name:        "card number glued to the last word is dropped",
+			description: "KARTU\nDEBIT IBC\nDENPASAR\nM5260512061054720",
+			want:        "KARTU DEBIT IBC DENPASAR M",
+		},
+		{
+			name:        "plain payee is unchanged and keeps case",
+			description: "kopi kenangan",
+			want:        "kopi kenangan",
+		},
+		{
+			name:        "whole description stays when it is only a code",
+			description: "TRSF",
+			want:        "TRSF",
+		},
+		{
+			name:        "nominal only has no payee",
+			description: "3100000.00",
+			want:        "",
+		},
+		{
+			name:        "short number is kept as part of the address",
+			description: "DB DEBIT DOMESTIK TRN DEBIT DOM 009 NIRMALA MAS UBUD M",
+			want:        "DEBIT DOMESTIK TRN DEBIT DOM 009 NIRMALA MAS UBUD M",
+		},
+		{
+			name:        "long account number in a word is dropped",
+			description: "TRANSFER KE 1234567890 BUDI",
+			want:        "TRANSFER KE BUDI",
+		},
+		{
+			name:        "seventy characters are cut at a word boundary",
+			description: "PEMBAYARAN KARTU KREDIT TAGIHAN BULAN OKTOBER 2026 UNTUK BELANJA ONLINE TOKO MAJU JAYA",
+			want:        "PEMBAYARAN KARTU KREDIT TAGIHAN BULAN OKTOBER UNTUK BELANJA",
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if got := DerivePayee(test.description); got != test.want {
+				t.Errorf("DerivePayee(%q) = %q, want %q", test.description, got, test.want)
+			}
+		})
+	}
+}

@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Bajet API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Kontrak transport untuk web, desktop, dan mobile. P3 menambah bulan
     anggaran: RTA, assigned/activity/available, target, snooze, rollover, dan
-    pos pembayaran kartu kredit.
+    pos pembayaran kartu kredit. P5b menambah impor e-statement: unggah PDF,
+    pekerjaan baca asinkron, review baris, dedupe, commit, dan lampiran.
   license:
     name: Private
 servers:
@@ -13,6 +14,7 @@ servers:
     description: Local development
 tags:
   - name: system
+  - name: imports
   - name: setup
   - name: auth
   - name: account
@@ -2089,6 +2091,410 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/imports:
+    post:
+      tags: [imports]
+      operationId: postImport
+      summary: Unggah PDF e-statement
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, account_id]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                account_id:
+                  type: string
+                  minLength: 1
+                password:
+                  type: string
+      responses:
+        "202":
+          description: Impor diterima dan sedang dibaca
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportUpload"
+              example:
+                id: imp_01J8Z3K4M5N6P7Q8R9S0T1V2W3
+                status: parsing
+        "400":
+          description: Bukan PDF
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Tidak ada anggaran untuk pengguna
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: Berkas terlalu besar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Kata sandi salah atau rekening tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags: [imports]
+      operationId: listImports
+      summary: Daftar impor
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [parsing, needs_review, committed, failed]
+        - $ref: "#/components/parameters/PageNumber"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Halaman impor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportList"
+        "404":
+          description: Tidak ada anggaran untuk pengguna
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/imports/{id}:
+    get:
+      tags: [imports]
+      operationId: getImport
+      summary: Ringkasan satu impor
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ImportID"
+      responses:
+        "200":
+          description: Ringkasan impor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+        "404":
+          description: Impor tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [imports]
+      operationId: deleteImport
+      summary: Hapus impor dan lampiran, transaksi hasil commit tetap ada
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ImportID"
+      responses:
+        "204":
+          description: Impor dihapus
+        "404":
+          description: Impor tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/imports/{id}/rows:
+    get:
+      tags: [imports]
+      operationId: listImportRows
+      summary: Baris review satu impor
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ImportID"
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, accepted, skipped]
+        - name: duplicate
+          in: query
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/PageNumber"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Halaman baris
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportRowList"
+        "404":
+          description: Impor tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags: [imports]
+      operationId: updateImportRows
+      summary: Ubah status atau pos baris
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ImportID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportRowsUpdate"
+      responses:
+        "200":
+          description: Ringkasan impor setelah perubahan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+        "404":
+          description: Impor tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Impor sudah selesai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Baris atau pos tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/imports/{id}/commit:
+    post:
+      tags: [imports]
+      operationId: commitImport
+      summary: Simpan baris accepted menjadi transaksi
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ImportID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportCommitRequest"
+      responses:
+        "200":
+          description: Transaksi dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportCommitResult"
+        "404":
+          description: Impor tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Impor sudah selesai atau belum siap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                error:
+                  code: already_committed
+                  message: Impor sudah diselesaikan.
+        "422":
+          description: Impor tidak bisa diselesaikan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/imports/{id}/retry:
+    post:
+      tags: [imports]
+      operationId: retryImport
+      summary: Ulangi baca impor yang gagal
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ImportID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportRetryRequest"
+      responses:
+        "202":
+          description: Impor dibaca ulang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportUpload"
+        "404":
+          description: Impor tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Impor bukan status gagal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Bank atau data tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/attachments:
+    get:
+      tags: [imports]
+      operationId: listAttachments
+      summary: Daftar lampiran PDF
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageNumber"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Halaman lampiran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentList"
+        "404":
+          description: Tidak ada anggaran untuk pengguna
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [imports]
+      operationId: deleteAttachments
+      summary: Hapus beberapa atau semua lampiran
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: ids
+          in: query
+          description: Daftar public_id dipisah koma
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                all:
+                  type: boolean
+      responses:
+        "204":
+          description: Lampiran dihapus
+        "404":
+          description: Lampiran tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Permintaan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/attachments/{id}:
+    delete:
+      tags: [imports]
+      operationId: deleteAttachment
+      summary: Hapus satu lampiran
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AttachmentID"
+      responses:
+        "204":
+          description: Lampiran dihapus
+        "404":
+          description: Lampiran tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/attachments/{id}/file:
+    get:
+      tags: [imports]
+      operationId: getAttachmentFile
+      summary: Unduh PDF lampiran secara inline
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AttachmentID"
+      responses:
+        "200":
+          description: Isi PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Lampiran tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: Berkas sudah tidak ada di disk
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                error:
+                  code: file_gone
+                  message: Berkas lampiran sudah tidak ada.
+
 components:
   parameters:
     AccountID:
@@ -2147,6 +2553,33 @@ components:
       schema:
         type: string
         minLength: 1
+    ImportID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    AttachmentID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    PageNumber:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+    PerPage:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
     UserPublicID:
       name: public_id
       in: path
@@ -2163,6 +2596,225 @@ components:
       type: http
       scheme: bearer
   schemas:
+    ImportUpload:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [parsing, needs_review, committed, failed]
+    ImportCounts:
+      type: object
+      additionalProperties: false
+      required: [pending, accepted, skipped, duplicates, null_balance, total]
+      properties:
+        pending:
+          type: integer
+          minimum: 0
+        accepted:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+        duplicates:
+          type: integer
+          minimum: 0
+        null_balance:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+    Import:
+      type: object
+      additionalProperties: false
+      required: [public_id, account_public_id, account_name, bank, account_number, status, error_code, error_detail, password_used, period_start, period_end, opening, closing, computed_closing, difference, row_count, counts, created_at, updated_at]
+      properties:
+        public_id:
+          type: string
+        account_public_id:
+          type: [string, "null"]
+        account_name:
+          type: [string, "null"]
+        bank:
+          type: [string, "null"]
+        account_number:
+          type: [string, "null"]
+        status:
+          type: string
+          enum: [parsing, needs_review, committed, failed]
+        error_code:
+          type: [string, "null"]
+        error_detail:
+          type: [string, "null"]
+        password_used:
+          type: boolean
+        period_start:
+          type: [string, "null"]
+        period_end:
+          type: [string, "null"]
+        opening:
+          type: [string, "null"]
+          pattern: "^-?\\d+\\.\\d{2}$"
+        closing:
+          type: [string, "null"]
+          pattern: "^-?\\d+\\.\\d{2}$"
+        computed_closing:
+          type: [string, "null"]
+          pattern: "^-?\\d+\\.\\d{2}$"
+        difference:
+          type: [string, "null"]
+          pattern: "^-?\\d+\\.\\d{2}$"
+        row_count:
+          type: integer
+          minimum: 0
+        counts:
+          $ref: "#/components/schemas/ImportCounts"
+        created_at:
+          type: string
+        updated_at:
+          type: string
+    ImportList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Import"
+        page:
+          $ref: "#/components/schemas/Page"
+    ImportRow:
+      type: object
+      additionalProperties: false
+      required: [line_no, posted_at, payee, description, amount, balance_after, suggested_category_id, category_id, status, duplicate_of_transaction_id, duplicate_posted_at, duplicate_amount, transaction_id]
+      properties:
+        line_no:
+          type: integer
+          minimum: 1
+        posted_at:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        payee:
+          type: string
+        description:
+          type: string
+        amount:
+          $ref: "#/components/schemas/Money"
+        balance_after:
+          type: [string, "null"]
+          pattern: "^-?\\d+\\.\\d{2}$"
+        suggested_category_id:
+          type: [string, "null"]
+        category_id:
+          type: [string, "null"]
+        status:
+          type: string
+          enum: [pending, accepted, skipped]
+        duplicate_of_transaction_id:
+          type: [string, "null"]
+        duplicate_posted_at:
+          type: [string, "null"]
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        duplicate_amount:
+          type: [string, "null"]
+          pattern: "^-?\\d+\\.\\d{2}$"
+        transaction_id:
+          type: [string, "null"]
+    ImportRowList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportRow"
+        page:
+          $ref: "#/components/schemas/Page"
+    ImportRowsUpdate:
+      type: object
+      additionalProperties: false
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [line_no, status]
+            properties:
+              line_no:
+                type: integer
+                minimum: 1
+              status:
+                type: string
+                enum: [pending, accepted, skipped]
+              category_id:
+                type: [string, "null"]
+    ImportCommitRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        commit_pending:
+          type: boolean
+    ImportCommitResult:
+      type: object
+      additionalProperties: false
+      required: [imported, skipped, duplicates]
+      properties:
+        imported:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+        duplicates:
+          type: integer
+          minimum: 0
+    ImportRetryRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        bank:
+          type: string
+        password:
+          type: string
+    Attachment:
+      type: object
+      additionalProperties: false
+      required: [public_id, filename, content_type, byte_size, sha256, created_at]
+      properties:
+        public_id:
+          type: string
+        filename:
+          type: string
+        content_type:
+          type: string
+        byte_size:
+          type: integer
+          minimum: 0
+        sha256:
+          type: string
+        created_at:
+          type: string
+    AttachmentList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attachment"
+        page:
+          $ref: "#/components/schemas/Page"
     Money:
       type: string
       pattern: "^-?\\d+\\.\\d{2}$"

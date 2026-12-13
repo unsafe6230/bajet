@@ -9,6 +9,7 @@ import (
 	"bajet/internal/features/auth"
 	"bajet/internal/features/budget"
 	"bajet/internal/features/categories"
+	"bajet/internal/features/imports"
 	"bajet/internal/features/passkeys"
 	"bajet/internal/features/payees"
 	"bajet/internal/features/schedules"
@@ -34,6 +35,18 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	payeeService := payees.NewService(payees.NewSQLRepository(a.db), a.now)
 	transactionService := transactions.NewService(transactions.NewSQLRepository(a.db), a.now)
 	scheduleService := schedules.NewService(schedules.NewSQLRepository(a.db), a.now)
+	importService := imports.NewService(
+		imports.NewSQLRepository(a.db),
+		a.db,
+		transactionService,
+		imports.Options{
+			DataDir:  dependencies.Config.App.DataDir,
+			MaxBytes: dependencies.Config.Import.MaxBytes,
+			Workers:  dependencies.Config.Import.Workers,
+		},
+		a.log,
+		a.now,
+	)
 
 	signer := sessionSigner{users: userService, budgets: budgetService}
 	webAuthn := newWebAuthn(dependencies)
@@ -58,6 +71,8 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	a.payees = payees.NewHandler(payeeService, a.log)
 	a.transactions = transactions.NewHandler(transactionService, a.log)
 	a.schedules = schedules.NewHandler(scheduleService, a.log)
+	a.imports = imports.NewHandler(importService, a.log)
+	a.importRunner = importService
 	if dependencies.Devices != nil {
 		a.deviceTokens = apitoken.NewHandler(dependencies.Devices, a.log)
 	}

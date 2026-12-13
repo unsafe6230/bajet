@@ -153,3 +153,31 @@ sql:
             go_type: { import: "bajet/internal/platform/money", type: "Amount" }
           - column: "transactions.amount_minor"
             go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/imports/queries.sql
+    gen:
+      go:
+        package: importssqlc
+        out: internal/features/imports/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+        overrides:
+          - column: "statement_rows.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "statement_rows.balance_after_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount", pointer: true }
+          - column: "statement_imports.opening_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount", pointer: true }
+          - column: "statement_imports.closing_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount", pointer: true }
+          - column: "statement_imports.computed_closing_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount", pointer: true }
+          - column: "accounts.opening_balance_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "transactions.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "attachments.byte_size"
+            go_type: int64

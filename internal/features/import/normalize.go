@@ -127,6 +127,117 @@ func (s Statement) Validate() error {
 	return nil
 }
 
+// PayeeTextLimit caps the derived payee so a review row stays one line.
+const PayeeTextLimit = 60
+
+var payeeNoise = map[string]bool{
+	"TRSF":  true,
+	"DB":    true,
+	"FTSCY": true,
+}
+
+// DerivePayee shortens a bank description into a review payee. Banks print the
+// card or account number and the nominal inside the description; those are not
+// part of who was paid, so they are dropped. Letter case is left exactly as the
+// bank printed it: a title-cased payee would be a different string to match.
+func DerivePayee(description string) string {
+	tokens := strings.Fields(strings.TrimSpace(description))
+	kept := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		if cleaned := cleanPayeeToken(token); cleaned != "" {
+			kept = append(kept, cleaned)
+		}
+	}
+	if len(kept) == 0 {
+		if len(tokens) == 1 && isPayeeCode(tokens[0]) {
+			return truncatePayee(tokens[0])
+		}
+		return ""
+	}
+	return truncatePayee(strings.Join(kept, " "))
+}
+
+func cleanPayeeToken(token string) string {
+	if strings.Contains(token, "/") {
+		parts := strings.Split(token, "/")
+		kept := make([]string, 0, len(parts))
+		for _, part := range parts {
+			if cleaned := cleanPayeeToken(part); cleaned != "" {
+				kept = append(kept, cleaned)
+			}
+		}
+		return strings.Join(kept, "/")
+	}
+	if isPayeeNumber(token) || isPayeeCode(token) {
+		return ""
+	}
+	return strings.Trim(stripLongDigits(token), ".,-/")
+}
+
+func isPayeeNumber(token string) bool {
+	digits := 0
+	separator := false
+	for _, char := range token {
+		switch {
+		case char >= '0' && char <= '9':
+			digits++
+		case char == '.' || char == ',':
+			separator = true
+		default:
+			return false
+		}
+	}
+	return digits > 0 && (separator || digits >= 4)
+}
+
+func isPayeeCode(token string) bool {
+	if payeeNoise[token] {
+		return true
+	}
+	if !strings.HasPrefix(token, "WS") || len(token) <= 2 {
+		return false
+	}
+	for _, char := range token[2:] {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func stripLongDigits(token string) string {
+	kept := make([]rune, 0, len(token))
+	run := make([]rune, 0, 8)
+	flush := func() {
+		if len(run) < 4 {
+			kept = append(kept, run...)
+		}
+		run = run[:0]
+	}
+	for _, char := range token {
+		if char >= '0' && char <= '9' {
+			run = append(run, char)
+			continue
+		}
+		flush()
+		kept = append(kept, char)
+	}
+	flush()
+	return string(kept)
+}
+
+func truncatePayee(text string) string {
+	runes := []rune(text)
+	if len(runes) <= PayeeTextLimit {
+		return text
+	}
+	cut := string(runes[:PayeeTextLimit])
+	if index := strings.LastIndex(cut, " "); index > 0 {
+		cut = cut[:index]
+	}
+	return strings.TrimSpace(cut)
+}
+
 // MinorFromFloat converts a legacy parser float to minor units through decimal
 // text. int64(v*100) is not used: 0.1+0.2 is 0.30000000000000004, and the
 // truncation that follows loses a cent.

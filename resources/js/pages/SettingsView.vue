@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import AttachmentsSection from "@/components/settings/AttachmentsSection.vue";
 import CategoriesSection from "@/components/settings/CategoriesSection.vue";
 import DevicesSection from "@/components/settings/DevicesSection.vue";
 import MembersSection from "@/components/settings/MembersSection.vue";
@@ -23,6 +24,7 @@ const tabItems = computed(() => [
   { label: t("settings.targets"), icon: icons.target, to: "/settings/targets" },
   { label: t("settings.members"), icon: icons.user, to: "/settings/members" },
   { label: t("settings.devices"), icon: icons.device, to: "/settings/devices" },
+  { label: t("settings.attachments"), icon: icons.import, to: "/settings/attachments" },
   { label: t("settings.backup"), icon: icons.backup, to: "/settings/backup" },
   { label: t("settings.preferences"), icon: icons.preferences, to: "/settings/preferences" },
 ]);
@@ -111,6 +113,7 @@ async function exportCsv(): Promise<void> {
         <TargetsSection v-else-if="props.tab === 'targets'" />
         <MembersSection v-else-if="props.tab === 'members'" />
         <DevicesSection v-else-if="props.tab === 'devices'" />
+        <AttachmentsSection v-else-if="props.tab === 'attachments'" />
 
         <UCard v-else-if="props.tab === 'backup'">
           <template #header>
