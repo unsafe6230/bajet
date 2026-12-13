@@ -9,12 +9,14 @@ RUN bun install --frozen-lockfile
 COPY . .
 RUN bun run build
 
-# Build the Go binaries.
+# Build the Go binaries with cgo enabled for the native PDF reader.
 FROM golang:1.27-bookworm AS builder
 
 WORKDIR /src
 
-ARG VERSION=dev
+ARG VERSION=1.0.0
+ARG COMMIT=unknown
+ARG BUILD_DATE
 
 COPY go.mod go.sum ./
 RUN go mod download
@@ -34,13 +36,26 @@ RUN go run github.com/yfedoseev/pdf_oxide/go/cmd/install \
     && printf '\nconst pdfOxideFlagsMissingRunJustPdfFlags = true\n' \
       >> internal/platform/pdfx/cgo_flags.go
 
-RUN CGO_ENABLED=1 GOOS=linux go build -trimpath \
-      -ldflags="-s -w -X bajet/internal/bootstrap.buildVersion=${VERSION}" \
-      -o /out/bajet ./cmd/bajet
-RUN CGO_ENABLED=1 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
-RUN mkdir -p /out/data
+RUN build_date="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
+    && CGO_ENABLED=1 GOOS=linux go build -trimpath \
+      -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${build_date}" \
+      -o /out/bajet ./cmd/bajet \
+    && CGO_ENABLED=1 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate \
+    && mkdir -p /out/data
 
 FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
+
+ARG VERSION=1.0.0
+ARG COMMIT=unknown
+ARG BUILD_DATE=unknown
+
+LABEL org.opencontainers.image.title="Bajet" \
+      org.opencontainers.image.description="Anggaran rumah tangga zero-based untuk dua orang." \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${COMMIT}" \
+      org.opencontainers.image.created="${BUILD_DATE}" \
+      org.opencontainers.image.source="https://forgejo/mrrizkin/bajet" \
+      org.opencontainers.image.licenses="NOASSERTION"
 
 WORKDIR /app
 
@@ -60,7 +75,7 @@ EXPOSE 8080
 
 USER nonroot:nonroot
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["/app/bajet", "healthcheck"]
 
 ENTRYPOINT ["/app/bajet"]

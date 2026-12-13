@@ -304,7 +304,7 @@ verify-go: format-go-check compile test-go lint-go check-sqlc check-feature-slic
 
 [doc('Repository hygiene: justfile formatting and shared-file drift.')]
 [group('gate')]
-verify-hygiene: format-just-check check-chassis
+verify-hygiene: format-just-check check-chassis check-migrations-sealed
 
 [doc('The generated SQL matches the committed queries.')]
 [group('gate')]
@@ -379,6 +379,11 @@ check-bun-audit:
 [group('gate')]
 check-vuln:
     ./scripts/check-vuln.sh
+
+[doc('Every migration is sealed and no sealed migration changed.')]
+[group('gate')]
+check-migrations-sealed:
+    ./scripts/check-migrations-sealed.sh
 
 [doc('Shared chassis files match scripts/chassis.manifest.')]
 [group('gate')]

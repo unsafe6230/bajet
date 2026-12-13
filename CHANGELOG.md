@@ -1,0 +1,48 @@
+# Changelog
+
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
+[Semantic Versioning](https://semver.org/lang/id/).
+
+## [1.0.0] - 2026-12-13
+
+Rilis pertama yang dipakai sehari-hari oleh dua orang dalam satu rumah.
+
+### Ditambahkan
+
+- Anggaran bulanan zero-based: setiap rupiah diberi tugas, sisa yang belum
+  dialokasikan terlihat jelas, dan kategori bisa punya target bulanan, mingguan,
+  atau tanggal tertentu.
+- Dua orang berbagi satu anggaran. Pemilik mengelola anggota; anggota mencatat
+  transaksi dan mengubah alokasi tanpa bisa mengundang orang lain.
+- Pencatatan transaksi cepat: pengeluaran, pemasukan, transfer antar rekening,
+  split ke beberapa kategori, transaksi terjadwal, dan rekonsiliasi saldo.
+- Impor e-statement dari 12 bank: unggah PDF, deteksi bank otomatis, review
+  baris, tandai duplikat, lalu commit sebagai transaksi. PDF asli disimpan dan
+  bisa dihapus kapan saja.
+- Kartu kredit sebagai rekening dengan pos pembayaran sendiri, sehingga
+  pembayaran kartu tidak terhitung dua kali.
+- Aplikasi desktop (Tauri 2) dan Android (Expo) memakai server dan data yang
+  sama dengan web. Perangkat dipasangkan lewat kode enam digit, tanpa mengetik
+  password berulang.
+- Cadangan satu berkas: snapshot database, lampiran, dan manifest berisi sha256.
+  Restore memverifikasi isi arsip sebelum mengganti data.
+- Ekspor CSV dan JSON untuk arsip pribadi.
+- Antarmuka Bahasa Indonesia dengan istilah sehari-hari, mode terang/gelap,
+  angka rata kanan, dan edit langsung di tabel.
+
+### Keamanan
+
+- Self-hosted: tidak ada layanan pihak ketiga, tidak ada telemetri keluar.
+- Sesi cookie HttpOnly + CSRF; perangkat memakai token yang bisa dicabut dan
+  dirotasi.
+- Passkey didukung sebagai cara masuk tambahan.
+- Rate limit login: 10 percobaan salah per 15 menit untuk satu pasangan
+  pengguna dan alamat.
+- Image berjalan sebagai pengguna non-root, filesystem read-only, dan hanya
+  volume data yang bisa ditulis.
+
+### Catatan upgrade
+
+Belum ada rilis sebelumnya. Database baru dibuat otomatis saat container
+pertama kali dijalankan. Mulai versi ini `db/migrations/checksums.tsv` bersifat
+append-only; lihat [`docs/UPGRADE.md`](docs/UPGRADE.md).

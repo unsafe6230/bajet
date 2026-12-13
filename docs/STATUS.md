@@ -3,7 +3,7 @@
 Tanggal: 2026-12-13. Fase terakhir yang selesai: **P9 (mobile Expo Android)**.
 P0–P8 ter-commit sampai `12c96c3`; P9 selesai di working tree, belum di-commit.
 
-## P7 — desktop Tauri 2 (shell tipis SPA yang sama)
+## P7 — desktop Tauri 2 (shell tipis SPA yang sama, selesai)
 
 ### Selesai
 
@@ -600,7 +600,7 @@ Tambahan milik Bajet:
   `guard.go: undefined: pdfOxideFlagsMissingRunJustPdfFlags`, dan
   `go build -tags pdf_oxide_stub ./...` memakai stub yang menjawab
   `ErrNotInstalled` dengan teks "jalankan `just pdf-flags`".
-- `Containerfile` menjalankan installer di stage Go sebelum `go build`; tetap
+- `Dockerfile` menjalankan installer di stage Go sebelum `go build`; tetap
   satu image (bun → golang cgo → distroless cc nonroot).
 
 ### Perintah dan hasil
@@ -613,7 +613,7 @@ Tambahan milik Bajet:
 | `go build ./...` tanpa `cgo_flags.go` | gagal: `guard.go: undefined: pdfOxideFlagsMissingRunJustPdfFlags` |
 | `go build -tags pdf_oxide_stub ./...` + `go test -tags pdf_oxide_stub ./internal/platform/pdfx` | exit 0; `ExtractBytes` → `ErrNotInstalled` dengan teks "jalankan `just pdf-flags`" |
 | `rg -n "float64" internal/features/import --glob '!**/parsers/**'` | hanya `normalize.go` |
-| `docker build -f Containerfile --platform linux/amd64 -t bajet:p5a .` | exit 0, 307 s cold; rebuild dari layer cache 1 m 10 s |
+| `docker build -f Dockerfile --platform linux/amd64 -t bajet:p5a .` | exit 0, 307 s cold; rebuild dari layer cache 1 m 10 s |
 | `docker run --rm -v "$PWD/testdata/corpus:/testdata/corpus:ro" --entrypoint /app/bajet bajet:p5a statement parse '/testdata/corpus/bca/1350672202Oct2026 GALERI.pdf'` | `row_count` 104, exit 0 |
 | `docker run ... mandiri/DOC-...WA0011.pdf --password=14081989` | `row_count` 117, opening `3607921.70`, closing `7882.70`, exit 0 |
 | `docker run ... mandiri/Consolidated...pdf` tanpa password / salah | exit 3 `password_required` / exit 4 `password_incorrect` |
@@ -850,7 +850,7 @@ Deviation: saldo awal impor / Reason: repo tidak punya mekanisme
 Commit menulis kolom itu (hanya bila akun masih 0 dan belum punya transaksi)
 di dalam transaksi DB yang sama. / Exit: tidak perlu.
 
-## P6 — pairing perangkat, scopes, rotasi, audit (selesai, working tree)
+## P6 — pairing perangkat, scopes, rotasi, audit (selesai)
 
 ### Skema dan boundary
 
@@ -953,7 +953,7 @@ di-resolve, dan menebak anggaran akan membocorkan relasi.
 Exit: event tetap tercatat dengan `actor_user_id`/`budget_id` NULL; login gagal
 untuk username yang ada memakai user tersebut. Tidak perlu tindakan lanjut.
 
-## P8 — operasi: backup, restore, ekspor, catatan upgrade (selesai, working tree)
+## P8 — operasi: backup, restore, ekspor, catatan upgrade (selesai)
 
 - CLI: `bajet backup --out <dir|file>` (VACUUM INTO + `attachments/` +
   `manifest.json` berisi `schema_version`, `app_version`, `created_at`,
@@ -1006,7 +1006,7 @@ memakai SQLite.
 - Session store SQLite (`fiber.Storage`, janitor 10 menit, clock diinjeksi).
 - SPA Vue 3 + Vue Router + TanStack Query + Nuxt UI + Tailwind; Fiber menyajikan
   `public/` dan fallback `index.html` untuk GET non-API.
-- `money` dan `quantity` disalin dari `bonkos/erp`; Containerfile tiga stage
+- `money` dan `quantity` disalin dari `bonkos/erp`; Dockerfile tiga stage
   (bun → golang cgo → distroless cc nonroot).
 - Gate `check-money`, `check-api`, `check-sqlite`, `check-chassis` terdaftar di
   `verify-go`.
@@ -1041,3 +1041,35 @@ Deviation: §4 Determinism / Reason: `sqlc` dijalankan lewat
 `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1` (bukan `go tool`) karena tool
 block menarik `pgx` ke `go.mod`, padahal Postgres dilarang. / Exit: bila sqlc
 memisahkan driver Postgres dari CLI, pindahkan kembali ke `tool` block.
+
+## Rilis 1.0.0 — bukti (2026-12-13)
+
+| Langkah | Hasil |
+| --- | --- |
+| `just verify` | exit 0 (frontend 33 test, Go `-race`, staticcheck, chassis, `check-migrations-sealed`, `desktop-check` 11 test, `mobile-check` 25 test) |
+| Versi tersinkron | `VERSION`, `package.json`, `desktop/src-tauri/tauri.conf.json`, `mobile/app.json` (`versionCode` 1), `Dockerfile` = `1.0.0` |
+| Seal migrasi | 17 migrasi, 17 baris `checksums.tsv`, `just check-migrations-sealed` → `seal: every migration is sealed` |
+| `docker build -t ghcr.io/mrrizkin/bajet:1.0.0 .` | exit 0, image 156 MB (`bajet:1.0.0` id `e74fb0da996b`), label OCI lengkap |
+| `docker run … ghcr.io/mrrizkin/bajet:1.0.0` | `/health` `{"status":"ok","version":"1.0.0"}`, `/ready` database+sessions ok, healthcheck `healthy` |
+| `docker exec … /app/bajet version` | `bajet 1.0.0 (2e357a4, 2026-12-13T09:49:14Z)` |
+| Wizard + login | `POST /api/v1/setup` 200 (user `budi`, budget `Rumah`), `GET /api/v1/me` 200 |
+| Impor di container | BCA `1350672202Oct2026 GALERI.pdf` → `needs_review`, 104 baris (103 pending, 1 skipped, 0 duplikat), selisih `0.00`; commit `{"imported":103,"skipped":1}`; `transactions.total` = 103 |
+| Compose | `docker compose -f deploy/compose.yml config -q` dan `… compose.https.yml config -q` exit 0 |
+| Dokerfile tunggal | `Containerfile` dihapus (duplikat), `Dockerfile` jadi satu-satunya; `.dockerignore` tidak lagi mengecualikan `docs` (embed `UPGRADE.md`) dan mengecualikan `mobile/`, `desktop/`, `testdata/` dari konteks build |
+
+Belum dikerjakan karena butuh kredensial/kanal yang tidak ada di mesin ini:
+
+- Publikasi image ke `ghcr.io/mrrizkin/bajet:1.0.0` dan `:latest`
+  (`docker push` butuh `docker login ghcr.io`); image sudah dibangun dan diuji
+  dengan tag tersebut.
+- APK rilis bertanda tangan keystore keluarga (APK uji memakai debug keystore);
+  keystore tidak disimpan di repo.
+- Installer macOS/Windows dari Tauri (hanya Linux yang bisa dibangun di mesin
+  ini; `docs/DESKTOP.md` memuat perintahnya).
+
+Deviation: §5 Hygiene / Reason: `verify-hygiene` ditambah `check-migrations-sealed`
+dan `scripts/build-app.sh` memakai `-X main.version` (bukan
+`internal/bootstrap.buildVersion`) supaya versi, commit, dan tanggal build bisa
+dicetak `bajet version`; dua berkas chassis bersama ikut berubah dan
+`scripts/chassis.manifest` di-refresh. / Exit: setelah perubahan chassis masuk ke
+bonkos/erp, tarik ulang berkas bersama dan buang deviasi ini.

@@ -8,9 +8,15 @@ data
 storage
 tmp
 artifacts
-docs
+artifacts
+docs/screenshots
 *.db
 *.db-wal
 *.db-shm
 .env
 .env.*
+
+# client builds are not needed to compile the server
+mobile
+desktop
+testdata

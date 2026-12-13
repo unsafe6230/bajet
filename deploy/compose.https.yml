@@ -1,0 +1,38 @@
+# Tambahan TLS untuk deploy/compose.yml. Pakai keduanya:
+#   docker compose -f deploy/compose.yml -f deploy/compose.https.yml up -d
+# File ini juga bisa berdiri sendiri karena meng-include compose.yml:
+#   docker compose -f deploy/compose.https.yml up -d
+#
+# Isi BAJET_DOMAIN dan APP_BASE_URL di .env host, arahkan DNS A/AAAA domain ke
+# mesin ini, buka port 80 dan 443. Caddy menerbitkan sertifikat otomatis.
+include:
+  - compose.yml
+
+services:
+  bajet:
+    environment:
+      APP_TRUST_PROXY: "true"
+      APP_BASE_URL: ${APP_BASE_URL:-https://bajet.example.com}
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      BAJET_DOMAIN: ${BAJET_DOMAIN:-bajet.example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      bajet:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+  caddy-config:

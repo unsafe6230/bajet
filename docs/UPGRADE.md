@@ -26,6 +26,7 @@ yang di-build. Tabel ini memetakan rilis ke migrasi yang pertama kali muncul.
 
 | Versi | Migrasi baru | Isi |
 | --- | --- | --- |
+| 1.0.0 | `202601010001`–`202601010017` | rilis pertama: seluruh skema P0–P9 disegel sebagai satu set |
 | 0.1.0 | `202601010001`–`202601010013` | pengguna, sesi, passkey, anggaran, kategori, rekening, transaksi, split, rekonsiliasi, jadwal |
 | 0.2.0 | `202601010014` | mesin bulan: alokasi, target, snooze, pos pembayaran kartu |
 | 0.3.0 | — | UI budget, transaksi, akun, rekonsiliasi |
@@ -54,6 +55,8 @@ direktori tujuan tidak berubah.
 
 ## Catatan breaking change
 
+- **1.0.0** — rilis pertama. `checksums.tsv` disegel untuk 17 migrasi dan
+  menjadi append-only; lihat bagian Seal migrasi.
 - **0.7.0** — `bajet backup` adalah satu-satunya format arsip yang didukung
   (`bajet-backup-YYYYMMDD-HHMMSS.tar.gz`). Restore menolak arsip tanpa
   `manifest.json`, arsip dengan sha256 yang tidak cocok, dan arsip dari skema
@@ -65,13 +68,33 @@ direktori tujuan tidak berubah.
 - **0.4.0** — lampiran statement disimpan di `DATA_DIR/attachments`; backup
   tanpa direktori itu tidak lengkap.
 
-## checksums.tsv
+## Seal migrasi
 
-`db/migrations/checksums.tsv` bersifat **append-only** setelah rilis pertama.
-Baris lama tidak boleh diedit dan migrasi yang sudah dirilis tidak boleh
-diubah; koreksi selalu berupa migrasi baru. `just migrations-seal` hanya
-menambahkan baris untuk migrasi yang belum disegel, dan build gagal kalau file
-yang sudah disegel berubah.
+Sejak `1.0.0`, `db/migrations/checksums.tsv` adalah **append-only**. Setiap baris
+mengikat satu berkas migrasi ke sha256 byte yang pernah dirilis. Migrasi yang
+sudah ada tidak boleh diedit, dan baris lama tidak boleh dihapus atau diubah.
+
+Menambah migrasi setelah rilis:
+
+1. Buat berkas baru dengan nomor yang lebih besar:
+   `db/migrations/YYYYMMDDOOOO_kata_kata.sql`, berisi bagian `-- +goose Up` dan
+   `-- +goose Down` dalam urutan itu.
+2. Jalankan `just migrations-seal`. Perintah ini menyalin baris lama apa adanya
+   dan hanya menambahkan baris untuk migrasi baru.
+3. Periksa `git diff -- db/migrations/checksums.tsv`: diff harus hanya berisi
+   baris baru, tidak ada baris lama yang berubah.
+4. Jalankan `just check-migrations-sealed` (juga bagian dari `just verify`).
+
+Gate gagal bila:
+
+- checksum berkas migrasi lama berubah setelah disegel;
+- ada baris di `checksums.tsv` tanpa berkas migrasi;
+- ada berkas migrasi baru yang belum punya baris checksum;
+- urutan nomor migrasi tidak naik.
+
+Memperbaiki migrasi yang sudah dirilis adalah migrasi baru, bukan edit dan
+bukan seal ulang. `just migrations-seal` menolak menulis bila berkas lama
+berubah, sehingga reseal tidak bisa menghapus pelanggaran.
 
 Manifest backup menyimpan `checksums_sha256`, yaitu sha256 dari file
 `checksums.tsv` yang dipakai binary saat backup dibuat. Nilai ini membantu

@@ -1,35 +1,54 @@
 services:
   bajet:
-    image: bajet:latest
-    build:
-      context: ..
-      dockerfile: Containerfile
+    # Rilis: image ghcr.io/mrrizkin/bajet:1.0.0.
+    # Build lokal sebagai gantinya:
+    #   docker build -t ghcr.io/mrrizkin/bajet:1.0.0 .
+    image: ghcr.io/mrrizkin/bajet:1.0.0
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "${BAJET_PORT:-8080}:8080"
     environment:
       APP_ENV: production
       APP_ADDR: ":8080"
-      APP_BASE_URL: http://localhost:8080
+      # Alamat publik yang dipakai browser; harus sama dengan origin TLS.
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
       APP_DATA_DIR: /data
       APP_AUTO_MIGRATE: "true"
-      APP_TRUST_PROXY: "false"
-      LOG_LEVEL: info
-      SECURITY_COOKIE_SECURE: "false"
+      APP_TRUST_PROXY: ${APP_TRUST_PROXY:-false}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Wajib true di belakang TLS. Set false hanya untuk uji LAN tanpa TLS.
+      SECURITY_COOKIE_SECURE: "true"
+      SECURITY_COOKIE_SAME_SITE: Lax
       SECURITY_CSRF_ENABLED: "true"
+      SESSION_IDLE_TIMEOUT: 24h
       INGEST_MAX_BYTES: "16777216"
       APP_IMPORT_WORKERS: "2"
       APP_IMPORT_MAX_BYTES: "16777216"
     volumes:
       # Satu volume: database, lampiran, dan cadangan hidup di DATA_DIR.
       - bajet-data:/data
-    # Desktop (Tauri) tidak butuh service tambahan: arahkan ke server ini
-    # (http://host:8080) dan masukkan kode dari Pengaturan -> Perangkat.
-    # Backup tidak butuh container lain. Contoh sidecar/cron di host:
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "/app/bajet", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    # Desktop (Tauri) dan Android hanya butuh alamat server ini + kode pairing
+    # dari Pengaturan -> Perangkat; tidak ada service tambahan.
+    #
+    # Backup tidak butuh container lain. Contoh cron di host:
     #   15 2 * * * docker compose exec bajet /app/bajet backup --out /data/backups
     # Atau sidecar yang memakai image yang sama:
     #   backup:
-    #     image: bajet:latest
+    #     image: ghcr.io/mrrizkin/bajet:1.0.0
     #     entrypoint: ["/app/bajet", "backup", "--out", "/data/backups"]
     #     volumes:
     #       - bajet-data:/data

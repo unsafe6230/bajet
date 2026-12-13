@@ -3,3 +3,4 @@ check-money.sh
 check-sqlite.sh
 check-ui.sh
 demo-seed.sh
+check-migrations-sealed.sh

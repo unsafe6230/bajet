@@ -31,11 +31,35 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-// buildVersion is stamped by the build with -ldflags.
-var buildVersion = "dev"
+var (
+	buildVersion = "dev"
+	buildCommit  = "dev"
+	buildDate    = "dev"
+)
 
-// Version is the compiled revision, or "dev".
+// SetBuildInfo records the build identity the binary was stamped with. The
+// command sets it once before any subcommand runs, so /health, backups, and
+// exports all read the same value.
+func SetBuildInfo(version, commit, date string) {
+	if version != "" {
+		buildVersion = version
+	}
+	if commit != "" {
+		buildCommit = commit
+	}
+	if date != "" {
+		buildDate = date
+	}
+}
+
+// Version is the compiled release version, or "dev".
 func Version() string { return buildVersion }
+
+// Commit is the revision the binary was built from, or "dev".
+func Commit() string { return buildCommit }
+
+// BuildDate is the UTC timestamp the binary was built at, or "dev".
+func BuildDate() string { return buildDate }
 
 // Pingable is anything readiness can probe.
 type Pingable interface {

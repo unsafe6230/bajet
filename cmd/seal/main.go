@@ -18,7 +18,16 @@ import (
 const dir = "db/migrations"
 
 func main() {
+	check := flag.Bool("check", false, "fail when any migration is not sealed; never write")
 	flag.Parse()
+
+	if *check {
+		if err := migrations.Check(os.DirFS(dir)); err != nil {
+			fail(err)
+		}
+		fmt.Println("seal: every migration is sealed")
+		return
+	}
 
 	sealed, err := migrations.Seal(os.DirFS(dir))
 	if err != nil {

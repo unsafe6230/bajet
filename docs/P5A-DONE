@@ -1,5 +1,5 @@
 P5a selesai di working tree, belum di-commit.
 Port: internal/platform/{pdfx,pdfdoc,scanpipe,stmt} + 12 parser bank di internal/features/import/parsers (import omniscan→bajet, logika parsing tidak diubah).
 Bukti: `just verify` exit 0; corpus 12 bank/41 fixture/11.457 baris/0 FAIL (4 xfail aritmetika tercatat); `rg float64` dengan glob benar hanya normalize.go.
-Docker: `docker build -f Containerfile --platform linux/amd64 -t bajet:p5a .` 307 s, image 154 MB; parse BCA owner-password 104 baris di container; ldd tanpa libpdf_oxide.so.
+Docker: `docker build -f Dockerfile --platform linux/amd64 -t bajet:p5a .` 307 s, image 154 MB; parse BCA owner-password 104 baris di container; ldd tanpa libpdf_oxide.so.
 Deviasi: float hanya di lapisan parser (docs/MONEY.md); baseline complexity+nesting untuk kode warisan; arm64 belum dibuktikan (tidak ada qemu di mesin ini).

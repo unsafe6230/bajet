@@ -26,10 +26,20 @@ import (
 
 const healthcheckTimeout = 5 * time.Second
 
+var (
+	version   = "dev"
+	commit    = "dev"
+	buildDate = "dev"
+)
+
 func main() {
+	bootstrap.SetBuildInfo(version, commit, buildDate)
 	args := extractDataDir(os.Args[1:])
 	if len(args) > 0 {
 		switch args[0] {
+		case "version":
+			fmt.Printf("bajet %s (%s, %s)\n", version, commit, buildDate)
+			return
 		case "healthcheck":
 			healthcheck()
 			return
@@ -146,7 +156,7 @@ func healthcheck() {
 	if err != nil || host == "" || host == "0.0.0.0" || host == "::" {
 		host = "127.0.0.1"
 	}
-	url := fmt.Sprintf("http://%s/health", net.JoinHostPort(host, port))
+	url := fmt.Sprintf("http://%s/ready", net.JoinHostPort(host, port))
 	client := &http.Client{Timeout: healthcheckTimeout}
 
 	response, err := client.Get(url)

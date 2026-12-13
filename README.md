@@ -1,122 +1,197 @@
 # Bajet
 
-Anggaran rumah tangga zero-based untuk dua orang, self-hosted, satu container,
-data di SQLite. Lihat `docs/PLAN.md` untuk arah dan `docs/STATUS.md` untuk apa
-yang sudah jadi.
+Bajet adalah aplikasi anggaran rumah tangga zero-based untuk dua orang yang
+berbagi satu keuangan. Setiap rupiah diberi tugas sebelum dibelanjakan, impor
+e-statement bank mengisi transaksi tanpa ketik ulang, dan seluruh data tinggal
+di satu container SQLite milik sendiri. Dibuat untuk suami–istri yang ingin
+tahu ke mana uang pergi tanpa spreadsheet yang rapuh atau langganan bulanan.
 
-## Menjalankan
+## Fitur utama
 
-```sh
-just setup          # bun install
-just dev            # server Go + Vite
-just build          # SPA + binary ke build/bajet
-APP_DATA_DIR=$(mktemp -d) ./build/bajet
-```
+- **Anggaran zero-based dua orang.** Alokasi per kategori, sisa belum dialokasi
+  (RTA), target bulanan/mingguan/tanggal, rollover, dan kartu kredit dengan pos
+  pembayaran sendiri.
+- **Impor e-statement 12 bank.** Unggah PDF, bank dideteksi otomatis, baris
+  direview, duplikat ditandai, lalu commit idempoten. PDF asli tersimpan.
+- **Pencatatan harian cepat.** Pengeluaran, pemasukan, transfer, split, jadwal,
+  dan rekonsiliasi saldo; angka rata kanan dan edit langsung di tabel.
+- **Web, desktop, Android.** Satu server dan satu data. Desktop Tauri 2 dan
+  aplikasi Android memasang perangkat lewat kode enam digit.
+- **Backup satu berkas.** Snapshot SQLite + lampiran + manifest sha256; restore
+  memverifikasi isi sebelum mengganti data.
+- **Self-hosted.** Tanpa layanan pihak ketiga, tanpa telemetri keluar, satu
+  image Docker.
 
-Buka <http://localhost:8080>. `/health` dan `/ready` untuk probe.
+## Tangkapan layar
 
-## Desktop
+| Anggaran di desktop | Review impor |
+| --- | --- |
+| ![Anggaran bulanan di desktop](docs/screenshots/budget-desktop.png) | ![Review baris impor](docs/screenshots/import-review.png) |
 
-Desktop adalah shell Tauri 2 dari build SPA yang sama, bukan aplikasi kedua.
-Server tetap satu dan sama; desktop hanya perlu alamat server + kode pairing.
+| Anggaran di Android | Pengaturan perangkat |
+| --- | --- |
+| ![Anggaran di ponsel](docs/screenshots/budget-mobile.png) | ![Pengaturan perangkat](docs/screenshots/settings-perangkat.png) |
 
-```sh
-just desktop-deps     # toolchain JS desktop + crate Rust
-just dev              # server Go + Vite
-just desktop-dev      # jendela Tauri (devUrl 5173)
-just desktop-build    # SPA ke public/ lalu AppImage + deb di Linux
-just desktop-check    # cargo fmt --check, clippy -D warnings, cargo test
-```
+## Cepat
 
-Pasangkan lewat **Pengaturan → Perangkat** di web, lalu masukkan alamat server +
-kode di layar **Hubungkan perangkat** desktop, atau pakai deep link
-`bajet://pair?server=http://localhost:8080&code=123456`. Token disimpan di
-keychain OS; bila tidak ada Secret Service, fallback ke
-`$XDG_CONFIG_HOME/bajet/session.json` bermode `0600`. Detail build tiga OS,
-signing/updater, dan batasan ada di [`docs/DESKTOP.md`](docs/DESKTOP.md).
-
-## Mobile
-
-Aplikasi Android asli (Expo React Native, expo-router) memakai `/api/v1` yang
-sama dengan web dan desktop. iOS belum dibangun; kodenya satu paket, tanpa fork.
+Satu baris, data di volume Docker:
 
 ```sh
-just mobile-deps     # bun install --cwd mobile
-just mobile-check    # tsc --noEmit + jest (skip + exit 0 tanpa bun/node_modules)
-just mobile-build    # expo prebuild Android + gradlew assembleRelease
-just mobile-apk      # path APK release
+docker run -d --name bajet --restart unless-stopped \
+  -p 8080:8080 \
+  -e APP_BASE_URL=http://localhost:8080 \
+  -v bajet-data:/data \
+  ghcr.io/mrrizkin/bajet:1.0.0
 ```
 
-Pasangkan lewat **Pengaturan → Perangkat** di web, lalu masukkan alamat server +
-kode enam digit. Token disimpan di `expo-secure-store` (tanpa fallback
-AsyncStorage). Di emulator, alamat default `http://10.0.2.2:8080`; untuk
-`localhost` jalankan `adb reverse tcp:8080 tcp:8080`. Build rilis memakai debug
-keystore bila env signing kosong, dan wajib memakai `BAJET_KEYSTORE_PATH` +
-`BAJET_KEYSTORE_PASSWORD` bila diset. Detail, batasan, dan signing ada di
-[`docs/MOBILE.md`](docs/MOBILE.md) dan [`mobile/README.md`](mobile/README.md).
-
-## Gate
+Atau lewat Compose, termasuk contoh TLS otomatis dengan Caddy:
 
 ```sh
-just verify
+docker compose -f deploy/compose.yml up -d
+# TLS: isi BAJET_DOMAIN lalu
+# docker compose -f deploy/compose.yml -f deploy/compose.https.yml up -d
 ```
 
-`just verify` menjalankan type-check, test frontend, lint/format, test Go dengan
-race detector, `check-sqlc`, `check-api`, `check-money`, `check-sqlite`, `check-chassis`,
-dan `mobile-check` (otomatis dilewati bila `bun`/`mobile/node_modules` tidak ada).
+Buka `http://localhost:8080`. Request pertama masuk ke wizard `/setup`: buat
+akun pemilik, nama anggaran, dan bulan pertama. Setelah itu tambahkan akun
+pasangan dari **Pengaturan → Anggota** dengan role `member`. Tidak ada
+pendaftaran publik.
 
-## Kontrak
+Build lokal:
 
-`api/openapi.yaml` adalah satu-satunya kontrak transport untuk web, desktop, dan
-mobile. Test di `internal/platform/httpcontract` memvalidasi request/response
-nyata terhadap spec itu.
+```sh
+docker build -t ghcr.io/mrrizkin/bajet:1.0.0 .
+just build && ./build/bajet version
+```
 
-## Backup & restore
+Panduan lengkap: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+## Konfigurasi
+
+Semua variabel punya default; `.env.example` berisi daftar yang sama dengan
+komentar. Produksi wajib `APP_ENV=production`, `APP_BASE_URL` sesuai origin
+publik, dan `SECURITY_COOKIE_SECURE=true`.
+
+| Variabel | Default | Keterangan |
+| --- | --- | --- |
+| `APP_NAME` | `Bajet` | Nama di log dan judul |
+| `APP_ENV` | `development` | `development`, `test`, `staging`, `production` |
+| `APP_ADDR` | `:8080` | Alamat listen proses |
+| `APP_BASE_URL` | `http://localhost:5173` | Origin publik untuk cookie, WebAuthn, pairing |
+| `APP_DATA_DIR` | `data` | Direktori database, lampiran, cadangan; container `/data` |
+| `APP_AUTO_MIGRATE` | `true` non-production | Jalankan migrasi saat start |
+| `APP_TRUST_PROXY` | `false` | Percayai `X-Forwarded-*` dari reverse proxy |
+| `APP_TIMEZONE` | `Asia/Jakarta` | Zona waktu batas hari/bulan |
+| `DB_PATH` | `<APP_DATA_DIR>/bajet.db` | Lokasi database bila tidak ingin default |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `SECURITY_COOKIE_SECURE` | `true` di production | Cookie hanya lewat HTTPS |
+| `SECURITY_COOKIE_SAME_SITE` | `Lax` | `Lax`, `Strict`, `None` |
+| `SECURITY_CSRF_ENABLED` | `true` | Double-submit CSRF untuk request cookie |
+| `SESSION_IDLE_TIMEOUT` | `24h` | Umur sesi menganggur |
+| `INGEST_MAX_BYTES` | `16777216` | Batas body request |
+| `APP_IMPORT_WORKERS` | `2` | Worker parsing PDF |
+| `APP_IMPORT_MAX_BYTES` | `16777216` | Batas satu berkas impor |
+
+## Backup dan restore
 
 Cadangan adalah satu arsip `bajet-backup-YYYYMMDD-HHMMSS.tar.gz` berisi snapshot
 SQLite (`VACUUM INTO`, aman saat server berjalan), direktori `attachments/`, dan
 `manifest.json` dengan versi skema serta sha256 setiap entri.
 
 ```sh
-# server berjalan: snapshot konsisten tanpa mematikan proses
-./build/bajet backup --data-dir /data --out /data/backups
-
-# pindah ke mesin lain atau pulihkan setelah upgrade
-./build/bajet restore --from bajet-backup-20261213-040506.tar.gz --data-dir /data
+docker compose exec bajet /app/bajet backup --out /data/backups
+docker run --rm -v bajet-restore:/data -v "$PWD:/backup:ro" \
+  --entrypoint /app/bajet ghcr.io/mrrizkin/bajet:1.0.0 \
+  restore --from /backup/bajet-backup-20261213-021500.tar.gz --data-dir /data --force
 ```
 
 Restore memverifikasi manifest dan semua sha256 di direktori staging, menolak
 arsip dari skema yang lebih baru, dan tidak menyentuh direktori tujuan bila
 verifikasi gagal. Tanpa `--force`, restore menolak direktori yang sudah berisi
-data.
+data. Contoh cron dan restore drill ada di [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
-Dari UI: **Pengaturan → Cadangan** menampilkan ukuran basis data, jumlah dan
-ukuran lampiran, versi skema, daftar arsip (unduh/hapus), tombol “Buat cadangan
-sekarang”, dan pembersihan otomatis yang menyimpan N arsip terbaru.
-
-Contoh cron harian (backup lalu simpan 14 arsip terbaru):
-
-```cron
-15 2 * * * cd /srv/bajet && ./bajet backup --data-dir /data --out /data/backups && \
-  find /data/backups -name 'bajet-backup-*.tar.gz' -type f | sort | head -n -14 | xargs -r rm --
-```
-
-## Ekspor
-
-Ekspor seluruh anggaran untuk portabilitas atau analisis:
+Ekspor untuk portabilitas:
 
 ```sh
 ./build/bajet export --data-dir /data --budget "Rumah" --format csv --out /tmp/rumah.zip
 ./build/bajet export --data-dir /data --budget "Rumah" --format json --out /tmp/rumah.json
 ```
 
-CSV adalah zip berisi `accounts.csv`, `categories.csv`, `payees.csv`,
-`transactions.csv`, `splits.csv`, `assignments.csv`, `targets.csv`,
-`imports.csv`, `import_rows.csv`, dan `README.txt`. JSON adalah satu dokumen
-dengan `{version, exported_at, budget, accounts, categories, ...}`. Uang selalu
-string desimal (`"150000.00"`), tanggal `YYYY-MM-DD`, waktu RFC3339; tidak ada
-float di jalur ekspor.
+Uang selalu string desimal (`"150000.00"`), tidak ada float di jalur ekspor.
 
-Dari UI, tombol **Ekspor CSV** dan **Ekspor JSON** mengunduh lewat
-`GET /api/v1/export?format=csv|json` (stream, tanpa menampung seluruh ledger di
-memori).
+## Upgrade
+
+1. Backup.
+2. Ganti tag image dan `docker compose up -d`.
+3. Goose menjalankan migrasi yang belum ada; tidak ada langkah manual.
+4. Periksa `curl -fsS localhost:8080/ready`.
+
+Rollback aplikasi berarti restore arsip sebelum upgrade, bukan downgrade
+skema. Catatan breaking change dan tabel versi → migrasi ada di
+[`docs/UPGRADE.md`](docs/UPGRADE.md). Prosedur rilis ada di
+[`docs/RELEASE.md`](docs/RELEASE.md).
+
+## Desktop
+
+Shell Tauri 2 dari build SPA yang sama. Server tetap satu; desktop hanya perlu
+alamat server + kode pairing.
+
+```sh
+just desktop-deps     # toolchain JS desktop + crate Rust
+just desktop-dev      # jendela Tauri (devUrl 5173)
+just desktop-build    # SPA ke public/ lalu AppImage + deb di Linux
+just desktop-check    # cargo fmt --check, clippy -D warnings, cargo test
+```
+
+Token disimpan di keychain OS; bila tidak ada Secret Service, fallback ke
+`$XDG_CONFIG_HOME/bajet/session.json` bermode `0600`. Detail tiga OS,
+signing/updater, dan batasan ada di [`docs/DESKTOP.md`](docs/DESKTOP.md).
+
+## Mobile
+
+Aplikasi Android asli (Expo React Native, expo-router) memakai `/api/v1` yang
+sama. iOS belum dibangun; kodenya satu paket, tanpa fork.
+
+```sh
+just mobile-deps     # bun install --cwd mobile
+just mobile-check    # tsc --noEmit + jest
+just mobile-build    # expo prebuild Android + gradlew assembleRelease
+just mobile-apk      # path APK release
+```
+
+Di emulator alamat default `http://10.0.2.2:8080`; untuk `localhost` jalankan
+`adb reverse tcp:8080 tcp:8080`. Detail dan signing ada di
+[`docs/MOBILE.md`](docs/MOBILE.md).
+
+## Keamanan
+
+- Self-hosted. Tidak ada telemetri, sinkronisasi cloud, atau akses pihak ketiga.
+- Pakai TLS untuk akses di luar localhost. Cookie sesi `HttpOnly`, `Secure` di
+  produksi, dan request mutasi butuh token CSRF.
+- Satu anggaran per keluarga. Role hanya `owner` dan `member`; tidak ada
+  multi-tenant publik.
+- Login dibatasi 10 percobaan salah per 15 menit untuk satu pasangan pengguna
+  dan alamat.
+- Image berjalan sebagai `nonroot`, filesystem read-only dengan tmpfs `/tmp`,
+  dan `no-new-privileges`.
+- Binding ke `127.0.0.1` atau alamat Tailscale bila server tidak boleh terbuka
+  ke internet.
+
+Laporkan masalah keamanan secara privat ke pemilik repo, bukan di issue publik.
+
+## Pengembangan
+
+```sh
+just setup      # bun install
+just dev        # server Go + Vite
+just verify     # gate: tipe, test, lint, format, migrasi, SQL, uang, API
+just build      # SPA + binary ke build/bajet
+```
+
+`api/openapi.yaml` adalah satu-satunya kontrak transport. `db/migrations`
+append-only dan disegel lewat `just migrations-seal`.
+
+## Lisensi
+
+Bajet adalah perangkat lunak privat milik pemilik repo. Tidak ada lisensi
+publik yang diberikan; hubungi pemilik sebelum menyalin atau mendistribusikan.

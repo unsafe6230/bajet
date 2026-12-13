@@ -1,6 +1,8 @@
 package migrations
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path/filepath"
@@ -29,6 +31,27 @@ func Seal(fsys fs.FS) ([]byte, error) {
 		return nil, err
 	}
 	return renderChecksums(entries), nil
+}
+
+// Check fails when the committed checksums do not match the migrations on
+// disk: a changed sealed file, a checksum without a file, an unsealed new
+// migration, or a row out of order. It never writes.
+func Check(fsys fs.FS) error {
+	expected, err := Seal(fsys)
+	if err != nil {
+		return err
+	}
+	current, err := fs.ReadFile(fsys, ChecksumFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("migrations are not sealed; run just migrations-seal")
+	}
+	if err != nil {
+		return fmt.Errorf("read migration checksums: %w", err)
+	}
+	if !bytes.Equal(current, expected) {
+		return fmt.Errorf("migrations are not sealed; run just migrations-seal")
+	}
+	return nil
 }
 
 func readMigrations(fsys fs.FS) (map[string][]byte, error) {

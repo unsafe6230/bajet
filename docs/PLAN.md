@@ -131,7 +131,7 @@ Deviasi yang harus ditulis di `PILLARS.md` saat implementasi:
 | `features/media`, `notifications` | dihapus | lampiran masuk slice `statement` |
 | `platform/pdf` (Gotenberg) | dihapus | tidak ada dokumen server-side yang perlu dirender |
 | `resources/js/pages/{access,media,notifications,apitoken}` | diganti `{budget,accounts,transactions,import,settings,devices}` | |
-| Containerfile | dua stage: bun → go (cgo, pdf_oxide install) → `gcr.io/distroless/cc-debian13` | bukan `static` karena cgo |
+| Dockerfile | dua stage: bun → go (cgo, pdf_oxide install) → `gcr.io/distroless/cc-debian13` | bukan `static` karena cgo |
 | `deploy/compose.yml` | satu service + satu volume `/data` | tanpa `depends_on` |
 
 Ukuran target: image runtime < 120 MB, RSS idle < 80 MB, `docker run` pertama
@@ -391,7 +391,7 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
 
 | Fase | Isi | Kriteria selesai |
 | --- | --- | --- |
-| **P0** | Fork kinstack → `bajet`; chassis bonkos; hapus Postgres/Valkey/RustFS/Gotenberg/SMTP/OAuth/SAML/2FA/Inertia/templ; SQLite + goose + sqlc sqlite; session store SQLite; `/api/v1` + OpenAPI + device token + `check-api`; shell SPA; Containerfile cgo | image jalan, `docker run` → `/setup`, `just verify` hijau, `check-money` + `check-api` ada |
+| **P0** | Fork kinstack → `bajet`; chassis bonkos; hapus Postgres/Valkey/RustFS/Gotenberg/SMTP/OAuth/SAML/2FA/Inertia/templ; SQLite + goose + sqlc sqlite; session store SQLite; `/api/v1` + OpenAPI + device token + `check-api`; shell SPA; Dockerfile cgo | image jalan, `docker run` → `/setup`, `just verify` hijau, `check-money` + `check-api` ada |
 | **P1** | `users`, `auth`, `passkeys`, `profile`, `audit`, `system` diadaptasi; `platform/access`; budget + membership; wizard setup; tanpa signup publik; CLI `bajet user add/passwd` | 2 akun berbagi 1 budget; passkey login; tidak ada rute yang bocor lintas budget (test) |
 | **P2** | akun, kategori, grup, payee, transaksi, transfer, saldo, rekonsiliasi | input manual lengkap; saldo akun = opening + Σ transaksi (test) |
 | **P3** | mesin bulan: assignment, RTA, target (semua cadence), snooze, rollover, kartu kredit | invariant §2 lulus properti + simulasi; paritas terhadap contoh register di ringkasan |
@@ -409,7 +409,7 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
    `ON CONFLICT DO UPDATE`, `LIMIT/OFFSET`, dan `go_type` override `*_minor` →
    `money.Amount`. Exit: `just sqlc-generate` bersih dan test repository lulus.
 2. **pdf_oxide di container** (sebelum P5) — **selesai untuk `linux/amd64`,
-   `linux/arm64` belum terbukti** (P5a, 2026-12-13). `Containerfile` menjalankan
+   `linux/arm64` belum terbukti** (P5a, 2026-12-13). `Dockerfile` menjalankan
    `go run github.com/yfedoseev/pdf_oxide/go/cmd/install -write-flags` di stage
    Go sebelum `go build`. Bukti: `docker build --platform linux/amd64` 307 s,
    image 154 MB, binary 67 MB, `ldd` hanya `libm/libgcc_s/libc` (tidak ada

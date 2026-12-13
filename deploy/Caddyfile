@@ -1,0 +1,19 @@
+{$BAJET_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+
+	# Satu origin untuk web, API, dan unduhan lampiran. Desktop dan Android
+	# memakai alamat ini + kode pairing.
+	reverse_proxy bajet:8080
+
+	log {
+		output stdout
+		format console
+	}
+}

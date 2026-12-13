@@ -89,6 +89,62 @@ func TestSealIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestCheckAcceptsSealedFixture(t *testing.T) {
+	if err := Check(sealFixture()); err != nil {
+		t.Fatalf("check sealed fixture: %v", err)
+	}
+}
+
+// The four ways a release gate must fail. They run on an in-memory fixture so
+// proving the gate never edits the real checksums.tsv.
+func TestCheckRejectsChangedSealedMigration(t *testing.T) {
+	fsys := sealFixture()
+	fsys["202601010001_create_users.sql"] = &fstest.MapFile{
+		Data: []byte(sealedMigration + "-- changed\n"),
+	}
+
+	if err := Check(
+		fsys,
+	); err == nil ||
+		!strings.Contains(err.Error(), "changed after it was sealed") {
+		t.Fatalf("expected changed-sealed error, got %v", err)
+	}
+}
+
+func TestCheckRejectsChecksumWithoutMigration(t *testing.T) {
+	fsys := sealFixture()
+	delete(fsys, "202601010001_create_users.sql")
+
+	if err := Check(fsys); err == nil || !strings.Contains(err.Error(), "missing migration") {
+		t.Fatalf("expected missing-migration error, got %v", err)
+	}
+}
+
+func TestCheckRejectsUnsealedMigration(t *testing.T) {
+	fsys := sealFixture()
+	fsys["202601010002_add_users_email.sql"] = &fstest.MapFile{
+		Data: []byte("-- +goose Up\nSELECT 1;\n"),
+	}
+
+	if err := Check(fsys); err == nil || !strings.Contains(err.Error(), "not sealed") {
+		t.Fatalf("expected unsealed error, got %v", err)
+	}
+}
+
+func TestCheckRejectsOutOfOrderMigration(t *testing.T) {
+	fsys := sealFixture()
+	fsys["202501010001_backdated.sql"] = &fstest.MapFile{
+		Data: []byte("-- +goose Up\nSELECT 1;\n"),
+	}
+
+	if err := Check(
+		fsys,
+	); err == nil ||
+		!strings.Contains(err.Error(), "sorts before the sealed migration") {
+		t.Fatalf("expected out-of-order error, got %v", err)
+	}
+}
+
 func TestParseChecksumsRejectsUnsortedOrDuplicateRows(t *testing.T) {
 	sum := checksum([]byte(sealedMigration))
 	for name, raw := range map[string]string{
