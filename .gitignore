@@ -43,3 +43,11 @@ desktop/src-tauri/gen/
 *.AppImage
 *.deb
 *.msi
+
+# Expo / Android generated output
+mobile/node_modules/
+mobile/android/
+mobile/.expo/
+mobile/dist/
+*.apk
+*.aab

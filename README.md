@@ -35,6 +35,26 @@ keychain OS; bila tidak ada Secret Service, fallback ke
 `$XDG_CONFIG_HOME/bajet/session.json` bermode `0600`. Detail build tiga OS,
 signing/updater, dan batasan ada di [`docs/DESKTOP.md`](docs/DESKTOP.md).
 
+## Mobile
+
+Aplikasi Android asli (Expo React Native, expo-router) memakai `/api/v1` yang
+sama dengan web dan desktop. iOS belum dibangun; kodenya satu paket, tanpa fork.
+
+```sh
+just mobile-deps     # bun install --cwd mobile
+just mobile-check    # tsc --noEmit + jest (skip + exit 0 tanpa bun/node_modules)
+just mobile-build    # expo prebuild Android + gradlew assembleRelease
+just mobile-apk      # path APK release
+```
+
+Pasangkan lewat **Pengaturan → Perangkat** di web, lalu masukkan alamat server +
+kode enam digit. Token disimpan di `expo-secure-store` (tanpa fallback
+AsyncStorage). Di emulator, alamat default `http://10.0.2.2:8080`; untuk
+`localhost` jalankan `adb reverse tcp:8080 tcp:8080`. Build rilis memakai debug
+keystore bila env signing kosong, dan wajib memakai `BAJET_KEYSTORE_PATH` +
+`BAJET_KEYSTORE_PASSWORD` bila diset. Detail, batasan, dan signing ada di
+[`docs/MOBILE.md`](docs/MOBILE.md) dan [`mobile/README.md`](mobile/README.md).
+
 ## Gate
 
 ```sh
@@ -42,8 +62,8 @@ just verify
 ```
 
 `just verify` menjalankan type-check, test frontend, lint/format, test Go dengan
-race detector, `check-sqlc`, `check-api`, `check-money`, `check-sqlite`, dan
-`check-chassis`.
+race detector, `check-sqlc`, `check-api`, `check-money`, `check-sqlite`, `check-chassis`,
+dan `mobile-check` (otomatis dilewati bila `bun`/`mobile/node_modules` tidak ada).
 
 ## Kontrak
 

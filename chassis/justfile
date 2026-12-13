@@ -218,6 +218,54 @@ desktop-build:
       bun run --cwd desktop tauri build
     fi
 
+# --- Mobile -----------------------------------------------------------------
+#
+# The Expo app is an application-specific extra in this chassis copy. The
+# JavaScript toolchain is optional: mobile-check prints a skip and exits 0 so a
+# machine without bun or mobile/node_modules can still run `just verify`.
+
+[doc('Install the Expo app dependencies.')]
+[group('mobile')]
+mobile-deps:
+    bun install --cwd mobile
+
+[doc('Type-check and test the Expo app; skipped without bun or node_modules.')]
+[group('mobile')]
+mobile-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v bun >/dev/null 2>&1; then
+      printf 'bun tidak ada, mobile-check dilewati\n'
+      exit 0
+    fi
+    if [[ ! -d mobile/node_modules ]]; then
+      printf 'mobile/node_modules belum ada; jalankan just mobile-deps. mobile-check dilewati\n'
+      exit 0
+    fi
+    cd mobile
+    bunx tsc --noEmit
+    bunx jest --runInBand
+
+[doc('Prebuild the Android project and assemble the release APK.')]
+[group('mobile')]
+mobile-build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v bun >/dev/null 2>&1; then
+      printf 'bun tidak ada, mobile-build tidak bisa jalan\n' >&2
+      exit 1
+    fi
+    bun install --cwd mobile
+    bunx --cwd mobile expo prebuild --platform android --clean --no-install
+    bun mobile/scripts/apply-signing.mjs
+    cd mobile/android
+    ./gradlew assembleRelease
+
+[doc('Print the release APK path and size.')]
+[group('mobile')]
+mobile-apk:
+    @ls -la mobile/android/app/build/outputs/apk/release/app-release.apk
+
 [doc('Format, lint, and test the desktop shell; skipped without cargo.')]
 [group('desktop')]
 desktop-check:
@@ -240,7 +288,7 @@ desktop-check:
 
 [doc('Gate before committing: types, tests, lint, format, structure.')]
 [group('gate')]
-verify: verify-frontend verify-go verify-hygiene desktop-check
+verify: verify-frontend verify-go verify-hygiene desktop-check mobile-check
 
 [doc('verify plus the secret scan and the dependency audit.')]
 [group('gate')]

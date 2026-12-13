@@ -313,6 +313,33 @@ func TestRotateRevokeAndAuditList(t *testing.T) {
 	device.check(t, request, response)
 }
 
+func TestDeviceTokenCanRevokeItself(t *testing.T) {
+	fixture := newFixture(t, false)
+	ledger := fixture.ledger(t)
+	pairing := createPairing(t, ledger.client, "mobile", nil)
+	device := fixture.client()
+	_, response, claimed := claimPairing(t, device, pairing.Code)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("claim status=%d", response.StatusCode)
+	}
+	if claimed.Device.PublicID == "" {
+		t.Fatal("claim must return the device public id")
+	}
+	auth := map[string]string{fiber.HeaderAuthorization: "Bearer " + claimed.Token}
+	request, response := device.do(t, http.MethodDelete,
+		"/api/v1/devices/"+claimed.Device.PublicID, nil, auth)
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("self revoke status=%d", response.StatusCode)
+	}
+	device.check(t, request, response)
+
+	request, response = device.do(t, http.MethodGet, "/api/v1/me", nil, auth)
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("revoked token status=%d", response.StatusCode)
+	}
+	device.check(t, request, response)
+}
+
 func TestDeviceAndAuditEndpointsRejectBearerToken(t *testing.T) {
 	fixture := newFixture(t, false)
 	ledger := fixture.ledger(t)

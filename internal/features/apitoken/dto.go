@@ -83,6 +83,7 @@ type ClaimResponse struct {
 	User   PairingUserResponse   `json:"user"`
 	Budget PairingBudgetResponse `json:"budget"`
 	Scopes []string              `json:"scopes"`
+	Device DeviceResponse        `json:"device"`
 }
 
 type Pairing struct {

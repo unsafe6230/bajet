@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Bajet",
+    "slug": "bajet",
+    "version": "0.1.0",
+    "scheme": "bajet",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "id.prodak.bajet",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "id.prodak.bajet",
+      "versionCode": 1,
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ]
+  }
+}

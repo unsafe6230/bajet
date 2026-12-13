@@ -1,0 +1,5 @@
+P9 selesai di working tree, belum di-commit.
+Mobile: Expo SDK 58 + expo-router, pairing kode 6 angka via SecureStore, budget bulan, transaksi list/create, upload PDF + review/commit, pengaturan; iOS ditahan tanpa fork kode.
+Server: ClaimResponse memuat device; DELETE /api/v1/devices/:id menerima bearer perangkat sendiri; OpenAPI + contract test diperbarui.
+Bukti: just mobile-check 25 test lulus; just verify exit 0; APK 93.799.216 byte terpasang di emulator Android 13; transaksi mobile TokoP9 -38500.00 menaikkan total Desember 2 → 3 (JSON di docs/MOBILE.md); commit impor BJB (84 baris) menaikkan Agustus 2026 0 → 80 dan Juli 4; Putuskan perangkat mengisi revoked_at; screenshot artifacts/ui/p9-*.png.
+Catatan: build Android butuh JDK 21 (JDK 27 ditolak Gradle); PDF dipindah dari cache picker ke Paths.document karena cache bisa di-purge; chassis/justfile memuat recipe mobile dan mobile-check (deviasi terdokumentasi).

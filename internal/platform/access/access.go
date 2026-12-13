@@ -168,7 +168,7 @@ func ScopeGuard() fiber.Handler {
 		if authPath(path) {
 			return c.Next()
 		}
-		if sessionOnly(path) {
+		if sessionOnly(c.Method(), path) {
 			return insufficient(c, "session_required", "Aksi ini hanya tersedia dari sesi web.")
 		}
 		required := requiredScope(c.Method(), path)
@@ -193,7 +193,11 @@ func authPath(path string) bool {
 	return hasSegment(path, "/api/v1/auth")
 }
 
-func sessionOnly(path string) bool {
+func sessionOnly(method, path string) bool {
+	if method == fiber.MethodDelete && hasSegment(path, "/api/v1/devices") &&
+		path != "/api/v1/devices" {
+		return false
+	}
 	for _, prefix := range []string{
 		"/api/v1/users", "/api/v1/audit", "/api/v1/devices", "/api/v1/device-pairings",
 	} {

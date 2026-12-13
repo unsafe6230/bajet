@@ -142,6 +142,7 @@ func (s *Service) Claim(
 			PublicID: identity.BudgetPublicID, Name: identity.BudgetName,
 		},
 		Scopes: created.Device.Scopes,
+		Device: toResponse(created.Device),
 	}, nil
 }
 

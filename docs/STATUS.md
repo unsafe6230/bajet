@@ -1,7 +1,7 @@
 # Status — Bajet
 
-Tanggal: 2026-12-13. Fase terakhir yang selesai: **P7 (desktop Tauri 2)**.
-P0–P8 ter-commit sampai `04ab1c0`; P7 di-commit setelah review ini.
+Tanggal: 2026-12-13. Fase terakhir yang selesai: **P9 (mobile Expo Android)**.
+P0–P8 ter-commit sampai `12c96c3`; P9 selesai di working tree, belum di-commit.
 
 ## P7 — desktop Tauri 2 (shell tipis SPA yang sama)
 
@@ -73,6 +73,86 @@ Deviation: CORS shell desktop.
 Reason: WebView memuat SPA dari `tauri://localhost`; request bearer ke server
 adalah cross-origin, dan tanpa CORS WebKit memblokir seluruh `/api/v1`.
 Exit: hapus middleware bila shell kelak memakai origin yang sama dengan server.
+
+## P9 — mobile Expo (Android rilis, iOS ditahan)
+
+### Selesai
+
+- `mobile/`: Expo SDK 58.1.3, React Native 0.88.2, React 19.3.0, expo-router
+  58.1.0, TanStack Query 5.108.7, expo-secure-store, expo-document-picker,
+  expo-device, expo-file-system, expo-build-properties. Satu paket kode untuk
+  Android/iOS; iOS belum dibangun karena tooling/akun Apple.
+- Rute: `/pair`, `/(tabs)/budget`, `/(tabs)/transactions`,
+  `/transaction/new`, `/(tabs)/import`, `/import/[id]`, `/(tabs)/settings`.
+  Budget: bulan sebelumnya/berikutnya, RTA, Dialokasikan/Terpakai, grup dan pos
+  dengan Sisa berwarna di kanan, rincian `Dialokasikan · Terpakai` di bawah nama,
+  total Sisa per grup, alokasi lewat modal, pindah dana lewat `⋯`.
+  Transaksi: 50 per halaman, filter bulan + pencarian server `q`, FAB, form
+  rekening/tanggal/penerima/pos/nominal/catatan; split/transfer diarahkan ke web.
+  Impor: PDF maks 16 MB, pilih rekening + kata sandi, status, polling 2 detik
+  hanya saat `parsing` dan app aktif; review per baris dengan satu tombol toggle
+  (`Terima`/`Lewati`) + `Pos`, terima semua, lewati duplikat, simpan, ulang bila
+  gagal. Baris impor `committed` read-only dan header menampilkan ringkasan
+  `Diterima X · Dilewati Y · Duplikat Z`.
+- Auth: pairing kode enam digit → token + user + budget + scopes + `device`;
+  token dan alamat server di `expo-secure-store`, tanpa fallback AsyncStorage.
+  Bearer di setiap request. `401` menghapus sesi, `403 insufficient_scope` dan
+  `429` punya pesan Indonesia. Alamat server divalidasi sebagai origin http(s).
+- Uang: string-only di API/state; `formatMoney` menghasilkan `Rp1.043.912`,
+  parser input Indonesia, tombol cepat memakai `BigInt`; test memindai
+  `money.ts` agar tidak ada `Number()`, `parseFloat()`, `parseInt()`.
+- Query: `staleTime` 30 detik, retry 1 untuk GET, 0 untuk mutasi,
+  `RefreshControl` di setiap daftar.
+- `just mobile-deps`, `mobile-check`, `mobile-build`, `mobile-apk`.
+  `mobile-check` masuk `verify`; tanpa bun/node_modules mencetak alasan dan
+  exit 0. Release memakai debug keystore bila env signing kosong;
+  `BAJET_KEYSTORE_PATH` + `BAJET_KEYSTORE_PASSWORD` (alias/password kunci
+  opsional) memakai `mobile/scripts/apply-signing.mjs`.
+- Bug nyata server: `ClaimResponse` kini memuat `device` (public id) agar mobile
+  bisa mencabut tokennya sendiri; `DELETE /api/v1/devices/:id` menerima bearer
+  perangkat sendiri, sedangkan GET perangkat/audit/pairing tetap sesi web.
+  OpenAPI dan contract test diperbarui.
+- Bug nyata mobile (ditemukan saat verifikasi ulang): `expo-document-picker`
+  menyalin PDF ke direktori cache, yang bisa di-purge Android sebelum tombol
+  unggah ditekan (`FileSystemFile.bytes` → `ENOENT`). `stageUpload()` menyalin
+  ke `Paths.document/imports` saat dipilih, `discardStaged()` menghapusnya
+  setelah unggah atau saat modal ditutup. Nominal panjang di ringkasan budget
+  dan header review impor memakai `numberOfLines` + `adjustsFontSizeToFit`.
+
+### Perbaikan keterbacaan (review screenshot)
+
+| Cacat | Sebelum | Sesudah | Bukti |
+| --- | --- | --- | --- |
+| A — baris pos | `Rp2.500.000 · Rp0` abu tanpa label, angka tebal tanpa label, legenda `Dialokasikan · Terpakai` tidak sejajar | `Sewa` kiri + `Sisa Rp2.500.000` tebal hijau kanan; baris kedua `Dialokasikan Rp2.500.000 · Terpakai Rp0` (Terpakai merah hanya bila negatif, `-Rp83.500`); header grup `RUMAH` menampilkan total Sisa `Rp3.340.000`; legenda dihapus | `artifacts/ui/p9-budget.png`, `p9-budget-360.png` |
+| A — angka | tidak ada tabular-nums pada nominal rincian | `Money` menerima `signed` (hijau/merah/abu) dan `isZeroWire`; rincian `Dialokasikan · Terpakai` memakai `fontVariant: ['tabular-nums']`, tetap `formatMoney` dari string wire | `mobile/src/ui/lists.tsx`, `mobile/src/lib/money.ts`, `mobile/app/(tabs)/budget.tsx` |
+| B — impor committed | tombol `Terima`/`Lewati`/`Pos` tetap dirender meski `committed`, bank `bjb` huruf kecil, label `Saldo` | baris read-only tanpa tombol aksi; header `BJB` uppercase, rekening `BCA` di baris kedua, `Saldo akhir`, chip `Selesai`, ringkasan `Diterima 84 · Dilewati 0 · Duplikat 0` | `artifacts/ui/p9-import-committed.png` + dump `uiautomator` |
+| B — impor needs_review | tiga tombol kecil berdesakan, `Terima`/`Lewati` bisa keduanya disabled | satu tombol toggle `Terima` (pending/skipped) atau `Lewati` (accepted) + `Pos`, keduanya `minHeight: 44`, `flex: 1` | `artifacts/ui/p9-import-review.png` |
+
+Bukti teks `adb shell uiautomator dump` untuk import `committed`
+`u1mf9ytgh3mllpaltpaj6t9i`: node teks memuat `BJB`, `BCA`, `Selesai`,
+`Diterima 84 · Dilewati 0 · Duplikat 0`, `Saldo akhir`; tidak ada node
+`Terima`, `Lewati`, atau `Pos`.
+
+### Bukti
+
+| Perintah | Hasil |
+| --- | --- |
+| `just mobile-check` | `tsc --noEmit` bersih; 4 suite, 25 test lulus |
+| `just verify` | exit 0 (frontend, Go race, hygiene, desktop-check, mobile-check) |
+| build APK | `JAVA_HOME=/tmp/jdk21 just mobile-build` → `BUILD SUCCESSFUL in 8m 16s`; `app-release.apk` 93.800.180 byte, signed Android Debug |
+| pasang APK | `adb install -r` sukses di emulator Pixel 7 API 33 (Android 13), sesi pairing lama tetap; `adb reverse tcp:8080 tcp:8080` |
+| pairing | kode `850536` dari `POST /api/v1/device-pairings` (platform `mobile`) → layar Anggaran tanpa restart |
+| transaksi mobile | layar `/transaction/new` membuat “TokoP9”, Makan di luar, 2026-12-13, `-38500.00`, id `2a77sbsonit9j4rwizqge7pj`; `GET .../transactions?month=2026-12` `total` 2 → 3 (JSON di `docs/MOBILE.md`) |
+| impor mobile | `BJB Agustus 26.pdf` diunggah dari Downloads setelah menunggu 45 detik di modal (uji perbaikan cache); 84 baris `needs_review`; “Terima semua” + “Simpan” → `84 transaksi dibuat, 0 dilewati`; import `u1mf9ytgh3mllpaltpaj6t9i` `committed`; Agustus 2026 0 → 80 transaksi, Juli 31 → 4 |
+| putuskan perangkat | tombol Putuskan perangkat → `GET /api/v1/devices` menunjukkan `revoked_at` terisi untuk device `2zh6ps4vr902iiz6kfasjwc4`, aplikasi kembali ke `/pair` |
+| screenshot | `artifacts/ui/p9-pairing.png`, `p9-budget.png`, `p9-budget-360.png` (360 dp), `p9-transactions.png`, `p9-transaction-new.png`, `p9-import.png`, `p9-import-review.png`, `p9-import-committed.png`, `p9-settings.png` |
+
+Deviation: `chassis/justfile` mendapat empat recipe mobile dan `mobile-check`
+di akhir `verify`.
+Reason: aplikasi mobile adalah tambahan application-specific pada salinan
+chassis ini; tanpa bun/node_modules recipe harus tetap hijau.
+Exit: pindahkan recipe ke justfile aplikasi bila chassis tidak lagi dipakai
+bersama, atau hapus bila mobile dihentikan.
 
 ## Aturan migrasi
 

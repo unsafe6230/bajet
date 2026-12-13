@@ -4170,7 +4170,7 @@ components:
     ClaimResponse:
       type: object
       additionalProperties: false
-      required: [token, user, budget, scopes]
+      required: [token, user, budget, scopes, device]
       properties:
         token:
           type: string
@@ -4182,6 +4182,8 @@ components:
           type: array
           items:
             type: string
+        device:
+          $ref: "#/components/schemas/Device"
     PairingUser:
       type: object
       additionalProperties: false
