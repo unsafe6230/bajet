@@ -1132,3 +1132,18 @@ host yang dibatasi 300 MB, dan menukar ukuran disk dengan memori bukan
 tukaran yang benar untuk aplikasi harian. Mengganti mesin PDF adalah satu-
 satunya jalan turun drastis (biner ~15 MB), tetapi akan membuang paritas 41
 fixture / 12 bank yang sudah diverifikasi.
+
+## Deployment (2026-12-13)
+
+Bajet berjalan di VM yang sama dengan Forgejo, hanya lewat tailnet.
+
+| Item | Nilai |
+| --- | --- |
+| URL | `https://duit.ts.mrrizkin.com` (Caddy wildcard `*.ts.mrrizkin.com`, DNS-01) |
+| Service | `bajet` di `vm-infra/docker-compose.yml`, image `ghcr.io/mrrizkin/bajet:1.0.0` (`fb8c01e`), `mem_limit 256m`, `no-new-privileges` |
+| Volume | `vm-infra_bajet-data:/data` (SQLite + lampiran + cadangan), ikut `scripts/restic-backup.sh` |
+| Env | `APP_BASE_URL=https://duit.ts.mrrizkin.com`, `APP_TRUST_PROXY=true`, `SECURITY_COOKIE_SECURE=true`, `APP_AUTO_MIGRATE=true` |
+| Bukti | `/health` → `{"status":"ok","version":"1.0.0"}`; `/api/v1/setup` → `{"required":true}`; container `healthy`; `docker exec bajet /app/bajet version` → `1.0.0 (fb8c01e…)`; host lama `bajet.ts…` → 404; situs lain (git/status/dash/vault/ntfy) tetap 200 |
+
+Wizard `/setup` sengaja dibiarkan untuk pemilik akun. Commit infra:
+`vm-infra` `325efe5` (service + Caddy + restic) dan `fb8f985` (hostname `duit`).
