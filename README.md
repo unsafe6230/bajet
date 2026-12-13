@@ -1,5 +1,9 @@
 # Bajet
 
+[![CI](https://github.com/mrrizkin/bajet/actions/workflows/ci.yml/badge.svg)](https://github.com/mrrizkin/bajet/actions/workflows/ci.yml)
+[![Security](https://github.com/mrrizkin/bajet/actions/workflows/security.yml/badge.svg)](https://github.com/mrrizkin/bajet/actions/workflows/security.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 Bajet adalah aplikasi anggaran rumah tangga zero-based untuk dua orang yang
 berbagi satu keuangan. Setiap rupiah diberi tugas sebelum dibelanjakan, impor
 e-statement bank mengisi transaksi tanpa ketik ulang, dan seluruh data tinggal

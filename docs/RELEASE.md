@@ -42,6 +42,10 @@ docker build -t bajet:1.0.0 .
 docker images bajet:1.0.0
 ```
 
+Untuk rilis, biarkan GitHub Actions yang membangun dan mempublikasikan image
+(`.github/workflows/release.yml`, dipicu tag `v*`, amd64 + arm64). Jalankan
+lokal hanya untuk memeriksa lebih dulu.
+
 - [ ] Build sukses dari cache.
 - [ ] Jalankan container dengan volume `/data`, buka wizard, login,
       `GET /api/v1/me`, unggah satu PDF korpus, tunggu `needs_review`, commit,
@@ -107,6 +111,10 @@ git push origin v1.0.0
 - [ ] Tag annotated dan menunjuk commit yang sudah lolos gate.
 - [ ] Image dipublikasikan sebagai
       `ghcr.io/mrrizkin/bajet:1.0.0` dan `:latest` hanya setelah tag.
+      Publikasi otomatis lewat `.github/workflows/release.yml`; cek
+      `gh run list --workflow=release.yml` sampai hijau, lalu
+      `docker manifest inspect ghcr.io/mrrizkin/bajet:1.0.0` untuk memastikan
+      dua arsitektur ada.
 - [ ] Halaman rilis mencantumkan changelog, cara upgrade, dan backup.
 
 ## 8. Setelah rilis
