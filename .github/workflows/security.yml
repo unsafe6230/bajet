@@ -35,8 +35,11 @@ jobs:
 
       - name: Install ripgrep
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ripgrep
+          command -v rg >/dev/null && exit 0
+          # The runner image sometimes ships an apt source that 403s; a failed
+          # index refresh must not fail the scan when rg is already present.
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq ripgrep || rg --version
 
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
