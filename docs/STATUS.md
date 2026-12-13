@@ -1073,3 +1073,25 @@ dan `scripts/build-app.sh` memakai `-X main.version` (bukan
 dicetak `bajet version`; dua berkas chassis bersama ikut berubah dan
 `scripts/chassis.manifest` di-refresh. / Exit: setelah perubahan chassis masuk ke
 bonkos/erp, tarik ulang berkas bersama dan buang deviasi ini.
+
+## CI dan pemindaian keamanan (keputusan, 2026-12-13)
+
+- **Tidak ada Forgejo Actions runner.** `vm-infra` memutuskan "tanpa CI runner"
+  karena satu `docker build` bisa >1 GB dan mem-OOM seluruh stack di VM 4 GB
+  (`infra.md` §1). Karena itu repo ini **tidak** menyimpan
+  `.forgejo/workflows/`; workflow yang antre tanpa runner hanya jadi noise.
+- **Renovate** dijalankan instance-wide oleh `vm-infra` (cron Senin 07:00,
+  `renovate/config.js`, `requireConfig: "optional"`). Repo ini sengaja **tidak**
+  punya `renovate.json`: file repo akan menimpa setelan mingguan bersama
+  (automerge, batas PR, minimumReleaseAge).
+- **Security scan** mingguan `vm-infra` (Semgrep p/default,p/dockerfile,p/ci +
+  Gitleaks, Senin 07:30) memindai semua repo termasuk `bajet`. `just verify-full`
+  tetap bisa dijalankan lokal: `check-secrets` kini punya `.gitleaks.toml`
+  (sebelumnya gagal karena file yang dirujuk tidak pernah ada).
+- Hasil pindai `mrrizkin/bajet` setelah perbaikan: **0 temuan**. Sebelumnya 4:
+  dua `gha-curl-pipe-shell` (workflow yang lalu dihapus), satu
+  `renovate-missing-minimum-release-age` (config repo yang lalu dihapus), dan
+  satu false positive `invalid-usage-of-modified-variable` di
+  `internal/features/audit/service.go` yang diperbaiki dengan mengganti nama
+  hasil (`prepared`) alih-alih mem-shadow parameter.
+
