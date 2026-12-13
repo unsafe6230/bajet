@@ -29,10 +29,13 @@ jobs:
         with:
           bun-version: 1.4.3
 
-      - name: Install ripgrep and just
+      - name: Install build dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ripgrep
+          sudo apt-get install -y -qq ripgrep \
+            pkg-config libglib2.0-dev libgtk-3-dev libsoup-3.0-dev \
+            libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
           curl -fsSL https://just.systems/install.sh | bash -s -- --to /usr/local/bin
 
       - name: Cache the native PDF reader
