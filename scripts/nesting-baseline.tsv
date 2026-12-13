@@ -1,0 +1,8 @@
+internal/features/import/parsers/bni/parser.go	if dateStart >= 0	14
+internal/features/import/parsers/cimb/parser.go	if afterHeader	11
+internal/features/import/parsers/bjb/parser.go	if ok	10
+internal/features/import/parsers/maybank/parser.go	if ok	10
+internal/features/import/parsers/bca/validator.go	if len(transactions) > 0	9
+internal/features/import/parsers/maybank/parser.go	if len(pages) > 0	9
+internal/features/import/parsers/bni/parser.go	if postingDate != ""	8
+internal/features/import/parsers/danamon/parser.go	if afterHeader	8

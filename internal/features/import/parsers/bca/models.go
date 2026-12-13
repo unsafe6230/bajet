@@ -1,0 +1,78 @@
+// Package bca reads BCA e-statements. The numbers in a statement are exact, so
+// the parser is deterministic and never asks the model: a misread digit still
+// looks like a plausible amount.
+package bca
+
+// DocumentType is stored in scan_history.type and names the storage directory.
+const DocumentType = "bca"
+
+// BankInfo is the account header of one statement.
+type BankInfo struct {
+	Product         *string `json:"product"`
+	AccountNumber   *string `json:"account_number"`
+	Periode         *string `json:"periode"`
+	Currency        *string `json:"currency"`
+	Branch          *string `json:"branch"`
+	CustomerName    *string `json:"customer_name"`
+	CustomerAddress *string `json:"customer_address"`
+}
+
+// Transaction is one statement line. BCA prints PEND for transactions that have
+// no calendar date yet, which is why the date is not a time.Time.
+type Transaction struct {
+	TransactionDate  any     `json:"transaction_date"`
+	DescriptionLine1 string  `json:"description_line1"`
+	DescriptionLine2 string  `json:"description_line2"`
+	BranchCode       string  `json:"branch_code"`
+	Amount           float64 `json:"amount"`
+	IsCredit         bool    `json:"is_credit"`
+	RunningBalance   float64 `json:"running_balance"`
+}
+
+// Security mirrors the legacy permission block. pikepdf reported only the first
+// two; the rest stayed at their permissive defaults.
+type Security struct {
+	IsEncrypted        bool `json:"is_encrypted"`
+	HasPassword        bool `json:"has_password"`
+	AllowsPrinting     bool `json:"allows_printing"`
+	AllowsCopying      bool `json:"allows_copying"`
+	AllowsModification bool `json:"allows_modification"`
+}
+
+// Font is one font referenced by the document.
+type Font struct {
+	Name       string  `json:"name"`
+	Type       *string `json:"type"`
+	Encoding   *string `json:"encoding"`
+	IsEmbedded bool    `json:"is_embedded"`
+}
+
+// PDFMetadata is the document identity the client uses for integrity checks.
+type PDFMetadata struct {
+	FileSizeBytes    *int64    `json:"file_size_bytes"`
+	FileHashSHA1     *string   `json:"file_hash_sha1"`
+	PDFVersion       *string   `json:"pdf_version"`
+	PageCount        *int      `json:"page_count"`
+	Title            *string   `json:"title"`
+	Author           *string   `json:"author"`
+	Producer         *string   `json:"producer"`
+	Creator          *string   `json:"creator"`
+	CreationDate     *string   `json:"creation_date"`
+	ModificationDate *string   `json:"modification_date"`
+	Security         *Security `json:"security"`
+	Fonts            []Font    `json:"fonts"`
+}
+
+// Statement is the result stored and returned to the client.
+type Statement struct {
+	Info              BankInfo      `json:"info"`
+	PDFMetadata       *PDFMetadata  `json:"pdf_metadata"`
+	TransactionCount  int           `json:"transaction_count"`
+	OpeningBalance    float64       `json:"opening_balance"`
+	ClosingBalance    float64       `json:"closing_balance"`
+	TotalCreditAmount float64       `json:"total_credit_amount"`
+	TotalDebitAmount  float64       `json:"total_debit_amount"`
+	TotalCredit       int           `json:"total_credit"`
+	TotalDebit        int           `json:"total_debit"`
+	Transactions      []Transaction `json:"transactions"`
+}

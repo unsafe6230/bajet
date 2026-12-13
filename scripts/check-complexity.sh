@@ -9,6 +9,7 @@ cd "$root"
 threshold=15
 nesting_ceiling=8
 baseline="scripts/complexity-baseline.tsv"
+nesting_baseline="scripts/nesting-baseline.tsv"
 
 # Generated sqlc output is machine-written and excluded; tests measure
 # fixtures, not the code under review.
@@ -18,10 +19,12 @@ if [[ ${#files[@]} -eq 0 ]]; then
   exit 1
 fi
 
-if [[ ! -f "$baseline" ]]; then
-  printf 'check-complexity: missing %s\n' "$baseline" >&2
-  exit 1
-fi
+for required in "$baseline" "$nesting_baseline"; do
+  if [[ ! -f "$required" ]]; then
+    printf 'check-complexity: missing %s\n' "$required" >&2
+    exit 1
+  fi
+done
 
 current="$(go tool gocognit -over "$threshold" \
   -f '{{.Complexity}}	{{.PkgName}}	{{.FuncName}}	{{.Pos}}' \
@@ -74,9 +77,49 @@ if ! nesting="$(go tool nestif --min "$nesting_ceiling" "${files[@]}" 2>"$nestif
   printf 'check-complexity: nestif failed to run:\n%s\n' "$(cat "$nestif_log")" >&2
   exit 1
 fi
-if [[ -n "$nesting" ]]; then
-  printf '%s\n' "Nesting weight over $nesting_ceiling:" "$nesting" >&2
+# Nesting has no per-function baseline because the ceiling is a shape, not a
+# score. Ported bank parsers are the exception: their bodies are the legacy
+# bodies, and rewriting them would be a parsing change. Each entry pins one
+# file, the snippet nestif named, and the weight; it may only shrink.
+nesting_report=""
+nesting_keys=""
+while IFS= read -r line; do
+  [[ -z "$line" ]] && continue
+  parsed="$(printf '%s\n' "$line" | sed -n \
+    's|^\([^:]*\):[0-9]*:[0-9]*: `\(.*\)` has complex nested blocks (complexity: \([0-9]*\))$|\1\t\2\t\3|p')"
+  if [[ -z "$parsed" ]]; then
+    nesting_report+="  $line"$'\n'
+    fail=1
+    continue
+  fi
+  IFS=$'\t' read -r file snippet weight <<< "$parsed"
+  allowed="$(awk -F'\t' -v f="$file" -v s="$snippet" '$1 == f && $2 == s { print $3 }' "$nesting_baseline")"
+  nesting_keys+="$file"$'\t'"$snippet"$'\n'
+  if [[ -z "$allowed" ]]; then
+    nesting_report+="  new   $weight  $file  \`$snippet\`"$'\n'
+    fail=1
+  elif (( weight > allowed )); then
+    nesting_report+="  grew  $weight > $allowed  $file  \`$snippet\`"$'\n'
+    fail=1
+  fi
+done <<< "$nesting"
+
+if [[ -n "$nesting_report" ]]; then
+  printf '%s\n' "Nesting weight over $nesting_ceiling:" "$nesting_report" >&2
+  printf '%s\n' "Flatten with an early continue or a guard clause." >&2
   fail=1
+fi
+
+stale_nesting=""
+while IFS=$'\t' read -r file snippet allowed; do
+  [[ -z "${file:-}" || "$file" == \#* ]] && continue
+  if ! grep -qxF "$file"$'\t'"$snippet" <<< "$nesting_keys"; then
+    stale_nesting+="  $file  \`$snippet\`  (was $allowed, now under $nesting_ceiling)"$'\n'
+  fi
+done < "$nesting_baseline"
+if [[ -n "$stale_nesting" ]]; then
+  printf 'Nesting baseline entries that can be removed from %s:\n%s' \
+    "$nesting_baseline" "$stale_nesting"
 fi
 
 exit "$fail"

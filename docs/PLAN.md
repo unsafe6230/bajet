@@ -408,15 +408,33 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
    (`accounts`) dengan `TIMESTAMP`/`TEXT`, `emit_prepared_queries`, `RETURNING`,
    `ON CONFLICT DO UPDATE`, `LIMIT/OFFSET`, dan `go_type` override `*_minor` →
    `money.Amount`. Exit: `just sqlc-generate` bersih dan test repository lulus.
-2. **pdf_oxide di container** (sebelum P5): `go run .../cmd/install` di builder
-   untuk `linux/amd64` dan `linux/arm64`; ukuran image akhir; runtime glibc.
-   Exit: image mem-parse corpus di dalam container.
+2. **pdf_oxide di container** (sebelum P5) — **selesai untuk `linux/amd64`,
+   `linux/arm64` belum terbukti** (P5a, 2026-12-13). `Containerfile` menjalankan
+   `go run github.com/yfedoseev/pdf_oxide/go/cmd/install -write-flags` di stage
+   Go sebelum `go build`. Bukti: `docker build --platform linux/amd64` 307 s,
+   image 154 MB, binary 67 MB, `ldd` hanya `libm/libgcc_s/libc` (tidak ada
+   `libpdf_oxide.so`), dan
+   `docker run --rm -v "$PWD/testdata/corpus:/testdata/corpus:ro"
+   --entrypoint /app/bajet bajet:p5a statement parse
+   '/testdata/corpus/bca/1350672202Oct2026 GALERI.pdf'`
+   mencetak `row_count` 104 dari PDF ber-owner-password.
+   arm64 ditolak sebagai bukti: mesin ini tidak punya binfmt/qemu-aarch64
+   (`/proc/sys/fs/binfmt_misc` kosong), jadi `RUN go run` pada base arm64 akan
+   berhenti dengan `exec format error`, bukan membuktikan apa pun. Installer
+   memilih arsip dari `GOOS/GOARCH` builder, jadi build arm64 di runner arm64
+   memakai jalur yang sama.
 3. **Kunci tulis SQLite** (sebelum P3): dua request assign bersamaan; ukur
    `SQLITE_BUSY`. Exit: tidak ada 500, retry `busy_timeout` cukup, atau putuskan
    antrean tulis tunggal di Go.
-4. **pdfcpu dekripsi** (sebelum P5): fixture berpassword (BNI, Danamon, Mandiri)
-   yang di omniscan pernah "unopenable". Exit: kode error membedakan
-   `password_required` vs `password_incorrect`.
+4. **pdfcpu dekripsi** (sebelum P5) — **selesai** (P5a). `pdfx.ExtractBytes`
+   memakai `ErrPasswordRequired`/`ErrPasswordIncorrect`; CLI memetakannya ke
+   exit 3/4 dan kode `password_required`/`password_incorrect`. Fixture Mandiri
+   `ConsolidatedStatement_...pdf` tanpa password → exit 3, password salah →
+   exit 4, password benar (`28121985`) → dekripsi lolos dan parser membaca 402
+   baris; CLI lalu keluar 8 `balance_mismatch` karena fixture itu ada di daftar
+   xfail aritmetika. Fixture BCA ber-owner-password
+   (`1350672202Oct2026 GALERI.pdf`) terbaca tanpa password di container
+   (`TestCommittedOwnerPasswordStatementParses` + `docker run` di atas).
 5. **Tauri 2 di tiga OS** (sebelum P7): shell memuat build SPA, keychain, file
    dialog. Exit: daftar batasan WebView per OS ditulis (cookie SameSite, WebAuthn
    origin `tauri://localhost`), build CI hijau untuk ketiga target.

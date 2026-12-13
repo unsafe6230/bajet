@@ -22,6 +22,18 @@ RUN go mod download
 COPY . .
 COPY --from=frontend /src/public ./public
 
+# The native PDF reader links pdf_oxide's Rust static library. The installer
+# downloads it for this platform and writes the absolute paths into a file the
+# build needs; `just pdf-flags` does the same on a workstation.
+RUN go run github.com/yfedoseev/pdf_oxide/go/cmd/install \
+      -write-flags internal/platform/pdfx \
+    && sed -i \
+      -e 's/^package pdfoxide$/package pdfx/' \
+      -e 's|^//go:build !pdf_oxide_dev$|//go:build !pdf_oxide_stub|' \
+      internal/platform/pdfx/cgo_flags.go \
+    && printf '\nconst pdfOxideFlagsMissingRunJustPdfFlags = true\n' \
+      >> internal/platform/pdfx/cgo_flags.go
+
 RUN CGO_ENABLED=1 GOOS=linux go build -trimpath \
       -ldflags="-s -w -X bajet/internal/bootstrap.buildVersion=${VERSION}" \
       -o /out/bajet ./cmd/bajet

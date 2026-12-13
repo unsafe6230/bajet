@@ -32,3 +32,6 @@ resources/auto-imports.d.ts
 resources/components.d.ts
 auto-imports.d.ts
 components.d.ts
+
+# Absolute lib paths for this machine, written by `just pdf-flags`.
+/internal/platform/pdfx/cgo_flags.go

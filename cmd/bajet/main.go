@@ -35,6 +35,8 @@ func main() {
 			os.Exit(runUser(os.Args[2:]))
 		case "demo":
 			os.Exit(runDemo(os.Args[2:], os.Stdout))
+		case "statement":
+			os.Exit(runStatement(os.Args[2:], os.Stdout, os.Stderr))
 		}
 	}
 	serve()

@@ -1,8 +1,9 @@
 # Status — Bajet
 
-Tanggal: 2026-12-13. Fase terakhir yang selesai: **P4 (UI Nuxt UI, i18n, gate
-`check-ui`, demo seed)**. P0–P4 ter-commit di `075c2e6` kecuali pekerjaan P4 yang
-masih di working tree. Import PDF/OCR (P5) belum dikerjakan.
+Tanggal: 2026-12-13. Fase terakhir yang selesai: **P5a (port pembaca PDF + 12
+parser bank, normalisasi uang integer, deteksi bank, image tunggal)**. P0–P4
+ter-commit di `4cb29c2`; P5a ada di working tree. Sisa P5 (unggah, API, UI
+perbaikan) belum dikerjakan.
 
 ## Aturan migrasi
 
@@ -419,6 +420,117 @@ detail saat slot `expanded` tidak dipakai.
   masih `UEmpty` + tombol nonaktif.
 - `UFileUpload` + `UProgress`, `GET /imports`, dan skema `imports` di
   `api/openapi.yaml`.
+
+## P5a — pembaca PDF, 12 parser bank, normalisasi uang (selesai)
+
+Yang diport dari `dak/omniscan` tanpa mengubah logika parsing: `platform/pdfx`
+(pdf_oxide + pdfcpu, 1.773 baris), `platform/pdfdoc`, `platform/scanpipe`
+(dipangkas ke `Text`/`Input`/`Direct`/`Parser`/`Validator`/`Issue`),
+`platform/stmt`, dan dua belas paket bank di
+`internal/features/import/parsers/<bank>` beserta test paritasnya. Handler,
+repository SQL, enrich, dan jalur LLM **tidak** diport.
+
+Tambahan milik Bajet:
+
+- `internal/features/import/normalize.go` (paket `estatement`): `Statement`,
+  `Row`, konversi float→minor lewat teks desimal (`FormatFloat(v,'f',2,64)` →
+  `money.Parse`), batas `|v| ≥ 1e13`/NaN/Inf ditolak, `SignedMinor`,
+  `NetMinor`, `PostedAt`, `ParsePeriod`, dan `Validate` dengan toleransi nol.
+- Satu `adapter.go` per bank memetakan statement warisan ke `estatement`.
+  Baris bernominal nol dibuang (penanda `SALDO AWAL`). BCA `PEND` diletakkan
+  pada hari pertama periode (bukan `time.Now()`); tanggal kosong menjadi
+  `ErrDateMissing`, tanggal tak dikenal `ErrDateUnparsable`.
+- `parsers/detect.go`: aturan teks halaman 1 berbobot, bukan nama berkas;
+  `ErrUnknownBank`/`ErrAmbiguousBank` + confidence.
+- `cmd/bajet statement parse <file> [--password=] [--bank=]`: JSON `Statement`
+  (uang string lewat `money`), exit 2/3/4/5/6/7/8 untuk
+  usage/password_required/password_incorrect/unknown_bank/ambiguous_bank/
+  parse_failed/balance_mismatch.
+- `just pdf-flags` menulis `internal/platform/pdfx/cgo_flags.go` (gitignored)
+  dari installer pdf_oxide. Tanpa berkas itu `go build ./...` berhenti di
+  `guard.go: undefined: pdfOxideFlagsMissingRunJustPdfFlags`, dan
+  `go build -tags pdf_oxide_stub ./...` memakai stub yang menjawab
+  `ErrNotInstalled` dengan teks "jalankan `just pdf-flags`".
+- `Containerfile` menjalankan installer di stage Go sebelum `go build`; tetap
+  satu image (bun → golang cgo → distroless cc nonroot).
+
+### Perintah dan hasil
+
+| Perintah | Hasil |
+| --- | --- |
+| `just verify` | exit 0 (termasuk `go test -race ./...`, staticcheck, format, chassis) |
+| `go test ./internal/features/import/... -run Corpus -v` | 12 bank, 41 fixture, 11.457 baris, 0 `FAIL` (4 xfail aritmetika, lihat bawah) |
+| `go test ./internal/platform/pdfx/` | lulus, termasuk owner-password `1350672202Oct2026 GALERI.pdf` (10 halaman) dan `ErrPasswordRequired` vs `ErrPasswordIncorrect` |
+| `go build ./...` tanpa `cgo_flags.go` | gagal: `guard.go: undefined: pdfOxideFlagsMissingRunJustPdfFlags` |
+| `go build -tags pdf_oxide_stub ./...` + `go test -tags pdf_oxide_stub ./internal/platform/pdfx` | exit 0; `ExtractBytes` → `ErrNotInstalled` dengan teks "jalankan `just pdf-flags`" |
+| `rg -n "float64" internal/features/import --glob '!**/parsers/**'` | hanya `normalize.go` |
+| `docker build -f Containerfile --platform linux/amd64 -t bajet:p5a .` | exit 0, 307 s cold; rebuild dari layer cache 1 m 10 s |
+| `docker run --rm -v "$PWD/testdata/corpus:/testdata/corpus:ro" --entrypoint /app/bajet bajet:p5a statement parse '/testdata/corpus/bca/1350672202Oct2026 GALERI.pdf'` | `row_count` 104, exit 0 |
+| `docker run ... mandiri/DOC-...WA0011.pdf --password=14081989` | `row_count` 117, opening `3607921.70`, closing `7882.70`, exit 0 |
+| `docker run ... mandiri/Consolidated...pdf` tanpa password / salah | exit 3 `password_required` / exit 4 `password_incorrect` |
+| `docker images bajet:p5a` | 154 MB; binary 67 MB |
+| `ldd /tmp/bajet-p5a` | `linux-vdso`, `libm`, `libgcc_s`, `libc` saja — tidak ada `libpdf_oxide.so` |
+
+Ringkasan corpus (`-run Corpus -v`): bca 5 file/4.375 baris, bjb 1/84,
+bni 6/791, bpddiy 3/48, bri 5/3.046, cimb 2/1.679, danamon 2/83, kanti 1/48,
+mandiri 8/1.011, maybank 3/188, ocbc 1/64, permata 4/40.
+
+### Xfail eksplisit (aritmetika)
+
+Empat fixture tidak memenuhi `opening + Σcredit − Σdebit == closing` karena
+parser warisan tidak memuat satu baris yang tercetak di ringkasan. Adapter tetap
+jujur (tidak "memperbaiki" saldo); `corpus_test.go` mencocokkan selisihnya persis
+dan akan gagal bila selisih berubah atau hilang:
+
+| Fixture | Selisih (minor) |
+| --- | --- |
+| `mandiri/ConsolidatedStatement_145-00-1531581-1_2026-06-01_2026-06-30.pdf` | 39.157.985 |
+| `mandiri/DOC-20260519-WA0012..pdf` | 10.300.000 |
+| `mandiri/DOC-20260519-WA0013..pdf` | 59.900.000 |
+| `permata/PB_Transaction_History_Sep26.pdf` | -16.223.700 |
+
+### Deviasi P5a
+
+Deviation: §5 Boundaries (money) / Reason: `float64` hidup di dalam paket parser
+warisan; satu titik konversi di `normalize.go` memakai teks desimal, bukan
+`int64(v*100)`. Alasan lengkap dan exit ada di `docs/MONEY.md`.
+
+Deviation: §8 Function Shape / Reason: 57 fungsi parser warisan melewati
+cognitive complexity 15 dan 8 blok melewati nesting ceiling 8. Badan fungsi
+adalah badan omniscan; menulis ulang berarti mengubah parsing. Semuanya dicatat
+di `scripts/complexity-baseline.tsv` dan `scripts/nesting-baseline.tsv` (format
+berkas + cuplikan + bobot, hanya boleh turun). / Exit: refactor fungsi tersebut
+saat test paritas sudah tidak diperlukan, lalu hapus entri baseline.
+
+Deviation: §4 Determinism / Reason: `check-complexity.sh` (berkas chassis)
+ditambah dukungan `scripts/nesting-baseline.tsv` agar port parser tidak
+menghapus gate nestif; entri baru tetap gagal, hanya entri tercatat yang boleh
+bertahan. / Exit: kosongkan `nesting-baseline.tsv` setelah parser dirapikan,
+lalu kembalikan skrip ke versi chassis hanya-ceiling.
+
+Deviation: PLAN §11.2 / Reason: bukti image hanya `linux/amd64`; mesin ini tidak
+punya binfmt/qemu-aarch64 sehingga build arm64 akan berhenti di `exec format
+error` dan tidak membuktikan apa pun. Installer memilih arsip dari
+`GOOS/GOARCH` builder. / Exit: jalankan `docker build --platform linux/arm64`
+di runner arm64 dan catat ukuran image-nya.
+
+Catatan perintah DoD: `rg --glob '!parsers/**'` tidak mengecualikan direktori
+bersarang pada ripgrep (glob dicocokkan ke path lengkap), jadi perintah yang
+benar adalah `--glob '!**/parsers/**'`; dengan glob itu hasilnya hanya
+`normalize.go`.
+
+Catatan perintah container: binary image ada di `/app/bajet` (entrypoint
+default), bukan `/bajet`, dan corpus tidak di-`COPY` ke image produksi. Karena
+itu bukti memakai `--entrypoint /app/bajet` + bind mount corpus read-only.
+
+Deviation: PLAN §11 (build tag) / Reason: stub memakai tag opt-in
+`pdf_oxide_stub`, bukan `!pdf_oxide_installed`. Implementasi asli harus menjadi
+build default supaya `just compile` dan `go build ./...` memakai reader native
+tanpa flag tambahan; guard `pdfOxideFlagsMissingRunJustPdfFlags` yang membuat
+build default gagal dengan pesan jelas saat `cgo_flags.go` belum ada. Stub tetap
+tersedia lewat `-tags pdf_oxide_stub` dan mengembalikan `ErrNotInstalled`. / Exit:
+kembalikan ke penamaan `pdf_oxide_installed` bila build default kelak boleh
+memakai stub.
 
 ## P0 — fondasi chassis SQLite + SPA (selesai, jangan diulang)
 

@@ -53,7 +53,7 @@ alias generate-types := assets
 
 [doc('Compile every package. Fastest check that the tree still builds.')]
 [group('build')]
-compile:
+compile: pdf-flags
     go build ./...
 
 # --- Format and lint --------------------------------------------------------
@@ -117,6 +117,24 @@ sqlc-generate:
     go run ./cmd/schema
     go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
 
+# --- PDF reader -------------------------------------------------------------
+
+# The native PDF reader links a Rust static library. The installer writes the
+# absolute include and library paths for this machine into a gitignored file, so
+# every go command picks them up without each recipe exporting CGO flags. A
+# fresh checkout has no such file, and the build says so.
+[doc('Write the cgo flags the native PDF reader links against.')]
+[group('build')]
+pdf-flags:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    flags=internal/platform/pdfx/cgo_flags.go
+    if [ ! -f "$flags" ] || [ go.mod -nt "$flags" ]; then
+      go run github.com/yfedoseev/pdf_oxide/go/cmd/install -env-only -write-flags internal/platform/pdfx >/dev/null
+      sed -i -e 's/^package pdfoxide$/package pdfx/' -e 's|^//go:build !pdf_oxide_dev$|//go:build !pdf_oxide_stub|' "$flags"
+      printf '\nconst pdfOxideFlagsMissingRunJustPdfFlags = true\n' >> "$flags"
+    fi
+
 # --- Tests ------------------------------------------------------------------
 
 [doc('Run the whole suite: types, Go tests, frontend tests.')]
@@ -125,8 +143,13 @@ test: type-check test-go test-frontend
 
 [doc('Run Go tests with the race detector.')]
 [group('test')]
-test-go:
+test-go: pdf-flags
     go test -race ./...
+
+[doc('Parse every committed bank statement and print one line per bank.')]
+[group('test')]
+test-corpus: pdf-flags
+    go test ./internal/features/import/... -run Corpus -v
 
 [doc('Run frontend unit tests.')]
 [group('test')]
