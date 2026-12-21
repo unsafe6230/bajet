@@ -12,7 +12,11 @@ MCP Nuxt UI (`https://ui.nuxt.com/mcp`: `search_components`, `get_component`,
 Jangan menumpuk kartu: `UCard` tidak boleh berisi `UCard` lain atau blok visual
 kartu (latar `bg-elevated` + sudut membulat) di dalamnya. Di dalam `UCard`, pakai
 `USeparator` dan section polos; `UEmpty` di dalam `UCard` wajib
-`variant="naked"` agar tidak menampilkan bingkai kartu kedua.
+`variant="naked"` agar tidak menampilkan bingkai kartu kedua. 
+
+Tata letak halaman memakai `UDashboardPanel` dengan slot `#header` untuk
+navbar/toolbar dan `#body` untuk konten halaman (body-nya `overflow-y-auto`);
+jangan menaruh konten halaman di slot default karena tidak ikut bisa di-scroll.
 
 ## 1. Prinsip
 

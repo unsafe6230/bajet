@@ -50,6 +50,9 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
   transfer tetap read-only inline. Penerima bisa dipilih dari daftar atau
   diketik nama baru (opsi `Tambah "..."`/Enter membuat penerima lalu langsung
   memakainya di transaksi).
+- Scroll halaman diperbaiki: `AppLayout` memakai slot `#header` dan `#body`
+  `UDashboardPanel` (body `overflow-y-auto`, padding halaman dari view), bukan
+  slot default yang tidak dapat di-scroll.
 - Tidak ada `UCard` di dalam `UCard`; kartu-dalam-kartu visual dihapus: section
   target di `CategoryPanel` kini `USeparator` + section polos, dan `UEmpty` di
   dalam `UCard` (`CategoryPanel`, `AccountsView`, `MembersSection`) memakai

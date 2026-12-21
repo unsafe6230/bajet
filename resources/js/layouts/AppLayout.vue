@@ -166,29 +166,33 @@ useShortcuts({ palette: openPalette, search: openPalette });
       </template>
     </UDashboardSidebar>
 
-    <UDashboardPanel id="main">
-      <UDashboardNavbar v-if="!hideNavbar" :title="title ?? budgetName">
-        <template #right>
+    <UDashboardPanel id="main" :ui="{ body: 'flex flex-col flex-1 min-h-0 overflow-y-auto gap-0 p-0' }">
+      <template #header>
+        <UDashboardNavbar v-if="!hideNavbar" :title="title ?? budgetName">
+          <template #right>
+            <UButton
+              :icon="icons.search"
+              color="neutral"
+              variant="ghost"
+              :aria-label="t('common.search')"
+              @click="openPalette" />
+          </template>
+        </UDashboardNavbar>
+        <div v-else class="border-default flex items-center justify-between gap-2 border-b px-4 py-2 lg:hidden">
+          <UDashboardSidebarToggle />
+          <span class="text-highlighted min-w-0 truncate text-sm font-semibold">{{ title ?? budgetName }}</span>
           <UButton
             :icon="icons.search"
             color="neutral"
             variant="ghost"
             :aria-label="t('common.search')"
             @click="openPalette" />
-        </template>
-      </UDashboardNavbar>
-      <div v-else class="border-default flex items-center justify-between gap-2 border-b px-4 py-2 lg:hidden">
-        <UDashboardSidebarToggle />
-        <span class="text-highlighted min-w-0 truncate text-sm font-semibold">{{ title ?? budgetName }}</span>
-        <UButton
-          :icon="icons.search"
-          color="neutral"
-          variant="ghost"
-          :aria-label="t('common.search')"
-          @click="openPalette" />
-      </div>
-      <slot name="toolbar" />
-      <slot />
+        </div>
+        <slot name="toolbar" />
+      </template>
+      <template #body>
+        <slot />
+      </template>
     </UDashboardPanel>
 
     <UModal v-model:open="paletteOpen" :ui="{ content: 'sm:max-w-lg' }">
