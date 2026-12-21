@@ -178,20 +178,19 @@ function bankName(item: ImportRecord): string {
 </script>
 
 <template>
-  <AppLayout :title="t('import.title')">
-    <template #toolbar>
-      <UDashboardToolbar>
-        <template #right>
-          <UButton
-            :icon="icons.import"
-            :label="t('import.upload')"
-            :disabled="accountOptions.length === 0"
-            @click="openUpload" />
-        </template>
-      </UDashboardToolbar>
-    </template>
+  <AppLayout :title="t('import.title')" hide-navbar>
+    <header class="bajet-page-header px-4 py-3 sm:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-highlighted text-xl font-semibold">{{ t("import.title") }}</h1>
+        <UButton
+          :icon="icons.import"
+          :label="t('import.upload')"
+          :disabled="accountOptions.length === 0"
+          @click="openUpload" />
+      </div>
+    </header>
 
-    <div class="space-y-4 p-4">
+    <div class="space-y-4 p-4 sm:p-6">
       <UTable
         :data="imports.data.value?.items ?? []"
         :columns="columns"

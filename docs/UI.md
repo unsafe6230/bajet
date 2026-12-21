@@ -21,6 +21,36 @@ komponennya di MCP Nuxt UI (`search_components`, `get_component`,
 5. **Edit di tempat.** Nominal dan kategori diubah di baris tabel, bukan di
    halaman form terpisah.
 
+## 2. Tata letak ala register
+
+Acuan visual diambil dari panduan register di `artifacts/` + `artifacts/screenshots`.
+Bahasa tetap Bahasa Indonesia sehari-hari (lihat `docs/PLAN.md` §13).
+
+- **Sidebar gelap** (`AppLayout`) memuat nama anggaran, navigasi utama
+  (Anggaran, Transaksi, Impor), lalu daftar rekening on-budget dengan total
+  saldo dan saldo per rekening. Saldo negatif (kartu kredit) memakai pill
+  merah. Klik rekening membuka register `/transactions?account=<id>`.
+- **Header anggaran** berisi navigasi bulan, kartu RTA (hijau/merah) dengan label
+  "Belum dialokasikan", tombol `Alokasikan`, dan tab filter (`Semua`, `Kurang`,
+  `Sisa`, `Lewat`, `Dilewati`).
+- **Tabel anggaran** bergaya register: baris kelompok berlatar tipis, baris pos
+  dengan nama + petunjuk target (`Kurang RpX` / `Target RpY · bulanan`) +
+  `UProgress` tipis, kolom `Dialokasikan` bisa diedit inline, `Terpakai` redup,
+  dan `Sisa` memakai `AvailablePill` (hijau = target penuh, kuning = kurang,
+  merah = lewat; tanpa target = teks biasa).
+- **Panel detail pos** menempel di kanan pada desktop dan slideover di mobile:
+  angka Sisa, rincian bulan lalu/dialokasikan/terpakai, kartu Target, aksi
+  pindah dana/lewati/atur target, dan transaksi terakhir.
+- **Register transaksi/rekening** punya header nama rekening + saldo, kolom
+  `Uang keluar` dan `Uang masuk` terpisah di desktop (di mobile digabung jadi
+  `Nominal`), ikon status cocok/belum/kunci yang bisa diklik, dan catatan.
+- **Mobile**: tabel anggaran berubah menjadi kartu per kelompok dengan pill Sisa
+  di kanan; kolom sekunder disembunyikan lewat breakpoint, bukan dihapus.
+
+Token warna sidebar/pill ada di `resources/css/global.css` (`--bajet-sidebar-*`,
+`.bajet-pill-*`, `.bajet-rta-*`, `.bajet-budget-row-selected`). Warna tetap
+lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
+
 ## 2. Peta komponen (wajib)
 
 | Kebutuhan | Komponen |
@@ -46,6 +76,8 @@ komponennya di MCP Nuxt UI (`search_components`, `get_component`,
 | Error halaman | `UAlert` (inline) / `UError` (404, 500) |
 | Badge status | `UBadge` (color + variant `subtle`) |
 | Progres target | `UProgress` + label `terkumpul/butuh` |
+| Pill sisa pos | `AvailablePill` (`components/budget/AvailablePill.vue`) |
+| Daftar rekening sidebar | `ul` + `UButton` block di `AppLayout` |
 | Tab pengaturan | `UTabs` / `UNavigationMenu orientation="vertical"` |
 | Paginasi | `UPagination` (`v-model:page`, `:total`, `:items-per-page`) |
 | Cari cepat / command | `UCommandPalette` (`Cmd+K`) |
@@ -78,7 +110,8 @@ komponennya di MCP Nuxt UI (`search_components`, `get_component`,
 ```
 
 Baris grup memakai `expanded` + `row.original.children`; subtotal grup dihitung
-di `queries/budget.ts`, bukan di template.
+di `queries/budget.ts`, bukan di template. `meta.class.tr` dipakai untuk
+menyorot baris terpilih dan latar baris grup; sel Sisa memakai `AvailablePill`.
 
 ### Form dalam modal
 

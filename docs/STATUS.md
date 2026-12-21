@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-21. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-21. Fase terakhir: **P10 (UI/UX ala register)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,50 @@ Tanggal: 2026-12-21. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/mrrizkin/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P10 — UI/UX ala register (2026-12-21)
+
+### Selesai
+
+- Shell `AppLayout`: sidebar navy seperti register, header anggaran + nama
+  anggaran, navigasi Anggaran/Transaksi/Impor, daftar rekening on-budget dengan
+  total saldo dan pill merah untuk saldo negatif, klik rekening membuka
+  register `/transactions?account=<id>`, footer pengguna + ikon pengaturan.
+  Navbar disembunyikan di desktop untuk halaman yang sudah punya header sendiri
+  dan diganti bar mobile (toggle sidebar + cari).
+- `BudgetView`: header bulan + kartu RTA hijau/merah + tombol Alokasikan +
+  tab filter; tabel register dengan baris kelompok berlatar tipis, petunjuk
+  target di bawah nama pos, progress `UProgress`, sel Dialokasikan inline,
+  `AvailablePill` semantik (hijau/kuning/merah, teks biasa untuk tanpa target),
+  baris terpilih terhighlight; kartu mobile per kelompok.
+- `CategoryPanel` baru: pill Sisa, status "Lewat/Kurang", rincian bulan
+  lalu/dialokasikan (inline edit)/terpakai, kartu Target dengan progress,
+  aksi pindah/lewati/atur target, transaksi terakhir.
+- `TransactionsView` jadi register: header rekening + saldo, kolom Uang
+  keluar/Uang masuk terpisah (mobile: Nominal), kolom Catatan, ikon status
+  cocok/belum/kunci yang bisa diklik untuk toggle status, filter tersinkron ke
+  query `?account=`.
+- `AccountsView` dan `ImportView` memakai header halaman baru + daftar/tabel
+  yang selaras; `ImportView` tombol unggah di header.
+- Token visual di `resources/css/global.css` (sidebar, pill, RTA, baris
+  terpilih); i18n label baru (`nav.accountsSection`, `budget.targetLine`,
+  `transaction.outflowColumn`/`inflowColumn`/`memoColumn`, dll) dan label target
+  yang lebih mudah dipahami ("Jadwal", "Saat ganti bulan").
+- Screenshot diperbarui/ditambah: `docs/screenshots/budget-desktop.png`,
+  `budget-mobile.png`, `budget-target.png`, `transactions-desktop.png`,
+  `settings-perangkat.png`.
+
+### Bukti
+
+| Perintah | Hasil |
+| --- | --- |
+| `just check-ui` | `ui markup matches docs/UI.md` |
+| `just type-check` | exit 0 |
+| `just verify` | exit 0 (frontend, Go, hygiene, desktop-check, mobile-check) |
+| Playwright 1440×900 | Anggaran: sidebar + header RTA + tabel + panel pos (target Dana darurat: kuning, progress, "Kurang Rp250.000"); Transaksi: register dengan kolom Uang keluar/masuk |
+| Playwright 390×844 | Anggaran: kartu per kelompok + pill Sisa; Transaksi: kolom Tanggal/Penerima/Nominal terbaca tanpa scroll horizontal |
+
+Belum disentuh: aplikasi Expo Android masih memakai layout lama (pass terpisah).
 
 ## P7 — desktop Tauri 2 (shell tipis SPA yang sama, selesai)
 

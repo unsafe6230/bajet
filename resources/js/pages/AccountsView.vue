@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import { z } from "zod";
 
 import { t } from "@/i18n/id";
@@ -22,6 +23,7 @@ interface KindOption {
   value: string;
 }
 
+const router = useRouter();
 const toast = useToast();
 const budgets = useBudgetsQuery();
 const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
@@ -157,38 +159,51 @@ function submitClose(): void {
 function kindLabel(value: Account["kind"]): string {
   return kindOptions.value.find((entry) => entry.value === value)?.label ?? value;
 }
+
+function openRegister(account: Account): void {
+  void router.push({ name: "transactions", query: { account: account.public_id } });
+}
 </script>
 
 <template>
-  <AppLayout :title="t('account.title')">
-    <template #toolbar>
-      <UDashboardToolbar class="flex-wrap">
-        <template #right>
-          <UButton :icon="icons.add" :label="t('account.add')" @click="openAdd" />
-        </template>
-      </UDashboardToolbar>
-    </template>
+  <AppLayout :title="t('account.title')" hide-navbar>
+    <header class="bajet-page-header px-4 py-3 sm:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-highlighted text-xl font-semibold">{{ t("account.title") }}</h1>
+          <p class="text-muted mt-1 text-sm">{{ t("account.subtitle") }}</p>
+        </div>
+        <UButton :icon="icons.add" :label="t('account.add')" @click="openAdd" />
+      </div>
+    </header>
 
-    <div class="grid gap-4 p-4 md:grid-cols-2">
-      <UCard v-for="group in groups" :key="group.id">
+    <div class="grid items-start gap-4 p-4 sm:p-6 md:grid-cols-2">
+      <UCard v-for="group in groups" :key="group.id" :ui="{ body: 'p-0 sm:p-0' }">
         <template #header>
-          <h2 class="text-muted text-xs font-medium">{{ group.label }}</h2>
+          <h2 class="text-muted text-xs font-semibold tracking-wide uppercase">{{ group.label }}</h2>
         </template>
 
         <UEmpty v-if="group.items.length === 0" :title="t('common.empty')" :icon="icons.empty" size="sm" />
-        <ul v-else class="space-y-3">
+        <ul v-else class="divide-default divide-y">
           <li
             v-for="account in group.items"
             :key="account.public_id"
-            class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p class="text-highlighted text-sm font-medium">{{ account.name }}</p>
-              <p class="text-muted text-xs">{{ kindLabel(account.kind) }}</p>
+            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <div class="min-w-0">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                class="max-w-full justify-start px-0 font-medium"
+                :label="account.name"
+                :aria-label="t('account.openRegister', { name: account.name })"
+                @click="openRegister(account)" />
+              <p class="text-muted mt-0.5 text-xs">{{ kindLabel(account.kind) }}</p>
             </div>
             <div class="flex items-center gap-2">
               <span
-                class="tabular-nums"
-                :class="minorFromWire(account.balance) < 0 ? 'text-error' : 'text-highlighted'">
+                class="bajet-pill text-sm"
+                :class="minorFromWire(account.balance) < 0 ? 'bajet-pill-error' : 'bajet-pill-neutral'">
                 {{ formatMoney(account.balance) }}
               </span>
               <UTooltip :text="t('account.reconcile')">

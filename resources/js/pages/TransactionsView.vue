@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
 import TransactionModal from "@/components/transactions/TransactionModal.vue";
 import TransferModal from "@/components/transactions/TransferModal.vue";
@@ -10,7 +11,7 @@ import AppLayout from "@/layouts/AppLayout.vue";
 import type { Transaction } from "@/lib/contracts/ledger";
 import { currentMonth, shortDate } from "@/lib/dates";
 import { icons } from "@/lib/icons";
-import { formatMoney, minorFromWire } from "@/lib/money";
+import { formatMinor, formatMoney, minorFromWire } from "@/lib/money";
 import { useBudgetsQuery } from "@/queries/budget";
 import {
   useAccountsQuery,
@@ -33,27 +34,12 @@ interface MenuItem {
   label: string;
   icon: string;
   color?: "error";
+  disabled?: boolean;
   onSelect: () => void;
 }
 
-const columns: TransactionColumn[] = [
-  { id: "occurred_on", header: t("common.date"), accessorKey: "occurred_on" },
-  { id: "payee", header: t("transaction.payee") },
-  { id: "category", header: t("transaction.category") },
-  {
-    id: "account",
-    header: t("transaction.account"),
-    meta: { class: { th: "hidden md:table-cell", td: "hidden md:table-cell" } },
-  },
-  { id: "amount", header: t("common.amount"), meta: { class: { th: "text-right", td: "text-right" } } },
-  {
-    id: "state",
-    header: t("common.status"),
-    meta: { class: { th: "hidden sm:table-cell", td: "hidden sm:table-cell" } },
-  },
-  { id: "actions", header: "" },
-];
-
+const route = useRoute();
+const router = useRouter();
 const toast = useToast();
 const budgets = useBudgetsQuery();
 const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
@@ -61,12 +47,96 @@ const accounts = useAccountsQuery(budgetId);
 const categories = useCategoriesQuery(budgetId);
 const payees = usePayeesQuery(budgetId);
 
-const accountFilter = ref("");
+const accountFilter = ref(String(route.query.account ?? ""));
 const categoryFilter = ref("");
 const stateFilter = ref("");
 const search = ref("");
 const page = ref(1);
 const searchInput = ref<{ inputRef?: HTMLInputElement } | null>(null);
+
+const selectedAccount = computed(
+  () => (accounts.data.value?.items ?? []).find((account) => account.public_id === accountFilter.value) ?? null,
+);
+
+watch(
+  () => route.query.account,
+  (value) => {
+    const next = String(value ?? "");
+    if (next !== accountFilter.value) {
+      accountFilter.value = next;
+      page.value = 1;
+    }
+  },
+);
+
+watch(accountFilter, (value) => {
+  page.value = 1;
+  if (String(route.query.account ?? "") !== value) {
+    void router.replace({ query: { ...route.query, account: value === "" ? undefined : value } });
+  }
+});
+
+const columns = computed<TransactionColumn[]>(() => {
+  const list: TransactionColumn[] = [
+    {
+      id: "occurred_on",
+      header: t("common.date"),
+      accessorKey: "occurred_on",
+      meta: { class: { th: "w-28", td: "whitespace-nowrap" } },
+    },
+    { id: "payee", header: t("transaction.payee") },
+    {
+      id: "category",
+      header: t("transaction.category"),
+      meta: { class: { th: "hidden md:table-cell", td: "hidden md:table-cell" } },
+    },
+  ];
+  if (!selectedAccount.value) {
+    list.push({
+      id: "account",
+      header: t("transaction.account"),
+      meta: { class: { th: "hidden lg:table-cell", td: "hidden lg:table-cell" } },
+    });
+  }
+  list.push(
+    {
+      id: "memo",
+      header: t("transaction.memoColumn"),
+      meta: { class: { th: "hidden md:table-cell", td: "hidden md:table-cell" } },
+    },
+    {
+      id: "amount",
+      header: t("common.amount"),
+      meta: { class: { th: "text-right sm:hidden", td: "whitespace-nowrap text-right sm:hidden" } },
+    },
+    {
+      id: "outflow",
+      header: t("transaction.outflowColumn"),
+      meta: {
+        class: { th: "hidden w-32 text-right sm:table-cell", td: "hidden whitespace-nowrap text-right sm:table-cell" },
+      },
+    },
+    {
+      id: "inflow",
+      header: t("transaction.inflowColumn"),
+      meta: {
+        class: { th: "hidden w-32 text-right sm:table-cell", td: "hidden whitespace-nowrap text-right sm:table-cell" },
+      },
+    },
+    { id: "state", header: "", meta: { class: { th: "w-12 text-center", td: "text-center" } } },
+    { id: "actions", header: "", meta: { class: { th: "w-10", td: "w-10" } } },
+  );
+  return list;
+});
+
+const kindLabels = computed<Record<string, string>>(() => ({
+  checking: t("account.kindChecking"),
+  savings: t("account.kindSavings"),
+  cash: t("account.kindCash"),
+  credit_card: t("account.kindCreditCard"),
+  loan: t("account.kindLoan"),
+  tracking: t("account.kindTracking"),
+}));
 
 const filters = computed(() => ({
   account: accountFilter.value,
@@ -180,6 +250,9 @@ function destroy(transaction: Transaction): void {
 }
 
 function toggleCleared(transaction: Transaction): void {
+  if (transaction.state === "reconciled") {
+    return;
+  }
   update.mutate({
     budgetId: budgetId.value,
     month: transaction.occurred_on.slice(0, 7),
@@ -195,23 +268,20 @@ function stateLabel(state: Transaction["state"]): string {
   return state === "cleared" ? t("transaction.stateCleared") : t("transaction.stateUncleared");
 }
 
-function stateColor(state: Transaction["state"]): "success" | "warning" | "neutral" {
-  if (state === "reconciled") {
-    return "success";
-  }
-  return state === "cleared" ? "neutral" : "warning";
-}
-
 function rowMenu(transaction: Transaction): MenuItem[][] {
   return [
     [
       { label: t("common.edit"), icon: icons.edit, onSelect: () => openEdit(transaction) },
       { label: t("transaction.duplicate"), icon: icons.copy, onSelect: () => duplicate(transaction) },
-      {
-        label: transaction.state === "uncleared" ? t("transaction.markCleared") : t("transaction.markUncleared"),
-        icon: icons.check,
-        onSelect: () => toggleCleared(transaction),
-      },
+      ...(transaction.state === "reconciled"
+        ? []
+        : [
+            {
+              label: transaction.state === "uncleared" ? t("transaction.markCleared") : t("transaction.markUncleared"),
+              icon: icons.check,
+              onSelect: () => toggleCleared(transaction),
+            },
+          ]),
     ],
     [{ label: t("common.delete"), icon: icons.delete, color: "error", onSelect: () => destroy(transaction) }],
   ];
@@ -245,6 +315,32 @@ function accountName(transaction: Transaction): string {
   return accountNames.value.get(transaction.account_public_id) ?? "";
 }
 
+function accountKindLabel(kind: string): string {
+  return kindLabels.value[kind] ?? kind;
+}
+
+function absoluteAmount(value: string): string {
+  return formatMinor(Math.abs(minorFromWire(value)));
+}
+
+function isOutflow(transaction: Transaction): boolean {
+  return minorFromWire(transaction.amount) < 0;
+}
+
+function stateIcon(state: Transaction["state"]): string {
+  if (state === "reconciled") {
+    return icons.lock;
+  }
+  return state === "cleared" ? icons.cleared : icons.uncleared;
+}
+
+function stateToggleLabel(transaction: Transaction): string {
+  if (transaction.state === "reconciled") {
+    return t("transaction.stateReconciled");
+  }
+  return transaction.state === "uncleared" ? t("transaction.markCleared") : t("transaction.markUncleared");
+}
+
 useShortcuts({
   search: () => searchInput.value?.inputRef?.focus(),
   add: openNew,
@@ -256,68 +352,87 @@ useShortcuts({
 </script>
 
 <template>
-  <AppLayout :title="t('transaction.title')">
-    <template #toolbar>
-      <UDashboardToolbar class="flex-wrap">
-        <template #left>
-          <div class="flex flex-wrap items-center gap-2">
-            <UInput
-              ref="searchInput"
-              v-model="search"
-              :icon="icons.search"
-              :placeholder="t('transaction.searchPlaceholder')"
-              :aria-label="t('common.search')"
-              class="w-56" />
-            <USelectMenu
-              v-model="accountFilter"
-              :items="accountOptions"
-              label-key="label"
-              value-key="value"
-              :aria-label="t('transaction.filterAccount')"
-              class="w-40" />
-            <USelectMenu
-              v-model="categoryFilter"
-              :items="categoryOptions"
-              label-key="label"
-              value-key="value"
-              search-input
-              :aria-label="t('transaction.filterCategory')"
-              class="w-40" />
-            <USelectMenu
-              v-model="stateFilter"
-              :items="stateOptions"
-              label-key="label"
-              value-key="value"
-              :aria-label="t('transaction.filterState')"
-              class="w-36" />
-          </div>
-        </template>
-        <template #right>
+  <AppLayout :title="t('transaction.title')" hide-navbar>
+    <header class="bajet-page-header px-4 py-3 sm:px-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-highlighted truncate text-xl font-semibold">
+            {{ selectedAccount ? selectedAccount.name : t("transaction.title") }}
+          </h1>
+          <p v-if="selectedAccount" class="text-muted mt-1 text-sm">
+            {{ accountKindLabel(selectedAccount.kind) }} ·
+            {{ t("transaction.accountSummary", { amount: formatMoney(selectedAccount.balance) }) }}
+          </p>
+          <p v-else class="text-muted mt-1 text-sm">{{ t("transaction.allAccounts") }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
           <UButton
             color="neutral"
             variant="outline"
             :icon="icons.move"
             :label="t('transaction.transfer')"
             @click="transferOpen = true" />
-          <UButton :icon="icons.add" :label="t('common.add')" @click="openNew" />
-        </template>
-      </UDashboardToolbar>
-    </template>
+          <UButton :icon="icons.add" :label="t('transaction.add')" @click="openNew" />
+        </div>
+      </div>
+    </header>
 
-    <div class="space-y-4 p-4">
-      <div class="overflow-x-auto">
-        <UTable :data="items" :columns="columns" :loading="transactions.isPending.value" :empty="t('transaction.none')">
+    <div class="space-y-4 p-4 sm:p-6">
+      <div class="flex flex-wrap items-center gap-2">
+        <UInput
+          ref="searchInput"
+          v-model="search"
+          :icon="icons.search"
+          :placeholder="t('transaction.searchPlaceholder')"
+          :aria-label="t('common.search')"
+          class="w-56" />
+        <USelectMenu
+          v-model="accountFilter"
+          :items="accountOptions"
+          label-key="label"
+          value-key="value"
+          :aria-label="t('transaction.filterAccount')"
+          class="w-44" />
+        <USelectMenu
+          v-model="categoryFilter"
+          :items="categoryOptions"
+          label-key="label"
+          value-key="value"
+          search-input
+          :aria-label="t('transaction.filterCategory')"
+          class="w-44" />
+        <USelectMenu
+          v-model="stateFilter"
+          :items="stateOptions"
+          label-key="label"
+          value-key="value"
+          :aria-label="t('transaction.filterState')"
+          class="w-40" />
+      </div>
+
+      <div class="border-default bg-default overflow-x-auto rounded-xl border">
+        <UTable
+          :data="items"
+          :columns="columns"
+          :loading="transactions.isPending.value"
+          :empty="t('transaction.none')"
+          :ui="{
+            th: 'px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted',
+            td: 'px-3 py-2 align-middle',
+          }">
           <template #occurred_on-cell="{ row }">
-            <time :datetime="row.original.occurred_on">{{ shortDate(row.original.occurred_on) }}</time>
+            <time :datetime="row.original.occurred_on" class="text-muted text-sm">
+              {{ shortDate(row.original.occurred_on) }}
+            </time>
           </template>
 
           <template #payee-cell="{ row }">
-            <span class="text-default">{{ payeeName(row.original) }}</span>
+            <span class="text-highlighted text-sm font-medium">{{ payeeName(row.original) }}</span>
           </template>
 
           <template #category-cell="{ row }">
             <div class="flex flex-wrap items-center gap-1">
-              <span class="text-muted">{{ categoryName(row.original) }}</span>
+              <span class="text-muted text-sm">{{ categoryName(row.original) }}</span>
               <UBadge
                 v-if="isInflow(row.original) && !hasCategory(row.original)"
                 color="success"
@@ -328,23 +443,44 @@ useShortcuts({
           </template>
 
           <template #account-cell="{ row }">
-            <span class="text-muted">{{ accountName(row.original) }}</span>
+            <span class="text-muted text-sm">{{ accountName(row.original) }}</span>
+          </template>
+
+          <template #memo-cell="{ row }">
+            <span class="text-muted max-w-56 truncate text-sm">{{ row.original.memo || t("common.emptyValue") }}</span>
           </template>
 
           <template #amount-cell="{ row }">
             <span
-              class="tabular-nums"
-              :class="row.original.amount.startsWith('-') ? 'text-highlighted' : 'text-success'">
+              class="text-sm font-medium tabular-nums"
+              :class="isOutflow(row.original) ? 'text-highlighted' : 'text-success'">
               {{ formatMoney(row.original.amount) }}
             </span>
           </template>
 
+          <template #outflow-cell="{ row }">
+            <span v-if="isOutflow(row.original)" class="text-highlighted text-sm font-medium tabular-nums">
+              {{ absoluteAmount(row.original.amount) }}
+            </span>
+          </template>
+
+          <template #inflow-cell="{ row }">
+            <span v-if="!isOutflow(row.original)" class="text-success text-sm font-medium tabular-nums">
+              {{ absoluteAmount(row.original.amount) }}
+            </span>
+          </template>
+
           <template #state-cell="{ row }">
-            <UBadge
-              :color="stateColor(row.original.state)"
-              variant="subtle"
-              size="sm"
-              :label="stateLabel(row.original.state)" />
+            <UTooltip :text="stateLabel(row.original.state)">
+              <UButton
+                :icon="stateIcon(row.original.state)"
+                :aria-label="stateToggleLabel(row.original)"
+                color="neutral"
+                :variant="row.original.state === 'uncleared' ? 'ghost' : 'soft'"
+                :disabled="row.original.state === 'reconciled'"
+                size="xs"
+                @click="toggleCleared(row.original)" />
+            </UTooltip>
           </template>
 
           <template #actions-cell="{ row }">
@@ -355,7 +491,7 @@ useShortcuts({
         </UTable>
       </div>
 
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-muted text-sm">
           {{ t("transaction.page", { page: pageInfo?.page ?? 1 }) }} · {{ pageInfo?.total ?? 0 }}
         </p>

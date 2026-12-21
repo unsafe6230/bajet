@@ -3,6 +3,19 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 [Semantic Versioning](https://semver.org/lang/id/).
 
+## [Unreleased]
+
+### Diubah
+
+- Tampilan web dan desktop mengikuti tata letak register register: sidebar gelap
+  berisi daftar rekening dan saldonya, header anggaran dengan kartu "Belum
+  dialokasikan" + tombol Alokasikan, baris pos dengan petunjuk target dan pill
+  sisa berwarna, panel detail pos yang lebih lengkap, serta register transaksi
+  dengan kolom Uang keluar/Uang masuk dan status cocok yang bisa diklik.
+- Label pengaturan target memakai istilah sehari-hari ("Jadwal", "Saat ganti
+  bulan"); menu dan modal tetap Bahasa Indonesia.
+- Lembar panduan UI (`docs/UI.md`) diperbarui dengan pola tata letak baru.
+
 ## [1.0.1] - 2026-12-13
 
 Rilis tampilan: tema baru dan logo tinta, tanpa perubahan data atau API.

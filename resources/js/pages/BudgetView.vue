@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { z } from "zod";
 
+import AvailablePill from "@/components/budget/AvailablePill.vue";
 import CategoryPanel from "@/components/budget/CategoryPanel.vue";
 import InlineAmount from "@/components/budget/InlineAmount.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
@@ -472,6 +473,69 @@ function rowMenuFor(row: BudgetRow) {
   ];
 }
 
+function cadenceLabel(category: MonthCategory): string {
+  const cadence = category.target?.cadence;
+  if (cadence === "weekly") {
+    return t("budget.cadenceWeekly");
+  }
+  if (cadence === "yearly") {
+    return t("budget.cadenceYearly");
+  }
+  if (cadence === "custom") {
+    return t("budget.cadenceCustom");
+  }
+  if (cadence === "by_date") {
+    return t("budget.cadenceByDate");
+  }
+  return t("budget.cadenceMonthly");
+}
+
+function categoryHint(category: MonthCategory): string {
+  const available = minorFromWire(category.available_minor);
+  if (available < 0) {
+    return t("budget.statusOver", { amount: formatMinor(Math.abs(available)) });
+  }
+  const target = category.target;
+  if (!target) {
+    return "";
+  }
+  if (target.snoozed) {
+    return t("budget.snoozed");
+  }
+  if (minorFromWire(target.underfunded_minor) > 0) {
+    return t("budget.statusUnder", { amount: formatMoney(target.underfunded_minor) });
+  }
+  return t("budget.targetLine", { amount: formatMoney(target.amount_minor), cadence: cadenceLabel(category) });
+}
+
+function fundedPercent(category: MonthCategory): number {
+  if (!category.target) {
+    return 0;
+  }
+  const underfunded = minorFromWire(category.target.underfunded_minor);
+  if (underfunded <= 0) {
+    return 100;
+  }
+  const available = Math.max(minorFromWire(category.available_minor), 0);
+  return Math.min(100, Math.round((available / Math.max(available + underfunded, 1)) * 100));
+}
+
+function fundedColor(category: MonthCategory): "success" | "warning" | "error" {
+  const available = minorFromWire(category.available_minor);
+  if (available < 0) {
+    return "error";
+  }
+  const underfunded = minorFromWire(category.target?.underfunded_minor ?? "0.00");
+  return underfunded > 0 ? "warning" : "success";
+}
+
+function rowClass(row: { original: BudgetRow }): string {
+  if (row.original.category?.id === selectedId.value) {
+    return "bajet-budget-row-selected";
+  }
+  return row.original.category ? "" : "bg-elevated/40";
+}
+
 function selectChild(row: BudgetRow): void {
   if (row.category) {
     selectedId.value = row.category.id;
@@ -480,61 +544,66 @@ function selectChild(row: BudgetRow): void {
 </script>
 
 <template>
-  <AppLayout :title="monthLabel(month)">
-    <template #toolbar>
-      <UDashboardToolbar class="flex-wrap">
-        <template #left>
-          <div class="flex flex-wrap items-center gap-2">
-            <UButtonGroup>
-              <UButton
-                :icon="icons.previous"
-                color="neutral"
-                variant="outline"
-                :aria-label="t('budget.monthPrev')"
-                @click="goMonth(-1)" />
-              <UDropdownMenu :items="monthMenuItems" :content="{ align: 'start' }">
-                <UButton
-                  color="neutral"
-                  variant="ghost"
-                  :label="monthLabel(month)"
-                  :trailing-icon="icons.chevronDown"
-                  :aria-label="t('budget.pickMonth')" />
-              </UDropdownMenu>
-              <UButton
-                :icon="icons.next"
-                color="neutral"
-                variant="outline"
-                :aria-label="t('budget.monthNext')"
-                @click="goMonth(1)" />
-            </UButtonGroup>
-            <UTabs
-              :items="filters"
-              :model-value="filter"
-              :content="false"
-              size="sm"
-              :aria-label="t('budget.filterAria')"
-              @update:model-value="(value: string | number) => (filter = String(value) as Filter)" />
-          </div>
-        </template>
-        <template #right>
-          <div class="flex flex-wrap items-center gap-2">
-            <p class="text-sm" aria-live="polite" :aria-label="t('budget.ariaTotal', { amount: rta })">
-              <span class="text-muted">{{ t("budget.rta") }}</span>
-              <span class="ml-2 font-medium tabular-nums" :class="rtaMinor < 0 ? 'text-error' : 'text-highlighted'">{{
-                rta
-              }}</span>
-            </p>
+  <AppLayout :title="t('nav.budget')" hide-navbar>
+    <header class="bajet-page-header px-4 py-3 sm:px-6">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <UButtonGroup>
             <UButton
-              :label="t('budget.assign')"
-              :icon="icons.add"
-              :disabled="!hasBudget || underfunded.length === 0"
-              @click="openAssign" />
-          </div>
-        </template>
-      </UDashboardToolbar>
-    </template>
+              :icon="icons.previous"
+              color="neutral"
+              variant="outline"
+              :aria-label="t('budget.monthPrev')"
+              @click="goMonth(-1)" />
+            <UDropdownMenu :items="monthMenuItems" :content="{ align: 'start' }">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                :label="monthLabel(month)"
+                :trailing-icon="icons.chevronDown"
+                :aria-label="t('budget.pickMonth')" />
+            </UDropdownMenu>
+            <UButton
+              :icon="icons.next"
+              color="neutral"
+              variant="outline"
+              :aria-label="t('budget.monthNext')"
+              @click="goMonth(1)" />
+          </UButtonGroup>
+        </div>
 
-    <div class="grid gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div class="flex flex-wrap items-center gap-2">
+          <div
+            class="bajet-rta-card"
+            :class="rtaMinor < 0 ? 'bajet-rta-negative' : 'bajet-rta-positive'"
+            aria-live="polite"
+            :aria-label="t('budget.ariaTotal', { amount: rta })">
+            <p class="text-base font-semibold tabular-nums sm:text-lg">{{ rta }}</p>
+            <p class="text-[11px] font-medium">
+              {{ rtaMinor < 0 ? t("budget.rtaNegative") : t("budget.rta") }}
+            </p>
+          </div>
+          <UButton
+            color="success"
+            :label="t('budget.assign')"
+            :icon="icons.add"
+            :disabled="!hasBudget || underfunded.length === 0"
+            @click="openAssign" />
+        </div>
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <UTabs
+          :items="filters"
+          :model-value="filter"
+          :content="false"
+          size="sm"
+          :aria-label="t('budget.filterAria')"
+          @update:model-value="(value: string | number) => (filter = String(value) as Filter)" />
+      </div>
+    </header>
+
+    <div class="grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div v-if="isWide" class="min-w-0 overflow-x-auto" @keydown.capture="openActiveRowMenu">
         <UTable
           v-model:expanded="expanded"
@@ -544,10 +613,14 @@ function selectChild(row: BudgetRow): void {
           :get-row-id="rowId"
           :get-sub-rows="subRows"
           :on-select="selectRow"
+          :meta="{ class: { tr: rowClass } }"
           :empty="t('common.empty')"
-          :ui="{ td: 'px-3 py-2 empty:hidden', th: 'px-3' }">
+          :ui="{
+            th: 'px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted',
+            td: 'px-3 py-2 align-middle empty:hidden',
+          }">
           <template #name-cell="{ row }">
-            <div class="flex items-center gap-2">
+            <div v-if="!row.original.category" class="flex items-center gap-2">
               <UButton
                 v-if="row.original.children.length > 0"
                 :icon="icons.next"
@@ -557,26 +630,37 @@ function selectChild(row: BudgetRow): void {
                 :aria-label="t('budget.toggleGroup', { name: row.original.name })"
                 :class="row.getIsExpanded() ? 'rotate-90' : ''"
                 @click="row.toggleExpanded()" />
-              <span :class="row.original.children.length > 0 ? 'text-highlighted font-medium' : 'text-default'">
-                {{ row.original.name }}
-              </span>
-              <UBadge
-                v-if="row.original.snoozed"
-                color="warning"
-                variant="subtle"
-                size="sm"
-                :label="t('budget.snoozed')" />
-              <UBadge
-                v-else-if="row.original.target"
-                color="neutral"
-                variant="subtle"
-                size="sm"
-                :label="formatMoney(row.original.target.amount_minor)" />
+              <span class="text-highlighted text-sm font-semibold">{{ row.original.name }}</span>
+            </div>
+            <div v-else class="flex min-w-0 flex-col gap-1 md:pl-5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-highlighted text-sm font-medium">{{ row.original.name }}</span>
+                <UBadge
+                  v-if="row.original.snoozed"
+                  color="warning"
+                  variant="subtle"
+                  size="sm"
+                  :label="t('budget.snoozed')" />
+              </div>
+              <p
+                v-if="row.original.category && categoryHint(row.original.category)"
+                class="text-xs"
+                :class="minorFromWire(row.original.available) < 0 ? 'text-error font-medium' : 'text-muted'">
+                {{ categoryHint(row.original.category) }}
+              </p>
+              <UProgress
+                v-if="row.original.category?.target && !row.original.snoozed"
+                :model-value="fundedPercent(row.original.category)"
+                :color="fundedColor(row.original.category)"
+                size="xs"
+                class="max-w-48" />
             </div>
           </template>
 
           <template #assigned-cell="{ row }">
-            <span v-if="!row.original.category" class="tabular-nums">{{ formatMoney(row.original.assigned) }}</span>
+            <span v-if="!row.original.category" class="text-highlighted text-sm font-medium tabular-nums">
+              {{ formatMoney(row.original.assigned) }}
+            </span>
             <InlineAmount
               v-else
               :value="row.original.category.assigned_minor"
@@ -585,36 +669,21 @@ function selectChild(row: BudgetRow): void {
           </template>
 
           <template #activity-cell="{ row }">
-            <span class="tabular-nums" :class="!row.original.category ? 'text-highlighted font-medium' : 'text-muted'">
+            <span
+              class="tabular-nums"
+              :class="!row.original.category ? 'text-highlighted text-sm font-medium' : 'text-muted text-sm'">
               {{ formatMoney(row.original.activity) }}
             </span>
           </template>
 
           <template #available-cell="{ row }">
-            <div class="flex flex-col items-end gap-1">
-              <span
-                class="tabular-nums"
-                :class="minorFromWire(row.original.available) < 0 ? 'text-error font-medium' : 'text-highlighted'">
-                {{ formatMoney(row.original.available) }}
-              </span>
-              <UBadge
-                v-if="minorFromWire(row.original.available) < 0"
-                color="error"
-                variant="subtle"
-                size="sm"
-                :label="t('budget.statusOver', { amount: absolute(row.original.available) })" />
-              <UBadge
-                v-else-if="row.original.target && minorFromWire(row.original.target.underfunded_minor) > 0"
-                color="warning"
-                variant="subtle"
-                size="sm"
-                :label="t('budget.statusUnder', { amount: formatMoney(row.original.target.underfunded_minor) })" />
-              <UIcon
-                v-else-if="row.original.target"
-                :name="icons.check"
-                class="text-success size-4"
-                :aria-label="t('budget.statusFull')" />
-            </div>
+            <span
+              v-if="!row.original.category"
+              class="text-sm font-semibold tabular-nums"
+              :class="minorFromWire(row.original.available) < 0 ? 'text-error' : 'text-highlighted'">
+              {{ formatMoney(row.original.available) }}
+            </span>
+            <AvailablePill v-else :value="row.original.available" :category="row.original.category" />
           </template>
 
           <template #actions-cell="{ row }">
@@ -632,26 +701,38 @@ function selectChild(row: BudgetRow): void {
       </div>
 
       <div v-else class="min-w-0 space-y-3">
-        <UCard v-for="group in rows" :key="group.id">
-          <div class="flex items-baseline justify-between gap-2">
-            <h2 class="text-highlighted text-sm font-medium">{{ group.name }}</h2>
-            <span
-              class="text-sm font-medium tabular-nums"
-              :class="minorFromWire(group.available) < 0 ? 'text-error' : 'text-highlighted'">
-              {{ formatMoney(group.available) }}
-            </span>
-          </div>
+        <UCard v-for="group in rows" :key="group.id" :ui="{ body: 'p-0 sm:p-0' }">
+          <template #header>
+            <div class="flex items-baseline justify-between gap-2">
+              <h2 class="text-highlighted text-sm font-semibold">{{ group.name }}</h2>
+              <span
+                class="text-sm font-semibold tabular-nums"
+                :class="minorFromWire(group.available) < 0 ? 'text-error' : 'text-highlighted'">
+                {{ formatMoney(group.available) }}
+              </span>
+            </div>
+          </template>
 
-          <ul class="divide-default mt-2 divide-y">
-            <li v-for="row in group.children" :key="row.id" class="flex items-start justify-between gap-3 py-3">
+          <ul class="divide-default divide-y">
+            <li
+              v-for="row in group.children"
+              :key="row.id"
+              class="flex items-start justify-between gap-3 px-4 py-3"
+              :class="row.category?.id === selectedId ? 'bajet-budget-row-selected' : ''">
               <div class="min-w-0">
                 <UButton
                   color="neutral"
                   variant="ghost"
                   size="sm"
-                  class="max-w-full justify-start px-0"
+                  class="max-w-full justify-start px-0 font-medium"
                   :label="row.name"
                   @click="selectChild(row)" />
+                <p
+                  v-if="row.category && categoryHint(row.category)"
+                  class="mt-0.5 text-xs"
+                  :class="minorFromWire(row.available) < 0 ? 'text-error font-medium' : 'text-muted'">
+                  {{ categoryHint(row.category) }}
+                </p>
                 <p class="text-muted mt-1 text-xs">
                   {{ t("budget.columnAssigned") }}
                   <span class="whitespace-nowrap tabular-nums">{{ formatMoney(row.assigned) }}</span>
@@ -661,34 +742,18 @@ function selectChild(row: BudgetRow): void {
               </div>
 
               <div class="flex shrink-0 flex-col items-end gap-1">
-                <span
-                  class="text-base tabular-nums"
-                  :class="minorFromWire(row.available) < 0 ? 'text-error font-medium' : 'text-highlighted'">
-                  {{ formatMoney(row.available) }}
-                </span>
+                <AvailablePill v-if="row.category" :value="row.available" :category="row.category" />
+                <span v-else class="text-base font-semibold tabular-nums">{{ formatMoney(row.available) }}</span>
                 <UBadge v-if="row.snoozed" color="warning" variant="subtle" size="sm" :label="t('budget.snoozed')" />
-                <UBadge
-                  v-else-if="minorFromWire(row.available) < 0"
-                  color="error"
-                  variant="subtle"
-                  size="sm"
-                  :label="t('budget.statusOver', { amount: absolute(row.available) })" />
-                <UBadge
-                  v-else-if="row.target && minorFromWire(row.target.underfunded_minor) > 0"
-                  color="warning"
-                  variant="subtle"
-                  size="sm"
-                  :label="t('budget.statusUnder', { amount: formatMoney(row.target.underfunded_minor) })" />
+                <UDropdownMenu :items="rowMenuFor(row)" :content="{ align: 'end' }">
+                  <UButton
+                    :icon="icons.more"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="t('budget.actionsFor', { name: row.name })" />
+                </UDropdownMenu>
               </div>
-
-              <UDropdownMenu :items="rowMenuFor(row)" :content="{ align: 'end' }">
-                <UButton
-                  :icon="icons.more"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  :aria-label="t('budget.actionsFor', { name: row.name })" />
-              </UDropdownMenu>
             </li>
           </ul>
         </UCard>
@@ -696,15 +761,17 @@ function selectChild(row: BudgetRow): void {
       </div>
 
       <aside v-if="isDesktop" class="hidden lg:block">
-        <CategoryPanel
-          v-if="selected"
-          :category="selected"
-          :transactions="recentItems"
-          @assign="assignSelected"
-          @snooze="snoozeSelected"
-          @move="moveSelected"
-          @target="targetSelected" />
-        <UEmpty v-else :title="t('budget.panelEmpty')" :icon="icons.target" />
+        <div class="sticky top-4">
+          <CategoryPanel
+            v-if="selected"
+            :category="selected"
+            :transactions="recentItems"
+            @assign="assignSelected"
+            @snooze="snoozeSelected"
+            @move="moveSelected"
+            @target="targetSelected" />
+          <UEmpty v-else :title="t('budget.panelEmpty')" :icon="icons.target" />
+        </div>
       </aside>
     </div>
 
@@ -731,16 +798,19 @@ function selectChild(row: BudgetRow): void {
     <UModal v-model:open="assignOpen" :title="t('budget.assignTitle')" :dismissible="false">
       <template #body>
         <UEmpty v-if="underfunded.length === 0" :title="t('budget.assignEmpty')" :icon="icons.check" size="sm" />
-        <UFormField
-          v-for="entry in underfunded"
-          :key="entry.category.id"
-          :label="entry.category.name"
-          :hint="t('budget.statusUnder', { amount: formatMinor(entry.underfundedMinor) })">
-          <UInput
-            v-model="assignDrafts[entry.category.id]"
-            inputmode="decimal"
-            class="w-full text-right tabular-nums" />
-        </UFormField>
+        <div v-else class="divide-default divide-y">
+          <UFormField
+            v-for="entry in underfunded"
+            :key="entry.category.id"
+            :label="entry.category.name"
+            :hint="t('budget.statusUnder', { amount: formatMinor(entry.underfundedMinor) })"
+            class="py-2">
+            <UInput
+              v-model="assignDrafts[entry.category.id]"
+              inputmode="decimal"
+              class="w-full text-right tabular-nums" />
+          </UFormField>
+        </div>
       </template>
       <template #footer>
         <div class="flex w-full items-center justify-between gap-2">
