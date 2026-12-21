@@ -156,7 +156,6 @@ function formatChartValue(value: number): string {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-highlighted text-xl font-semibold">{{ t("reflect.title") }}</h1>
-            <p class="text-muted mt-1 text-sm">{{ t("reflect.subtitle") }}</p>
           </div>
           <UFieldGroup>
             <UButton

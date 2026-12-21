@@ -1,6 +1,5 @@
 const messages = {
   "reflect.title": "Refleksi",
-  "reflect.subtitle": "Rincian pengeluaran per kelompok dan pos.",
   "reflect.totalSpending": "Total pengeluaran",
   "reflect.groups": "Kelompok",
   "reflect.categories": "Kategori",
