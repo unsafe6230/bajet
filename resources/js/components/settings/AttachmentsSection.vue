@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 
 import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
-import { useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
+import { useRouteBudgetId } from "@/lib/budgetRoute";
 import type { Attachment } from "@/lib/contracts/imports";
 import { shortDate } from "@/lib/dates";
 import { icons } from "@/lib/icons";
@@ -27,7 +27,7 @@ const columns: Column[] = [
 ];
 
 const budgets = useBudgetsQuery();
-const budgetId = useActiveBudgetId(budgets);
+const budgetId = useRouteBudgetId();
 const page = ref(1);
 const attachments = useAttachmentsQuery(budgetId, page);
 const remove = useDeleteAttachmentsMutation(budgetId);

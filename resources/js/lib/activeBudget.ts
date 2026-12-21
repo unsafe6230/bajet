@@ -1,4 +1,4 @@
-import { computed, ref, type ComputedRef } from "vue";
+import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter } from "vue";
 
 import type { BudgetSummary } from "./contracts/budget";
 
@@ -44,5 +44,16 @@ export function useActiveBudgetSummary(budgets: BudgetsQueryLike): ComputedRef<B
   return computed(() => {
     const items = budgets.data.value?.items ?? [];
     return items.find((budget) => budget.public_id === activeID.value) ?? items[0] ?? null;
+  });
+}
+
+export function useBudgetSummary(
+  budgets: BudgetsQueryLike,
+  budgetId: MaybeRefOrGetter<string>,
+): ComputedRef<BudgetSummary | null> {
+  return computed(() => {
+    const id = toValue(budgetId);
+    const items = budgets.data.value?.items ?? [];
+    return items.find((budget) => budget.public_id === id) ?? null;
   });
 }

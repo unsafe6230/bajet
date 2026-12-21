@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P18 (layout pasca-login + hub administrasi)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P19 (rute anggaran berbasis path)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,34 @@ Tanggal: 2026-12-22. Fase terakhir: **P18 (layout pasca-login + hub administrasi
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P19 — rute anggaran berbasis path (2026-12-22)
+
+### Selesai
+
+- Semua halaman anggaran kini memakai `budgetId` di path, bukan hanya
+  `localStorage`: `/budgets/:budgetId/budget/:month`,
+  `/budgets/:budgetId/transactions`, `/budgets/:budgetId/reflect`,
+  `/budgets/:budgetId/accounts`, `/budgets/:budgetId/import`,
+  `/budgets/:budgetId/import/:id`, dan
+  `/budgets/:budgetId/settings/:tab(...)`. Halaman membaca budget dari
+  `useRouteBudgetId()`; `bajet.activeBudget` hanya menyimpan pilihan terakhir.
+- Semua tautan/navigasi (sidebar, bottom nav, palette, selector anggaran,
+  shortcut, tombol kembali impor, tab pengaturan, tautan admin) membangun path
+  dengan `budgetId`; selector anggaran mengganti `params.budgetId` pada rute
+  yang sama sehingga tetap di halaman/bulan yang sedang dibuka.
+- Rute lama (`/budget/:month`, `/transactions`, `/reflect`, `/accounts`,
+  `/import`, `/settings/:tab`) diarahkan ke path anggaran aktif bila ada, atau
+  `/budgets` bila belum ada pilihan.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Buat anggaran baru | diarahkan ke `/budgets/<id>/budget/2026-12` |
+| Navigasi sidebar | klik `Transaksi` → `/budgets/<id>/transactions`; klik `Anggaran` kembali ke `/budgets/<id>/budget/2026-12` |
+| Ganti anggaran lewat selector | path berubah ke `/budgets/<id-Rumah-Demo>/budget/2026-12` dan data `Sewa` tampil |
+| Rute lama `/settings/preferences` | redirect ke `/budgets/<id-aktif>/settings/preferences`; 0 error konsol |
 
 ## P18 — layout pasca-login dan hub administrasi (2026-12-22)
 

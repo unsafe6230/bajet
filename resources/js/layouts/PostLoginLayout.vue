@@ -4,13 +4,20 @@ import { useRoute, useRouter } from "vue-router";
 
 import BrandMark from "@/components/BrandMark.vue";
 import { t } from "@/i18n/id";
+import { useActiveBudgetId } from "@/lib/activeBudget";
 import { icons } from "@/lib/icons";
 import { useLogoutMutation, useMeQuery } from "@/queries/auth";
+import { useBudgetsQuery } from "@/queries/budget";
 
 const route = useRoute();
 const router = useRouter();
 const me = useMeQuery();
 const logout = useLogoutMutation();
+const budgets = useBudgetsQuery();
+const activeBudget = useActiveBudgetId(budgets);
+const settingsBase = computed(() =>
+  activeBudget.value === "" ? "/budgets" : `/budgets/${activeBudget.value}/settings`,
+);
 
 const displayName = computed(() => me.data.value?.user.display_name ?? "");
 const username = computed(() => me.data.value?.user.username ?? "");
@@ -29,8 +36,16 @@ const navItems = computed(() => [
 
 const userMenu = computed(() => [
   [
-    { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
-    { label: t("settings.devices"), icon: icons.device, onSelect: () => void router.push("/settings/devices") },
+    {
+      label: t("nav.settings"),
+      icon: icons.settings,
+      onSelect: () => void router.push(`${settingsBase.value}/preferences`),
+    },
+    {
+      label: t("settings.devices"),
+      icon: icons.device,
+      onSelect: () => void router.push(`${settingsBase.value}/devices`),
+    },
   ],
   [{ label: t("nav.logout"), icon: icons.logout, onSelect: () => logout.mutate() }],
 ]);

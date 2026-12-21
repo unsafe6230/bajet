@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
+import { computed } from "vue";
 
 import { t } from "@/i18n/id";
 import PostLoginLayout from "@/layouts/PostLoginLayout.vue";
+import { useActiveBudgetId } from "@/lib/activeBudget";
 import { healthSchema } from "@/lib/contracts/health";
 import { requestJson } from "@/lib/http";
 import { icons } from "@/lib/icons";
+import { useBudgetsQuery } from "@/queries/budget";
 
+const budgets = useBudgetsQuery();
+const activeBudget = useActiveBudgetId(budgets);
+const settingsBase = computed(() =>
+  activeBudget.value === "" ? "/budgets" : `/budgets/${activeBudget.value}/settings`,
+);
 const health = useQuery({ queryKey: ["health"], queryFn: () => requestJson("/health", healthSchema) });
 </script>
 
@@ -47,7 +55,7 @@ const health = useQuery({ queryKey: ["health"], queryFn: () => requestJson("/hea
         </template>
         <div class="flex flex-col gap-2">
           <UButton
-            to="/settings/preferences"
+            :to="`${settingsBase}/preferences`"
             color="neutral"
             variant="outline"
             block
@@ -55,7 +63,7 @@ const health = useQuery({ queryKey: ["health"], queryFn: () => requestJson("/hea
             :label="t('settings.preferences')"
             class="justify-start" />
           <UButton
-            to="/settings/devices"
+            :to="`${settingsBase}/devices`"
             color="neutral"
             variant="outline"
             block
@@ -63,7 +71,7 @@ const health = useQuery({ queryKey: ["health"], queryFn: () => requestJson("/hea
             :label="t('settings.devices')"
             class="justify-start" />
           <UButton
-            to="/settings/backup"
+            :to="`${settingsBase}/backup`"
             color="neutral"
             variant="outline"
             block

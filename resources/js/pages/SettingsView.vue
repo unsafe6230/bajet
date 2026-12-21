@@ -9,6 +9,7 @@ import DevicesSection from "@/components/settings/DevicesSection.vue";
 import MembersSection from "@/components/settings/MembersSection.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
+import { useRouteBudgetId } from "@/lib/budgetRoute";
 import { icons } from "@/lib/icons";
 import { isDesktop } from "@/lib/platform";
 import { preferences, savePreferences, type Theme } from "@/lib/preferences";
@@ -16,14 +17,15 @@ import { shortcutDefinitions } from "@/lib/shortcuts";
 
 const props = defineProps<{ tab: string }>();
 const desktop = isDesktop();
+const budgetId = useRouteBudgetId();
 
 const tabItems = computed(() => [
-  { label: t("settings.members"), icon: icons.user, to: "/settings/members" },
-  { label: t("settings.devices"), icon: icons.device, to: "/settings/devices" },
-  { label: t("settings.attachments"), icon: icons.import, to: "/settings/attachments" },
-  { label: t("settings.activity"), icon: icons.transactions, to: "/settings/activity" },
-  { label: t("settings.backup"), icon: icons.backup, to: "/settings/backup" },
-  { label: t("settings.preferences"), icon: icons.preferences, to: "/settings/preferences" },
+  { label: t("settings.members"), icon: icons.user, to: `/budgets/${budgetId.value}/settings/members` },
+  { label: t("settings.devices"), icon: icons.device, to: `/budgets/${budgetId.value}/settings/devices` },
+  { label: t("settings.attachments"), icon: icons.import, to: `/budgets/${budgetId.value}/settings/attachments` },
+  { label: t("settings.activity"), icon: icons.transactions, to: `/budgets/${budgetId.value}/settings/activity` },
+  { label: t("settings.backup"), icon: icons.backup, to: `/budgets/${budgetId.value}/settings/backup` },
+  { label: t("settings.preferences"), icon: icons.preferences, to: `/budgets/${budgetId.value}/settings/preferences` },
 ]);
 
 const themeOptions = computed(() => [

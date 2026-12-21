@@ -39,6 +39,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 - Selector anggaran sidebar mengikuti pola `TeamsMenu` template dashboard Nuxt
   UI (dropdown di header sidebar, ikon chevrons, lebar mengikuti trigger).
 
+- Rute anggaran kini menyertakan ID anggaran di path
+  (`/budgets/:budgetId/budget/:month`, `/transactions`, `/reflect`, `/accounts`,
+  `/import`, `/settings/:tab`); selector anggaran mengganti parameter path dan
+  rute lama diarahkan ke anggaran aktif.
+
 ### Diubah
 
 - Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap

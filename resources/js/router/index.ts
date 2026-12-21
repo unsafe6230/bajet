@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw } from "vue-router";
 
+import { activeBudgetId } from "@/lib/activeBudget";
 import { setupStatusSchema } from "@/lib/contracts/auth";
 import { currentMonth } from "@/lib/dates";
 import { requestJson } from "@/lib/http";
@@ -7,6 +8,11 @@ import { ensureSession, isDesktop } from "@/lib/platform";
 import { resetSession, session } from "@/lib/session";
 
 export { currentMonth };
+
+function legacyBudgetPath(suffix: string): string {
+  const id = activeBudgetId();
+  return id === "" ? "/budgets" : `/budgets/${id}${suffix}`;
+}
 
 export const routes: RouteRecordRaw[] = [
   { path: "/", redirect: "/budgets" },
@@ -17,18 +23,46 @@ export const routes: RouteRecordRaw[] = [
   { path: "/login", name: "login", component: () => import("@/pages/LoginView.vue") },
   { path: "/pair", name: "pair", component: () => import("@/pages/PairView.vue") },
   { path: "/setup", name: "setup", component: () => import("@/pages/SetupView.vue") },
-  { path: "/budget/:month", name: "budget", component: () => import("@/pages/BudgetView.vue"), props: true },
-  { path: "/transactions", name: "transactions", component: () => import("@/pages/TransactionsView.vue") },
-  { path: "/reflect", name: "reflect", component: () => import("@/pages/ReflectView.vue") },
-  { path: "/accounts", name: "accounts", component: () => import("@/pages/AccountsView.vue") },
-  { path: "/import", name: "import", component: () => import("@/pages/ImportView.vue") },
-  { path: "/import/:id", name: "import-detail", component: () => import("@/pages/ImportDetailView.vue"), props: true },
-  { path: "/settings", redirect: "/settings/preferences" },
   {
-    path: "/settings/:tab(members|devices|attachments|activity|backup|preferences)",
+    path: "/budgets/:budgetId/budget/:month",
+    name: "budget",
+    component: () => import("@/pages/BudgetView.vue"),
+    props: true,
+  },
+  {
+    path: "/budgets/:budgetId/transactions",
+    name: "transactions",
+    component: () => import("@/pages/TransactionsView.vue"),
+  },
+  { path: "/budgets/:budgetId/reflect", name: "reflect", component: () => import("@/pages/ReflectView.vue") },
+  { path: "/budgets/:budgetId/accounts", name: "accounts", component: () => import("@/pages/AccountsView.vue") },
+  { path: "/budgets/:budgetId/import", name: "import", component: () => import("@/pages/ImportView.vue") },
+  {
+    path: "/budgets/:budgetId/import/:id",
+    name: "import-detail",
+    component: () => import("@/pages/ImportDetailView.vue"),
+    props: true,
+  },
+  {
+    path: "/budgets/:budgetId/settings",
+    redirect: (to) => `/budgets/${String(to.params.budgetId)}/settings/preferences`,
+  },
+  {
+    path: "/budgets/:budgetId/settings/:tab(members|devices|attachments|activity|backup|preferences)",
     name: "settings",
     component: () => import("@/pages/SettingsView.vue"),
     props: true,
+  },
+  { path: "/budget/:month", redirect: (to) => legacyBudgetPath(`/budget/${String(to.params.month)}`) },
+  { path: "/transactions", redirect: () => legacyBudgetPath("/transactions") },
+  { path: "/reflect", redirect: () => legacyBudgetPath("/reflect") },
+  { path: "/accounts", redirect: () => legacyBudgetPath("/accounts") },
+  { path: "/import", redirect: () => legacyBudgetPath("/import") },
+  { path: "/import/:id", redirect: (to) => legacyBudgetPath(`/import/${String(to.params.id)}`) },
+  { path: "/settings", redirect: () => legacyBudgetPath("/settings/preferences") },
+  {
+    path: "/settings/:tab(members|devices|attachments|activity|backup|preferences)",
+    redirect: (to) => legacyBudgetPath(`/settings/${String(to.params.tab)}`),
   },
   { path: "/404", name: "not-found", component: () => import("@/pages/NotFoundView.vue") },
   { path: "/:pathMatch(.*)*", redirect: "/404" },

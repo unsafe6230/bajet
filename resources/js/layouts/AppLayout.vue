@@ -7,7 +7,8 @@ import BrandMark from "@/components/BrandMark.vue";
 import UndoTree from "@/components/undo/UndoTree.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
-import { activeBudgetId, setActiveBudget, useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
+import { activeBudgetId, setActiveBudget, useBudgetSummary } from "@/lib/activeBudget";
+import { useRouteBudgetId } from "@/lib/budgetRoute";
 import { currentMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
 import { formatMinor, formatMoney, minorFromWire } from "@/lib/money";
@@ -25,8 +26,9 @@ const me = useMeQuery();
 const budgets = useBudgetsQuery();
 const logout = useLogoutMutation();
 const toast = useToast();
-const budgetId = useActiveBudgetId(budgets);
-const activeBudget = useActiveBudgetSummary(budgets);
+const budgetId = useRouteBudgetId();
+const activeBudget = useBudgetSummary(budgets, budgetId);
+const budgetBase = computed(() => (budgetId.value === "" ? "/budgets" : `/budgets/${budgetId.value}`));
 const accounts = useAccountsQuery(budgetId);
 const undoTree = useUndoTreeQuery(budgetId);
 const undoStep = useUndoStepMutation();
@@ -69,8 +71,11 @@ function switchBudget(publicID: string): void {
     return;
   }
   setActiveBudget(publicID);
-  const month = typeof route.params.month === "string" ? route.params.month : currentMonth();
-  void router.push(`/budget/${month}`);
+  if (typeof route.name === "string") {
+    void router.push({ name: route.name, params: { ...route.params, budgetId: publicID }, query: route.query });
+    return;
+  }
+  void router.push(`/budgets/${publicID}/budget/${currentMonth()}`);
 }
 
 const accountItems = computed(() => (accounts.data.value?.items ?? []).filter((account) => !account.is_closed));
@@ -87,48 +92,71 @@ const navItems = computed(() => [
   {
     label: t("nav.budget"),
     icon: icons.budget,
-    to: `/budget/${currentMonth()}`,
-    active: route.path.startsWith("/budget/"),
+    to: `${budgetBase.value}/budget/${currentMonth()}`,
+    active: route.name === "budget",
   },
   {
     label: t("nav.transactions"),
     icon: icons.transactions,
-    to: "/transactions",
-    active: route.path === "/transactions",
+    to: `${budgetBase.value}/transactions`,
+    active: route.name === "transactions",
   },
-  { label: t("nav.reflect"), icon: icons.reflect, to: "/reflect", active: route.path === "/reflect" },
-  { label: t("nav.import"), icon: icons.import, to: "/import", active: route.path.startsWith("/import") },
+  { label: t("nav.reflect"), icon: icons.reflect, to: `${budgetBase.value}/reflect`, active: route.name === "reflect" },
+  {
+    label: t("nav.import"),
+    icon: icons.import,
+    to: `${budgetBase.value}/import`,
+    active: route.name === "import" || route.name === "import-detail",
+  },
 ]);
 
 const mobileNavItems = computed(() => [
   {
     label: t("nav.budget"),
     icon: icons.budget,
-    to: `/budget/${currentMonth()}`,
-    active: route.path.startsWith("/budget"),
+    to: `${budgetBase.value}/budget/${currentMonth()}`,
+    active: route.name === "budget",
   },
   {
     label: t("nav.transactions"),
     icon: icons.transactions,
-    to: "/transactions",
-    active: route.path === "/transactions",
+    to: `${budgetBase.value}/transactions`,
+    active: route.name === "transactions",
   },
-  { label: t("nav.reflect"), icon: icons.reflect, to: "/reflect", active: route.path === "/reflect" },
-  { label: t("nav.accounts"), icon: icons.accounts, to: "/accounts", active: route.path === "/accounts" },
-  { label: t("nav.import"), icon: icons.import, to: "/import", active: route.path.startsWith("/import") },
+  { label: t("nav.reflect"), icon: icons.reflect, to: `${budgetBase.value}/reflect`, active: route.name === "reflect" },
+  {
+    label: t("nav.accounts"),
+    icon: icons.accounts,
+    to: `${budgetBase.value}/accounts`,
+    active: route.name === "accounts",
+  },
+  {
+    label: t("nav.import"),
+    icon: icons.import,
+    to: `${budgetBase.value}/import`,
+    active: route.name === "import" || route.name === "import-detail",
+  },
   {
     label: t("nav.settings"),
     icon: icons.settings,
-    to: "/settings/preferences",
-    active: route.path.startsWith("/settings"),
+    to: `${budgetBase.value}/settings/preferences`,
+    active: route.name === "settings",
   },
 ]);
 
 const userMenu = computed(() => [
   [
     { label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/budgets") },
-    { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
-    { label: t("settings.devices"), icon: icons.device, onSelect: () => void router.push("/settings/devices") },
+    {
+      label: t("nav.settings"),
+      icon: icons.settings,
+      onSelect: () => void router.push(`${budgetBase.value}/settings/preferences`),
+    },
+    {
+      label: t("settings.devices"),
+      icon: icons.device,
+      onSelect: () => void router.push(`${budgetBase.value}/settings/devices`),
+    },
     { label: t("undo.history"), icon: icons.history, onSelect: openUndoHistory },
   ],
   [
@@ -149,12 +177,28 @@ const paletteGroups = computed(() => [
     id: "pages",
     label: t("nav.openMenu"),
     items: [
-      { label: t("nav.budget"), icon: icons.budget, onSelect: () => void router.push(`/budget/${currentMonth()}`) },
-      { label: t("nav.transactions"), icon: icons.transactions, onSelect: () => void router.push("/transactions") },
-      { label: t("nav.reflect"), icon: icons.reflect, onSelect: () => void router.push("/reflect") },
+      {
+        label: t("nav.budget"),
+        icon: icons.budget,
+        onSelect: () => void router.push(`${budgetBase.value}/budget/${currentMonth()}`),
+      },
+      {
+        label: t("nav.transactions"),
+        icon: icons.transactions,
+        onSelect: () => void router.push(`${budgetBase.value}/transactions`),
+      },
+      { label: t("nav.reflect"), icon: icons.reflect, onSelect: () => void router.push(`${budgetBase.value}/reflect`) },
       { label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/budgets") },
-      { label: t("nav.accounts"), icon: icons.accounts, onSelect: () => void router.push("/accounts") },
-      { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
+      {
+        label: t("nav.accounts"),
+        icon: icons.accounts,
+        onSelect: () => void router.push(`${budgetBase.value}/accounts`),
+      },
+      {
+        label: t("nav.settings"),
+        icon: icons.settings,
+        onSelect: () => void router.push(`${budgetBase.value}/settings/preferences`),
+      },
     ],
   },
 ]);
@@ -164,15 +208,15 @@ function openPalette(): void {
 }
 
 function openAccount(publicId: string): void {
-  void router.push({ name: "transactions", query: { account: publicId } });
+  void router.push({ name: "transactions", params: { budgetId: budgetId.value }, query: { account: publicId } });
 }
 
 function openAccounts(): void {
-  void router.push("/accounts");
+  void router.push(`${budgetBase.value}/accounts`);
 }
 
 function openFirstAccount(): void {
-  void router.push({ path: "/accounts", query: { add: "1" } });
+  void router.push({ path: `${budgetBase.value}/accounts`, query: { add: "1" } });
 }
 
 function isActiveAccount(publicId: string): boolean {

@@ -6,7 +6,7 @@ import { useRoute, useRouter } from "vue-router";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
-import { useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
+import { useRouteBudgetId } from "@/lib/budgetRoute";
 import { importRowListSchema, type ImportRow } from "@/lib/contracts/imports";
 import { shortDate } from "@/lib/dates";
 import { requestJson } from "@/lib/http";
@@ -51,7 +51,7 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const budgets = useBudgetsQuery();
-const budgetId = useActiveBudgetId(budgets);
+const budgetId = useRouteBudgetId();
 const importId = computed(() => String(route.params.id ?? ""));
 
 const detail = useImportQuery(budgetId, importId);
@@ -300,7 +300,7 @@ function statusLabel(status: string): string {
 }
 
 function back(): void {
-  void router.push("/import");
+  void router.push(`/budgets/${budgetId.value}/import`);
 }
 </script>
 
@@ -488,7 +488,7 @@ function back(): void {
           </template>
           <template #duplicate-cell="{ row }">
             <UTooltip v-if="row.original.duplicate_of_transaction_id" :text="duplicateTooltip(row.original)">
-              <RouterLink to="/transactions">
+              <RouterLink :to="`/budgets/${budgetId}/transactions`">
                 <UBadge color="warning" variant="subtle" size="sm" :label="t('import.duplicate')" />
               </RouterLink>
             </UTooltip>

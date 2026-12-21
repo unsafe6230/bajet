@@ -12,7 +12,8 @@ import SwipeRow from "@/components/SwipeRow.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
-import { useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
+import { useBudgetSummary } from "@/lib/activeBudget";
+import { useRouteBudgetId } from "@/lib/budgetRoute";
 import type { MonthCategory, MonthView } from "@/lib/contracts/budget";
 import { currentMonth, monthLabel, monthName, shiftMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
@@ -85,7 +86,7 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const budgets = useBudgetsQuery();
-const budgetId = useActiveBudgetId(budgets);
+const budgetId = useRouteBudgetId();
 const month = computed(() => String(route.params.month));
 const view = useMonthQuery(budgetId, month);
 const assignment = useAssignmentMutation();
@@ -576,11 +577,11 @@ function moveSelection(delta: number): void {
 }
 
 function goMonth(delta: number): void {
-  void router.push(`/budget/${shiftMonth(month.value, delta)}`);
+  void router.push(`/budgets/${budgetId.value}/budget/${shiftMonth(month.value, delta)}`);
 }
 
 function goToMonth(value: string): void {
-  void router.push(`/budget/${value}`);
+  void router.push(`/budgets/${budgetId.value}/budget/${value}`);
 }
 
 function openActiveRowMenu(event: KeyboardEvent): void {
@@ -677,7 +678,7 @@ type AutoAssignMode =
   | "resetAssigned";
 
 const autoBusy = ref(false);
-const activeBudget = useActiveBudgetSummary(budgets);
+const activeBudget = useBudgetSummary(budgets, budgetId);
 const firstMonth = computed(() => activeBudget.value?.first_month ?? month.value);
 
 function historyMonths(count: number): string[] {
@@ -912,8 +913,8 @@ onUnmounted(() => {
 });
 
 useShortcuts({
-  search: () => router.push("/transactions"),
-  add: () => router.push("/transactions"),
+  search: () => router.push(`/budgets/${budgetId.value}/transactions`),
+  add: () => router.push(`/budgets/${budgetId.value}/transactions`),
   next: () => moveSelection(1),
   previous: () => moveSelection(-1),
   escape: () => {

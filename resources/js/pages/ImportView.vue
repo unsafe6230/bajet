@@ -6,7 +6,7 @@ import { useRouter } from "vue-router";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
-import { useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
+import { useRouteBudgetId } from "@/lib/budgetRoute";
 import type { ImportRecord } from "@/lib/contracts/imports";
 import { shortDate } from "@/lib/dates";
 import { isPlatformError } from "@/lib/http";
@@ -51,7 +51,7 @@ const columns: Column[] = [
 const router = useRouter();
 const toast = useToast();
 const budgets = useBudgetsQuery();
-const budgetId = useActiveBudgetId(budgets);
+const budgetId = useRouteBudgetId();
 const accounts = useAccountsQuery(budgetId);
 const page = ref(1);
 const imports = useImportsQuery(budgetId, page);
@@ -176,7 +176,7 @@ function submitDelete(): void {
 }
 
 function open(item: ImportRecord): void {
-  void router.push(`/import/${item.public_id}`);
+  void router.push(`/budgets/${budgetId.value}/import/${item.public_id}`);
 }
 
 function bankName(item: ImportRecord): string {
