@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import BrandMark from "@/components/BrandMark.vue";
+import UndoButtons from "@/components/undo/UndoButtons.vue";
 import UndoTree from "@/components/undo/UndoTree.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
+import { useUndo } from "@/composables/useUndo";
 import { t } from "@/i18n/id";
 import { activeBudgetId, setActiveBudget, useBudgetSummary } from "@/lib/activeBudget";
 import { useRouteBudgetId } from "@/lib/budgetRoute";
 import { currentMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
 import { formatMinor, formatMoney, minorFromWire } from "@/lib/money";
-import { undoShortLabel } from "@/lib/undo";
 import { useLogoutMutation, useMeQuery } from "@/queries/auth";
 import { useBudgetsQuery } from "@/queries/budget";
 import { useAccountsQuery } from "@/queries/ledger";
-import { useUndoCheckoutMutation, useUndoStepMutation, useUndoTreeQuery } from "@/queries/undo";
 
 defineProps<{ title?: string; hideNavbar?: boolean }>();
 
@@ -25,20 +24,21 @@ const router = useRouter();
 const me = useMeQuery();
 const budgets = useBudgetsQuery();
 const logout = useLogoutMutation();
-const toast = useToast();
 const budgetId = useRouteBudgetId();
 const activeBudget = useBudgetSummary(budgets, budgetId);
 const budgetBase = computed(() => (budgetId.value === "" ? "/" : `/${budgetId.value}`));
 const accounts = useAccountsQuery(budgetId);
-const undoTree = useUndoTreeQuery(budgetId);
-const undoStep = useUndoStepMutation();
-const undoCheckout = useUndoCheckoutMutation();
-const undoOpen = ref(false);
-const undoBusy = computed(() => undoStep.isPending.value || undoCheckout.isPending.value);
-const undoTreeData = computed(() => undoTree.data.value);
-const activeUndoNode = computed(() => undoTreeData.value?.nodes.find((node) => node.active) ?? null);
-const canUndo = computed(() => activeUndoNode.value !== null);
-const canRedo = computed(() => Boolean(undoTreeData.value?.redo_id));
+const {
+  undoOpen,
+  tree: undoTree,
+  busy: undoBusy,
+  data: undoTreeData,
+  canUndo,
+  canRedo,
+  performUndo,
+  performRedo,
+  checkoutUndo,
+} = useUndo(budgetId);
 
 const displayName = computed(() => me.data.value?.user.display_name ?? "");
 const username = computed(() => me.data.value?.user.username ?? "");
@@ -156,18 +156,9 @@ const userMenu = computed(() => [
       icon: icons.device,
       onSelect: () => void router.push(`${budgetBase.value}/settings/devices`),
     },
-    { label: t("undo.history"), icon: icons.history, onSelect: openUndoHistory },
-  ],
-  [
-    { label: t("undo.undo"), icon: icons.undo, disabled: !canUndo.value, onSelect: () => void performUndo() },
-    { label: t("undo.redo"), icon: icons.redo, disabled: !canRedo.value, onSelect: () => void performRedo() },
   ],
   [{ label: t("nav.logout"), icon: icons.logout, onSelect: () => logout.mutate() }],
 ]);
-
-function openUndoHistory(): void {
-  undoOpen.value = true;
-}
 
 const paletteOpen = ref(false);
 
@@ -222,56 +213,6 @@ function isActiveAccount(publicId: string): boolean {
   return route.name === "transactions" && route.query.account === publicId;
 }
 
-function showUndoError(cause: unknown): void {
-  const title = cause instanceof Error ? cause.message : t("undo.conflict");
-  toast.add({ title, color: "error", duration: 5000 });
-}
-
-async function performUndo(): Promise<void> {
-  const node = activeUndoNode.value;
-  if (!node || undoBusy.value) {
-    return;
-  }
-  try {
-    await undoStep.mutateAsync({ budgetId: budgetId.value, action: "undo" });
-    toast.add({
-      title: t("undo.doneUndo", { label: undoShortLabel(node) }),
-      actions: [{ label: t("undo.redo"), onClick: () => void performRedo() }],
-    });
-  } catch (cause) {
-    showUndoError(cause);
-  }
-}
-
-async function performRedo(): Promise<void> {
-  if (!canRedo.value || undoBusy.value) {
-    return;
-  }
-  const target = undoTreeData.value?.nodes.find((node) => node.id === undoTreeData.value?.redo_id) ?? null;
-  try {
-    await undoStep.mutateAsync({ budgetId: budgetId.value, action: "redo" });
-    toast.add({
-      title: t("undo.doneRedo", { label: target ? undoShortLabel(target) : "" }),
-      actions: [{ label: t("undo.undo"), onClick: () => void performUndo() }],
-    });
-  } catch (cause) {
-    showUndoError(cause);
-  }
-}
-
-async function checkoutUndo(nodeId: string | null): Promise<void> {
-  if (undoBusy.value) {
-    return;
-  }
-  const node = nodeId ? (undoTreeData.value?.nodes.find((item) => item.id === nodeId) ?? null) : null;
-  try {
-    await undoCheckout.mutateAsync({ budgetId: budgetId.value, nodeId });
-    toast.add({ title: t("undo.doneCheckout", { label: node ? undoShortLabel(node) : t("undo.root") }) });
-  } catch (cause) {
-    showUndoError(cause);
-  }
-}
-
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
@@ -293,12 +234,6 @@ function onUndoKeydown(event: KeyboardEvent): void {
     void performUndo();
   }
 }
-
-watch(undoOpen, (open) => {
-  if (open) {
-    void undoTree.refetch();
-  }
-});
 
 onMounted(() => window.addEventListener("keydown", onUndoKeydown));
 onUnmounted(() => window.removeEventListener("keydown", onUndoKeydown));
@@ -477,26 +412,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
       <template #header>
         <UDashboardNavbar v-if="!hideNavbar" :title="title ?? budgetName" class="hidden lg:flex">
           <template #right>
-            <UButton
-              :icon="icons.undo"
-              color="neutral"
-              variant="ghost"
-              :disabled="!canUndo || undoBusy"
-              :aria-label="t('undo.undo')"
-              @click="performUndo" />
-            <UButton
-              :icon="icons.redo"
-              color="neutral"
-              variant="ghost"
-              :disabled="!canRedo || undoBusy"
-              :aria-label="t('undo.redo')"
-              @click="performRedo" />
-            <UButton
-              :icon="icons.history"
-              color="neutral"
-              variant="ghost"
-              :aria-label="t('undo.history')"
-              @click="openUndoHistory" />
+            <UndoButtons />
             <UButton
               :icon="icons.search"
               color="neutral"
@@ -511,19 +427,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
             <span class="text-highlighted min-w-0 truncate text-sm font-semibold">{{ budgetName }}</span>
           </div>
           <div class="flex items-center gap-1">
-            <UButton
-              :icon="icons.undo"
-              color="neutral"
-              variant="ghost"
-              :disabled="!canUndo || undoBusy"
-              :aria-label="t('undo.undo')"
-              @click="performUndo" />
-            <UButton
-              :icon="icons.history"
-              color="neutral"
-              variant="ghost"
-              :aria-label="t('undo.history')"
-              @click="openUndoHistory" />
+            <UndoButtons />
             <UButton
               :icon="icons.search"
               color="neutral"

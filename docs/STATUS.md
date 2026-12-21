@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P22 (kembali ke daftar anggaran lewat user menu)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P23 (kontrol undo/redo/riwayat di header halaman)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,24 @@ Tanggal: 2026-12-22. Fase terakhir: **P22 (kembali ke daftar anggaran lewat user
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P23 — kontrol undo/redo/riwayat di header halaman (2026-12-22)
+
+### Selesai
+
+- Logika undo dipindah ke composable `useUndo` dan tombol `UndoButtons`
+  (`components/undo/UndoButtons.vue`) berisi Batalkan, Ulangi, dan Riwayat.
+- Item undo/redo/riwayat dihapus dari user menu dropdown; `UndoButtons` menjadi
+  bagian kontrol header halaman anggaran (`BudgetView`, `TransactionsView`,
+  `AccountsView`, `ReflectView`, `ImportView` di desktop) serta navbar/topbar
+  `AppLayout` untuk halaman lain. Shortcut `Cmd/Ctrl+Z` tetap aktif.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Halaman anggaran desktop | tombol `Batalkan`, `Ulangi`, `Riwayat` ada di header halaman; klik `Riwayat` membuka slideover `Riwayat perubahan` |
+| User menu | hanya `Beranda`, `Pengaturan`, `Perangkat`, `Keluar` (tanpa undo/redo/riwayat) |
 
 ## P22 — kembali ke daftar anggaran hanya lewat user menu (2026-12-22)
 

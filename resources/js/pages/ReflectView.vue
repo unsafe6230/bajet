@@ -3,6 +3,7 @@ import type { ChartData } from "@nuxt/ui";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import UndoButtons from "@/components/undo/UndoButtons.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { useBudgetSummary } from "@/lib/activeBudget";
@@ -177,28 +178,31 @@ function cashFlowSeriesColor(category: string): string {
           <div>
             <h1 class="text-highlighted text-xl font-semibold">{{ t("reflect.title") }}</h1>
           </div>
-          <UFieldGroup>
-            <UButton
-              :icon="icons.previous"
-              color="neutral"
-              variant="outline"
-              :aria-label="t('budget.monthPrev')"
-              @click="goMonth(-1)" />
-            <UDropdownMenu :items="monthMenuItems" :content="{ align: 'start' }">
+          <div class="flex items-center gap-2">
+            <UndoButtons class="hidden lg:flex" />
+            <UFieldGroup>
               <UButton
+                :icon="icons.previous"
                 color="neutral"
-                variant="ghost"
-                :label="monthLabel(month)"
-                :trailing-icon="icons.chevronDown"
-                :aria-label="t('budget.pickMonth')" />
-            </UDropdownMenu>
-            <UButton
-              :icon="icons.next"
-              color="neutral"
-              variant="outline"
-              :aria-label="t('budget.monthNext')"
-              @click="goMonth(1)" />
-          </UFieldGroup>
+                variant="outline"
+                :aria-label="t('budget.monthPrev')"
+                @click="goMonth(-1)" />
+              <UDropdownMenu :items="monthMenuItems" :content="{ align: 'start' }">
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  :label="monthLabel(month)"
+                  :trailing-icon="icons.chevronDown"
+                  :aria-label="t('budget.pickMonth')" />
+              </UDropdownMenu>
+              <UButton
+                :icon="icons.next"
+                color="neutral"
+                variant="outline"
+                :aria-label="t('budget.monthNext')"
+                @click="goMonth(1)" />
+            </UFieldGroup>
+          </div>
         </div>
       </header>
     </template>

@@ -542,6 +542,7 @@ const messages = {
   "budget.planBehaviorCustom": "Saya ingin",
 
   "undo.title": "Riwayat perubahan",
+  "undo.controls": "Kontrol riwayat",
   "undo.history": "Riwayat",
   "undo.undo": "Batalkan",
   "undo.redo": "Ulangi",

@@ -55,6 +55,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   user menu; item `Daftar anggaran` dihapus dari selector anggaran, user menu,
   command palette, dan topbar mobile.
 
+- Kontrol Batalkan/Ulangi/Riwayat dipindah dari user menu dropdown ke kontrol
+  header halaman anggaran (`UndoButtons` + composable `useUndo`); shortcut
+  `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z` tetap berfungsi.
+
 ### Diubah
 
 - Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap

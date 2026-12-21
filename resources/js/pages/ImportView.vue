@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 
 import SwipeRow from "@/components/SwipeRow.vue";
+import UndoButtons from "@/components/undo/UndoButtons.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { useRouteBudgetId } from "@/lib/budgetRoute";
@@ -190,11 +191,14 @@ function bankName(item: ImportRecord): string {
       <header class="bajet-page-header px-4 py-3 sm:px-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h1 class="text-highlighted text-xl font-semibold">{{ t("import.title") }}</h1>
-          <UButton
-            :icon="icons.import"
-            :label="t('import.upload')"
-            :disabled="accountOptions.length === 0"
-            @click="openUpload" />
+          <div class="flex items-center gap-2">
+            <UndoButtons class="hidden lg:flex" />
+            <UButton
+              :icon="icons.import"
+              :label="t('import.upload')"
+              :disabled="accountOptions.length === 0"
+              @click="openUpload" />
+          </div>
         </div>
       </header>
     </template>

@@ -9,6 +9,7 @@ import InlineTextCell from "@/components/ledger/InlineTextCell.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import TransactionModal from "@/components/transactions/TransactionModal.vue";
 import TransferModal from "@/components/transactions/TransferModal.vue";
+import UndoButtons from "@/components/undo/UndoButtons.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
@@ -508,6 +509,7 @@ useShortcuts({
             <p v-else class="text-muted mt-1 text-sm">{{ t("transaction.allAccounts") }}</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <UndoButtons class="hidden lg:flex" />
             <UButton
               color="neutral"
               variant="outline"

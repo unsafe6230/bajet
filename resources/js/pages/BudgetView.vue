@@ -9,6 +9,7 @@ import AvailablePill from "@/components/budget/AvailablePill.vue";
 import CategoryPanel from "@/components/budget/CategoryPanel.vue";
 import InlineAmount from "@/components/budget/InlineAmount.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
+import UndoButtons from "@/components/undo/UndoButtons.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
@@ -1086,6 +1087,7 @@ function selectChild(row: BudgetRow): void {
                 :aria-label="t('budget.monthNext')"
                 @click="goMonth(1)" />
             </UFieldGroup>
+            <UndoButtons class="hidden lg:flex" />
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
