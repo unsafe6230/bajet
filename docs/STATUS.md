@@ -1,7 +1,18 @@
 # Status — Bajet
 
-Tanggal: 2026-12-13. Fase terakhir yang selesai: **P9 (mobile Expo Android)**.
-P0–P8 ter-commit sampai `12c96c3`; P9 selesai di working tree, belum di-commit.
+Tanggal: 2026-12-21. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+"tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
+(`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
+
+## Rilis 1.0.1 — bukti (2026-12-21)
+
+| Langkah | Hasil |
+| --- | --- |
+| Versi tersinkron | `VERSION`, `package.json`, `desktop/src-tauri/tauri.conf.json`, `mobile/app.json`, `Dockerfile` = `1.0.1` |
+| Tag | `v1.0.1` annotated di `a5f8b10`, sudah di-push ke `origin` dan `github` |
+| `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
+| Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
+| Deploy | container `bajet` di VM di-recreate ke `ghcr.io/mrrizkin/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
 
 ## P7 — desktop Tauri 2 (shell tipis SPA yang sama, selesai)
 
@@ -1133,17 +1144,18 @@ tukaran yang benar untuk aplikasi harian. Mengganti mesin PDF adalah satu-
 satunya jalan turun drastis (biner ~15 MB), tetapi akan membuang paritas 41
 fixture / 12 bank yang sudah diverifikasi.
 
-## Deployment (2026-12-13)
+## Deployment (2026-12-21)
 
 Bajet berjalan di VM yang sama dengan Forgejo, hanya lewat tailnet.
 
 | Item | Nilai |
 | --- | --- |
 | URL | `https://duit.ts.mrrizkin.com` (Caddy wildcard `*.ts.mrrizkin.com`, DNS-01) |
-| Service | `bajet` di `vm-infra/docker-compose.yml`, image `ghcr.io/mrrizkin/bajet:1.0.0` (`fb8c01e`), `mem_limit 256m`, `no-new-privileges` |
+| Service | `bajet` di `vm-infra/docker-compose.yml` (`267a67c`), image `ghcr.io/mrrizkin/bajet:1.0.1` (`a5f8b103…`), `mem_limit 256m`, `no-new-privileges` |
 | Volume | `vm-infra_bajet-data:/data` (SQLite + lampiran + cadangan), ikut `scripts/restic-backup.sh` |
 | Env | `APP_BASE_URL=https://duit.ts.mrrizkin.com`, `APP_TRUST_PROXY=true`, `SECURITY_COOKIE_SECURE=true`, `APP_AUTO_MIGRATE=true` |
-| Bukti | `/health` → `{"status":"ok","version":"1.0.0"}`; `/api/v1/setup` → `{"required":true}`; container `healthy`; `docker exec bajet /app/bajet version` → `1.0.0 (fb8c01e…)`; host lama `bajet.ts…` → 404; situs lain (git/status/dash/vault/ntfy) tetap 200 |
+| Bukti | `/health` → `{"status":"ok","version":"1.0.1"}`; `/ready` → `{"status":"ready","checks":{"database":"ok","sessions":"ok"}}`; container `healthy`; `docker exec bajet /app/bajet version` → `1.0.1 (a5f8b103a95302421137eb67ee4d5ccaa56c1447, 2026-12-13T11:22:41Z)` |
 
 Wizard `/setup` sengaja dibiarkan untuk pemilik akun. Commit infra:
-`vm-infra` `325efe5` (service + Caddy + restic) dan `fb8f985` (hostname `duit`).
+`vm-infra` `325efe5` (service + Caddy + restic), `fb8f985` (hostname `duit`),
+dan `267a67c` (image 1.0.1; belum di-push ke `origin/master`).

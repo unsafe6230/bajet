@@ -181,7 +181,7 @@ Rollback aplikasi bukan rollback skema. Kalau image baru gagal:
 
 ## Monitoring
 
-- `GET /health` — proses hidup; mengembalikan `{"status":"ok","version":"1.0.0"}`.
+- `GET /health` — proses hidup; mengembalikan `{"status":"ok","version":"1.0.1"}`.
 - `GET /ready` — database dan session store bisa dijangkau; 200 atau 503.
 - `docker inspect --format '{{.State.Health.Status}}' bajet` memakai
   `/app/bajet healthcheck` (GET `/ready`, exit 0/1).
