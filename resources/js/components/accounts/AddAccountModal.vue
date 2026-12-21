@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import type { SelectMenuItem } from "@nuxt/ui";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, ref, watch } from "vue";
-import { z } from "zod";
 
 import { t } from "@/i18n/id";
 import {
+  ACCOUNT_KINDS,
   ACCOUNT_TYPE_GROUPS,
-  accountKindLabelKey,
   isLiabilityAccountKind,
   isOnBudgetAccountKind,
   kindsInGroup,
@@ -15,14 +15,11 @@ import { icons } from "@/lib/icons";
 import { minorToWire, parseAmountInput } from "@/lib/money";
 import { useCreateAccountMutation } from "@/queries/ledger";
 
-type Step = "form" | "type";
-
 const props = defineProps<{ open: boolean; budgetId: string }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
 
 const toast = useToast();
 const createAccount = useCreateAccountMutation();
-const step = ref<Step>("form");
 const form = ref({ name: "", kind: "", opening_balance: "" });
 
 const modalOpen = computed({
@@ -34,15 +31,7 @@ const modalOpen = computed({
   },
 });
 
-const title = computed(() => (step.value === "form" ? t("account.unlinkedTitle") : t("account.selectTypeTitle")));
-
-const schema = computed(() =>
-  z.object({
-    name: z.string().trim().min(1, t("account.nameRequired")),
-    kind: z.string().min(1, t("account.kindRequired")),
-    opening_balance: z.string().trim().min(1, t("account.openingRequired")),
-  }),
-);
+const title = computed(() => t("account.unlinkedTitle"));
 
 const groups = computed(() =>
   ACCOUNT_TYPE_GROUPS.map((group) => ({
@@ -53,39 +42,48 @@ const groups = computed(() =>
   })),
 );
 
-const selectedKindLabel = computed(() => {
-  const key = accountKindLabelKey(form.value.kind);
-  return key ? t(key) : "";
+const kindItems = computed<SelectMenuItem[]>(() =>
+  groups.value.flatMap((group): SelectMenuItem[] => [
+    { type: "label", label: group.label },
+    ...group.items.map((item) => ({ label: item.label, value: item.value })),
+  ]),
+);
+
+const kindHint = computed(() => {
+  const selected = ACCOUNT_KINDS.find((kind) => kind.value === form.value.kind);
+  const group = groups.value.find((entry) => entry.id === selected?.group);
+  return group?.hint ?? "";
+});
+
+const attempted = ref(false);
+const nameError = computed(() => (attempted.value && form.value.name.trim() === "" ? t("account.nameRequired") : ""));
+const kindError = computed(() => (attempted.value && form.value.kind === "" ? t("account.kindRequired") : ""));
+const balanceError = computed(() => {
+  if (!attempted.value) {
+    return "";
+  }
+  if (form.value.opening_balance.trim() === "") {
+    return t("account.openingRequired");
+  }
+  return parseAmountInput(form.value.opening_balance) === null ? t("account.openingInvalid") : "";
 });
 
 const liability = computed(() => isLiabilityAccountKind(form.value.kind));
-
-const canSubmit = computed(
-  () =>
-    form.value.name.trim() !== "" &&
-    form.value.kind !== "" &&
-    form.value.opening_balance.trim() !== "" &&
-    parseAmountInput(form.value.opening_balance) !== null,
-);
 
 watch(
   () => props.open,
   (open) => {
     if (open) {
-      step.value = "form";
+      attempted.value = false;
       form.value = { name: "", kind: "", opening_balance: "" };
     }
   },
 );
 
-function chooseType(value: string): void {
-  form.value.kind = value;
-  step.value = "form";
-}
-
 function submitAdd(): void {
+  attempted.value = true;
   const parsed = parseAmountInput(form.value.opening_balance);
-  if (!canSubmit.value || parsed === null) {
+  if (nameError.value !== "" || kindError.value !== "" || balanceError.value !== "" || parsed === null) {
     return;
   }
   const signed = isLiabilityAccountKind(form.value.kind) ? -Math.abs(parsed) : parsed;
@@ -113,69 +111,33 @@ function submitAdd(): void {
 <template>
   <UModal v-model:open="modalOpen" :title="title" :dismissible="false">
     <template #body>
-      <div v-if="step === 'form'" class="space-y-4">
+      <div class="space-y-4">
         <p class="text-muted text-sm">{{ t("account.unlinkedIntro") }}</p>
-        <UForm :schema="schema" :state="form" class="space-y-4" @submit="submitAdd">
-          <UFormField :label="t('account.nickname')" name="name" required>
+        <UForm :state="form" class="space-y-4" @submit="submitAdd">
+          <UFormField :label="t('account.nickname')" name="name" required :error="nameError">
             <UInput v-model="form.name" class="w-full" autofocus :placeholder="t('account.nicknamePlaceholder')" />
           </UFormField>
-          <UFormField :label="t('account.typeQuestion')" name="kind" required>
-            <UButton
-              color="neutral"
-              variant="outline"
-              block
-              class="justify-between"
-              :label="selectedKindLabel || t('account.chooseType')"
-              :trailing-icon="icons.next"
-              :aria-label="t('account.chooseType')"
-              @click="step = 'type'" />
+          <UFormField :label="t('account.kind')" name="kind" required :error="kindError">
+            <USelectMenu
+              v-model="form.kind"
+              :items="kindItems"
+              value-key="value"
+              :search-input="{ placeholder: t('account.searchType'), icon: icons.search }"
+              :placeholder="t('account.chooseType')"
+              class="w-full" />
+            <p v-if="kindHint" class="text-muted mt-1.5 text-xs">{{ kindHint }}</p>
           </UFormField>
-          <UFormField
-            :label="t('account.currentBalance')"
-            name="opening_balance"
-            required
-            :hint="liability ? t('account.balanceSignHint') : ''">
+          <UFormField :label="t('account.currentBalance')" name="opening_balance" required :error="balanceError">
             <UInput v-model="form.opening_balance" inputmode="decimal" class="w-full text-right tabular-nums" />
+            <p v-if="liability" class="text-muted mt-1.5 text-xs">{{ t("account.balanceSignHint") }}</p>
           </UFormField>
         </UForm>
-      </div>
-
-      <div v-else class="space-y-4">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          :icon="icons.previous"
-          :label="t('common.back')"
-          @click="step = 'form'" />
-        <div v-for="group in groups" :key="group.id" class="space-y-2">
-          <div>
-            <h3 class="text-highlighted text-sm font-semibold">{{ group.label }}</h3>
-            <p class="text-muted text-xs">{{ group.hint }}</p>
-          </div>
-          <div class="space-y-1.5">
-            <UButton
-              v-for="option in group.items"
-              :key="option.value"
-              color="neutral"
-              :variant="form.kind === option.value ? 'soft' : 'outline'"
-              block
-              class="justify-start px-4 py-3 text-sm font-medium"
-              :label="option.label"
-              @click="chooseType(option.value)" />
-          </div>
-        </div>
       </div>
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="emit('close')" />
-        <UButton
-          v-if="step === 'form'"
-          :label="t('common.save')"
-          :loading="createAccount.isPending.value"
-          :disabled="!canSubmit"
-          @click="submitAdd" />
+        <UButton :label="t('common.save')" :loading="createAccount.isPending.value" @click="submitAdd" />
       </div>
     </template>
   </UModal>

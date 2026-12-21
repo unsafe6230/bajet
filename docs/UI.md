@@ -78,16 +78,19 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   `Uang keluar` dan `Uang masuk` terpisah di desktop (di mobile digabung jadi
   `Nominal`), ikon status cocok/belum/kunci yang bisa diklik, dan catatan.
 - **Tambah akun manual (unlinked)**: tombol `Tambah akun` langsung membuka
-  form `AddAccountModal` (tanpa pilihan linked/unlinked karena Bajet hanya
-  mendukung akun manual). Form berisi `Nama akun`, tombol jenis akun, dan
-  `Saldo akun saat ini`; tombol jenis membuka daftar `Pilih jenis akun`
-  berkelompok dan kembali ke form setelah dipilih. Jenis akun: **Akun anggaran**
-  (Giro, Tabungan, Tunai, Kartu kredit, Limit kredit), **KPR dan utang** (KPR,
-  Kredit kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain),
-  dan **Akun pelacak** (Aset (mis. investasi), Kewajiban); `loan`/`tracking` lama
-  tetap dibaca. Saldo utang dimasukkan positif lalu disimpan negatif; jenis akun
-  anggaran otomatis `is_on_budget=true`, KPR/utang/pelacak `false`. Istilah UI
-  memakai **akun** (bukan rekening): `Kelola akun`, `Tambah akun`, `Daftar akun`.
+  modal form tunggal `AddAccountModal` (tanpa langkah linked/unlinked, tanpa
+  modal bertumpuk, dan tanpa tombol Kembali). Isinya `Nama akun`, `Jenis akun`
+  berupa `USelectMenu` searchable dengan label grup + opsi (`Akun anggaran`:
+  Giro, Tabungan, Tunai, Kartu kredit, Limit kredit; `KPR dan utang`: KPR,
+  Kredit kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain;
+  `Akun pelacak`: Aset (mis. investasi), Kewajiban), dan `Saldo akun saat ini`.
+  Petunjuk grup terpilih dan peringatan tanda saldo utang tampil sebagai teks
+  redup di bawah field; error validasi (`Wajib diisi`, nominal tidak valid)
+  hanya muncul setelah `Simpan` dan langsung hilang saat field diperbaiki.
+  `loan`/`tracking` lama tetap dibaca. Saldo utang dimasukkan positif lalu
+  disimpan negatif; jenis akun anggaran otomatis `is_on_budget=true`,
+  KPR/utang/pelacak `false`. Istilah UI memakai **akun** (bukan rekening):
+  `Kelola akun`, `Tambah akun`, `Daftar akun`.
 - **Mobile**: navigasi web memakai **bottom navigation** tetap berisi lima tab
   (`Anggaran`, `Transaksi`, `Akun`, `Impor`, `Pengaturan`) dengan
   `aria-current`, safe-area bawah, dan `#body` diberi `pb-20 lg:pb-0`; sidebar
