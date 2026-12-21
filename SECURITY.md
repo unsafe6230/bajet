@@ -6,7 +6,7 @@ ditangani sebelum hal lain.
 ## Melaporkan
 
 Kirim laporan **privat** ke pemilik repo (GitHub: *Security → Report a
-vulnerability*, atau email di profil `mrrizkin`). Jangan membuka issue publik
+vulnerability*, atau email di profil `unsafe6230`). Jangan membuka issue publik
 untuk bug yang bisa dieksploitasi.
 
 Sertakan: versi (output `bajet version`), langkah reproduksi, dan dampaknya.

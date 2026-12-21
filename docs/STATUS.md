@@ -12,7 +12,7 @@ Tanggal: 2026-12-21. Fase terakhir: **P10 (UI/UX register anggaran)**. Rilis ter
 | Tag | `v1.0.1` annotated di `a5f8b10`, sudah di-push ke `origin` dan `github` |
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
-| Deploy | container `bajet` di VM di-recreate ke `ghcr.io/mrrizkin/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+| Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
 
 ## P10 — UI/UX register anggaran (2026-12-21)
 
@@ -1104,8 +1104,8 @@ memisahkan driver Postgres dari CLI, pindahkan kembali ke `tool` block.
 | `just verify` | exit 0 (frontend 33 test, Go `-race`, staticcheck, chassis, `check-migrations-sealed`, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Versi tersinkron | `VERSION`, `package.json`, `desktop/src-tauri/tauri.conf.json`, `mobile/app.json` (`versionCode` 1), `Dockerfile` = `1.0.0` |
 | Seal migrasi | 17 migrasi, 17 baris `checksums.tsv`, `just check-migrations-sealed` → `seal: every migration is sealed` |
-| `docker build -t ghcr.io/mrrizkin/bajet:1.0.0 .` | exit 0, image 156 MB (`bajet:1.0.0` id `e74fb0da996b`), label OCI lengkap |
-| `docker run … ghcr.io/mrrizkin/bajet:1.0.0` | `/health` `{"status":"ok","version":"1.0.0"}`, `/ready` database+sessions ok, healthcheck `healthy` |
+| `docker build -t ghcr.io/unsafe6230/bajet:1.0.0 .` | exit 0, image 156 MB (`bajet:1.0.0` id `e74fb0da996b`), label OCI lengkap |
+| `docker run … ghcr.io/unsafe6230/bajet:1.0.0` | `/health` `{"status":"ok","version":"1.0.0"}`, `/ready` database+sessions ok, healthcheck `healthy` |
 | `docker exec … /app/bajet version` | `bajet 1.0.0 (2e357a4, 2026-12-13T09:49:14Z)` |
 | Wizard + login | `POST /api/v1/setup` 200 (user `budi`, budget `Rumah`), `GET /api/v1/me` 200 |
 | Impor di container | BCA `1350672202Oct2026 GALERI.pdf` → `needs_review`, 104 baris (103 pending, 1 skipped, 0 duplikat), selisih `0.00`; commit `{"imported":103,"skipped":1}`; `transactions.total` = 103 |
@@ -1114,7 +1114,7 @@ memisahkan driver Postgres dari CLI, pindahkan kembali ke `tool` block.
 
 Belum dikerjakan karena butuh kredensial/kanal yang tidak ada di mesin ini:
 
-- Publikasi image ke `ghcr.io/mrrizkin/bajet:1.0.0` dan `:latest`
+- Publikasi image ke `ghcr.io/unsafe6230/bajet:1.0.0` dan `:latest`
   (`docker push` butuh `docker login ghcr.io`); image sudah dibangun dan diuji
   dengan tag tersebut.
 - APK rilis bertanda tangan keystore keluarga (APK uji memakai debug keystore);
@@ -1143,7 +1143,7 @@ bonkos/erp, tarik ulang berkas bersama dan buang deviasi ini.
   Gitleaks, Senin 07:30) memindai semua repo termasuk `bajet`. `just verify-full`
   tetap bisa dijalankan lokal: `check-secrets` kini punya `.gitleaks.toml`
   (sebelumnya gagal karena file yang dirujuk tidak pernah ada).
-- Hasil pindai `mrrizkin/bajet` setelah perbaikan: **0 temuan**. Sebelumnya 4:
+- Hasil pindai `unsafe6230/bajet` setelah perbaikan: **0 temuan**. Sebelumnya 4:
   dua `gha-curl-pipe-shell` (workflow yang lalu dihapus), satu
   `renovate-missing-minimum-release-age` (config repo yang lalu dihapus), dan
   satu false positive `invalid-usage-of-modified-variable` di
@@ -1195,7 +1195,7 @@ Bajet berjalan di VM yang sama dengan Forgejo, hanya lewat tailnet.
 | Item | Nilai |
 | --- | --- |
 | URL | `https://duit.ts.mrrizkin.com` (Caddy wildcard `*.ts.mrrizkin.com`, DNS-01) |
-| Service | `bajet` di `vm-infra/docker-compose.yml` (`267a67c`), image `ghcr.io/mrrizkin/bajet:1.0.1` (`a5f8b103…`), `mem_limit 256m`, `no-new-privileges` |
+| Service | `bajet` di `vm-infra/docker-compose.yml` (`267a67c`), image `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`), `mem_limit 256m`, `no-new-privileges` |
 | Volume | `vm-infra_bajet-data:/data` (SQLite + lampiran + cadangan), ikut `scripts/restic-backup.sh` |
 | Env | `APP_BASE_URL=https://duit.ts.mrrizkin.com`, `APP_TRUST_PROXY=true`, `SECURITY_COOKIE_SECURE=true`, `APP_AUTO_MIGRATE=true` |
 | Bukti | `/health` → `{"status":"ok","version":"1.0.1"}`; `/ready` → `{"status":"ready","checks":{"database":"ok","sessions":"ok"}}`; container `healthy`; `docker exec bajet /app/bajet version` → `1.0.1 (a5f8b103a95302421137eb67ee4d5ccaa56c1447, 2026-12-13T11:22:41Z)` |

@@ -1,7 +1,7 @@
 # Bajet
 
-[![CI](https://github.com/mrrizkin/bajet/actions/workflows/ci.yml/badge.svg)](https://github.com/mrrizkin/bajet/actions/workflows/ci.yml)
-[![Security](https://github.com/mrrizkin/bajet/actions/workflows/security.yml/badge.svg)](https://github.com/mrrizkin/bajet/actions/workflows/security.yml)
+[![CI](https://github.com/unsafe6230/bajet/actions/workflows/ci.yml/badge.svg)](https://github.com/unsafe6230/bajet/actions/workflows/ci.yml)
+[![Security](https://github.com/unsafe6230/bajet/actions/workflows/security.yml/badge.svg)](https://github.com/unsafe6230/bajet/actions/workflows/security.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Bajet adalah aplikasi anggaran rumah tangga zero-based untuk dua orang yang
@@ -45,7 +45,7 @@ docker run -d --name bajet --restart unless-stopped \
   -p 8080:8080 \
   -e APP_BASE_URL=http://localhost:8080 \
   -v bajet-data:/data \
-  ghcr.io/mrrizkin/bajet:1.0.1
+  ghcr.io/unsafe6230/bajet:1.0.1
 ```
 
 Atau lewat Compose, termasuk contoh TLS otomatis dengan Caddy:
@@ -64,7 +64,7 @@ pendaftaran publik.
 Build lokal:
 
 ```sh
-docker build -t ghcr.io/mrrizkin/bajet:1.0.1 .
+docker build -t ghcr.io/unsafe6230/bajet:1.0.1 .
 just build && ./build/bajet version
 ```
 
@@ -105,7 +105,7 @@ SQLite (`VACUUM INTO`, aman saat server berjalan), direktori `attachments/`, dan
 ```sh
 docker compose exec bajet /app/bajet backup --out /data/backups
 docker run --rm -v bajet-restore:/data -v "$PWD:/backup:ro" \
-  --entrypoint /app/bajet ghcr.io/mrrizkin/bajet:1.0.1 \
+  --entrypoint /app/bajet ghcr.io/unsafe6230/bajet:1.0.1 \
   restore --from /backup/bajet-backup-20261213-021500.tar.gz --data-dir /data --force
 ```
 
@@ -197,9 +197,9 @@ append-only dan disegel lewat `just migrations-seal`.
 
 ## Lisensi
 
-[MIT](LICENSE) © 2026 mrrizkin. Pakai, ubah, dan sebar ulang bebas selama
+[MIT](LICENSE) © 2026 unsafe6230. Pakai, ubah, dan sebar ulang bebas selama
 notis hak cipta ikut disertakan. Tidak ada jaminan.
 
 Repo kanonik: `git.ts.mrrizkin.com/mrrizkin/bajet` (privat, tempat rilis
-dibangun). Salinan publik: `github.com/mrrizkin/bajet`. Laporan keamanan:
+dibangun). Salinan publik: `github.com/unsafe6230/bajet`. Laporan keamanan:
 lihat [SECURITY.md](SECURITY.md), bukan issue publik.

@@ -110,10 +110,10 @@ git push origin v1.0.1
 
 - [ ] Tag annotated dan menunjuk commit yang sudah lolos gate.
 - [ ] Image dipublikasikan sebagai
-      `ghcr.io/mrrizkin/bajet:1.0.1` dan `:latest` hanya setelah tag.
+      `ghcr.io/unsafe6230/bajet:1.0.1` dan `:latest` hanya setelah tag.
       Publikasi otomatis lewat `.github/workflows/release.yml`; cek
       `gh run list --workflow=release.yml` sampai hijau, lalu
-      `docker manifest inspect ghcr.io/mrrizkin/bajet:1.0.1` untuk memastikan
+      `docker manifest inspect ghcr.io/unsafe6230/bajet:1.0.1` untuk memastikan
       dua arsitektur ada.
 - [ ] Halaman rilis mencantumkan changelog, cara upgrade, dan backup.
 
