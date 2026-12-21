@@ -23,7 +23,7 @@ komponennya di MCP Nuxt UI (`search_components`, `get_component`,
 
 ## 2. Tata letak ala register
 
-Acuan visual diambil dari panduan register di `artifacts/` + `artifacts/screenshots`.
+Acuan visual diambil dari panduan register di `artifacts/` (lokal, tidak di-commit).
 Bahasa tetap Bahasa Indonesia sehari-hari (lihat `docs/PLAN.md` §13).
 
 - **Sidebar gelap** (`AppLayout`) memuat nama anggaran, navigasi utama

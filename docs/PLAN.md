@@ -13,7 +13,7 @@ Referensi yang dibaca untuk dokumen ini:
 - `../../dak/omniscan` — sumber parsing e-statement: `internal/platform/pdfx` (pdf_oxide),
   `internal/features/estatements/{bca,bri,bni,mandiri,permata,cimb,ocbc,danamon,maybank,bjb,kanti,bpddiy}`,
   corpus `testdata/corpus/*`, pola upload 202 + polling di `internal/platform/scanpipe`.
-- `artifacts/` — catatan dan ringkasan register (metode), screenshot UI register.
+- `artifacts/` (lokal, tidak di-commit) — catatan dan ringkasan register (metode), screenshot UI register.
 
 ---
 
@@ -37,7 +37,7 @@ notifikasi push/email.
 
 ## 2. Metode budgeting yang diimplementasikan
 
-Diambil dari catatan + ringkasan (`artifacts/`). Ini yang menentukan skema.
+Diambil dari catatan + ringkasan (`artifacts/`, lokal). Ini yang menentukan skema.
 
 - **Ready to Assign (RTA)**: semua pemasukan masuk ke satu kolam, lalu dibagikan ke
   kategori sampai nol. RTA boleh negatif bila assignment melebihi uang.
@@ -104,7 +104,7 @@ Bulan mengikuti `budget.timezone` (`Asia/Jakarta` default), bukan jam server.
 | A20 | Split transaksi dan transaksi terjadwal masuk v1 | keduanya murah sekarang, mahal sebagai migrasi data nanti | `transactions.parent_id` + tabel `schedules`, satu tabel `transaction_splits` |
 | A21 | PDF statement disimpan selamanya; UI menyediakan hapus satu / beberapa / semua | self-hosted, arsip = fitur, bukan beban | `attachments/` masuk `bajet backup`; hapus = hapus file + metadata |
 | A22 | Bahasa Indonesia default dengan istilah sehari-hari (§13) | metode ini gagal dipakai kalau istilahnya harus dipelajari dulu | katalog `en` dipertahankan di `resources/js/i18n/en`, tapi tidak diprioritaskan |
-| A23 | Repo privat di Forgejo (`ssh://git@forgejo:2222/mrrizkin/bajet`); artefak besar di `artifacts/` dan di-`.gitignore` | berkas 763 MB tidak boleh masuk git | catatan & screenshot tetap di `artifacts/` |
+| A23 | Repo privat di Forgejo (`ssh://git@forgejo:2222/mrrizkin/bajet`); artefak besar di `artifacts/` dan di-`.gitignore` | berkas 763 MB tidak boleh masuk git | catatan & screenshot tetap di `artifacts/` (lokal) |
 | A24 | Mesin bulan adalah fungsi murni `budget.Month(MonthInput)`; repository mengumpulkan data mentah, handler tidak menghitung | satu tempat untuk RTA, rollover, target, snooze, dan kartu; properti bisa diuji tanpa DB | query hanya membaca baris, tidak ada saldo tersimpan yang bisa melenceng |
 | A25 | Overspending uniform: kelebihan belanja tunai dan kartu sama-sama menjadi `deficit` bulan itu dan mengurangi RTA bulan berikutnya; tidak ada auto-move ke pos kartu. Pembayaran kartu = transfer berkategori dari bank ke kartu | metode tetap konsisten untuk kedua jenis uang tanpa tabel pos tersembunyi | `deficit` dihitung ulang dari ledger; pos pembayaran hanya turun lewat `activity` baris keluar |
 
