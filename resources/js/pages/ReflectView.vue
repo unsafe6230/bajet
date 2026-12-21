@@ -5,6 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
+import { useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
 import { currentMonth, isValidMonth, monthLabel, monthName, shiftMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
 import { formatMinor, formatMinorShort, minorFromWire } from "@/lib/money";
@@ -25,8 +26,9 @@ const palette = [
 const route = useRoute();
 const router = useRouter();
 const budgets = useBudgetsQuery();
-const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
-const firstMonth = computed(() => budgets.data.value?.items[0]?.first_month ?? "");
+const budgetId = useActiveBudgetId(budgets);
+const activeBudget = useActiveBudgetSummary(budgets);
+const firstMonth = computed(() => activeBudget.value?.first_month ?? "");
 
 const requestedMonth = computed(() => {
   const value = typeof route.query.month === "string" ? route.query.month : "";

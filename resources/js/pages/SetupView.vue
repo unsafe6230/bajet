@@ -8,7 +8,6 @@ import AuthLayout from "@/layouts/AuthLayout.vue";
 import { RequestError } from "@/lib/http";
 import { icons } from "@/lib/icons";
 import { useSetupMutation } from "@/queries/auth";
-import { currentMonth } from "@/router";
 
 const schema = z.object({
   username: z.string().min(1, t("login.usernameRequired")),
@@ -27,7 +26,7 @@ async function submit(): Promise<void> {
   error.value = "";
   try {
     await setup.mutateAsync(state.value);
-    await router.push(`/budget/${currentMonth()}`);
+    await router.push("/budgets");
   } catch (cause) {
     error.value = cause instanceof RequestError ? (cause.problem?.message ?? cause.message) : t("setup.failed");
   }

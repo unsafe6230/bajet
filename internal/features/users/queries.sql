@@ -60,3 +60,10 @@ SET is_active  = sqlc.arg(is_active),
     updated_at = sqlc.arg(updated_at)
 WHERE public_id = sqlc.arg(public_id)
   AND deleted_at IS NULL;
+
+-- name: SetUserAdmin :execrows
+UPDATE users
+SET is_admin  = sqlc.arg(is_admin),
+    updated_at = sqlc.arg(updated_at)
+WHERE public_id = sqlc.arg(public_id)
+  AND deleted_at IS NULL;

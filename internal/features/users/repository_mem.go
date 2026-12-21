@@ -101,6 +101,21 @@ func (r *MemoryRepository) SetActive(
 	return nil
 }
 
+func (r *MemoryRepository) SetAdmin(
+	_ context.Context,
+	publicID string,
+	isAdmin bool,
+	at time.Time,
+) error {
+	entry, err := r.find(publicID)
+	if err != nil {
+		return err
+	}
+	entry.IsAdmin = isAdmin
+	entry.UpdatedAt = at
+	return nil
+}
+
 func (r *MemoryRepository) find(publicID string) (*Credentials, error) {
 	for index := range r.users {
 		if r.users[index].PublicID == publicID {

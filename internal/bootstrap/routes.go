@@ -35,7 +35,7 @@ func (a *application) register(app *fiber.App) {
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: desktopOrigins,
 		AllowMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders: []string{"Authorization", "Content-Type", "Accept"},
+		AllowHeaders: []string{"Authorization", "Content-Type", "Accept", "X-Budget-Id"},
 		MaxAge:       600,
 	}))
 
@@ -145,6 +145,7 @@ func (a *application) register(app *fiber.App) {
 	api.Patch("/users/:publicID", admin, a.users.UpdateProfile)
 	api.Post("/users/:publicID/password", admin, a.users.SetPassword)
 	api.Post("/users/:publicID/active", admin, a.users.SetActive)
+	api.Post("/users/:publicID/admin", admin, a.users.SetAdmin)
 
 	app.Get("/*", a.spa)
 }
@@ -339,9 +340,12 @@ func (a *application) defaultScope(c fiber.Ctx) error {
 	identity, _ := readIdentity(c)
 	var membership budget.Membership
 	var err error
-	if identity.BudgetPublicID != "" {
+	switch {
+	case c.Get("X-Budget-Id") != "":
+		membership, err = a.scopes.Scope(c.Context(), c.Get("X-Budget-Id"), principal.UserID)
+	case identity.BudgetPublicID != "":
 		membership, err = a.scopes.Scope(c.Context(), identity.BudgetPublicID, principal.UserID)
-	} else {
+	default:
 		membership, err = a.scopes.DefaultScope(c.Context(), principal.UserID)
 	}
 	if err != nil {

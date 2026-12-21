@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P16 (undo tree per anggaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P17 (admin CRUD + multi-anggaran + daftar anggaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,41 @@ Tanggal: 2026-12-22. Fase terakhir: **P16 (undo tree per anggaran)**. Rilis tera
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P17 — admin CRUD, multi-anggaran, dan daftar anggaran setelah login (2026-12-22)
+
+### Selesai
+
+- **Menu Administrasi khusus admin** di sidebar, command palette, dan user menu;
+  rute `/admin` (dijaga guard frontend dan `access.Require(Admin)` backend).
+  Halaman `AdminView` berisi daftar pengguna yang bisa dicari, tambah pengguna
+  (username, nama tampilan, kata sandi min 12, bahasa, admin), ubah profil,
+  ganti kata sandi, jadikan/cabut admin, serta aktifkan/nonaktifkan akun.
+  Backend menambah `POST /api/v1/users/{public_id}/admin` (`SetAdmin` dengan
+  penjagaan admin aktif terakhir) dan test `TestSetAdminKeepsOneActiveAdmin`.
+- **Satu user bisa punya banyak anggaran**: daftar anggaran memakai semua
+  membership (`GET /api/v1/budgets`), anggaran baru dibuat lewat
+  `POST /api/v1/budgets` (owner otomatis), anggaran aktif dipilih di
+  `localStorage` (`bajet.activeBudget`) dan dikirim sebagai header `X-Budget-Id`
+  untuk rute non-`:id` (impor, lampiran, ekspor) melalui `defaultScope`; semua
+  halaman memakai `useActiveBudgetId` / `useActiveBudgetSummary` sehingga query
+  dan nama anggaran ikut berganti. Logout menghapus pilihan aktif.
+- **Setelah login tidak langsung ke halaman anggaran**: `/` dan redirect
+  login/passkey/setup/pairing diarahkan ke `/budgets`. Halaman `BudgetsView`
+  menampilkan daftar anggaran **bukan tabel** (`ul` + `UButton` baris), pencarian
+  langsung (`Cari anggaran`), badge `Aktif`, modal `Anggaran baru` (nama +
+  bulan pertama), dan klik baris memilih anggaran lalu membuka
+  `/budget/<bulan>`.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Login demo | diarahkan ke `/budgets`; daftar berisi `Rumah Demo` dengan pencarian dan tombol `Anggaran baru` |
+| Cari anggaran | isi `zzz` menampilkan `Tidak ada yang cocok`; isi `Uji` menyaring daftar |
+| Buat anggaran | buat `Uji Multi` → otomatis aktif → `/budget/2026-12`; kembali ke `/budgets` tampil dua anggaran; klik `Rumah Demo` mengembalikan data `Sewa` |
+| Admin CRUD | buat `ujiadm`, ganti kata sandi, ubah nama, jadikan admin, nonaktifkan; 0 error konsol |
+| Data uji | user dan anggaran uji dihapus lagi dari DB demo |
 
 ## P16 — undo tree bercabang per anggaran (2026-12-22)
 

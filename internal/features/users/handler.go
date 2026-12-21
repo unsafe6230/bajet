@@ -153,6 +153,22 @@ func (h *Handler) SetActive(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
+func (h *Handler) SetAdmin(c fiber.Ctx) error {
+	var request SetAdminRequest
+	if err := c.Bind().Body(&request); err != nil {
+		return httperror.Write(
+			c,
+			fiber.StatusBadRequest,
+			"invalid_input",
+			"Format permintaan tidak dikenali.",
+		)
+	}
+	if err := h.service.SetAdmin(c.Context(), c.Params("publicID"), request.IsAdmin); err != nil {
+		return h.writeError(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
 func (h *Handler) writeError(c fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, ErrNotFound):

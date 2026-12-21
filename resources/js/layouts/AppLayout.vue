@@ -7,6 +7,7 @@ import BrandMark from "@/components/BrandMark.vue";
 import UndoTree from "@/components/undo/UndoTree.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
+import { activeBudgetId, setActiveBudget, useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
 import { currentMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
 import { formatMinor, formatMoney, minorFromWire } from "@/lib/money";
@@ -24,7 +25,8 @@ const me = useMeQuery();
 const budgets = useBudgetsQuery();
 const logout = useLogoutMutation();
 const toast = useToast();
-const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
+const budgetId = useActiveBudgetId(budgets);
+const activeBudget = useActiveBudgetSummary(budgets);
 const accounts = useAccountsQuery(budgetId);
 const undoTree = useUndoTreeQuery(budgetId);
 const undoStep = useUndoStepMutation();
@@ -42,7 +44,17 @@ const avatarUrl = computed(() => {
   const seed = username.value.trim() || displayName.value.trim() || "bajet";
   return `https://api.dicebear.com/11.x/jonna/svg?seed=${encodeURIComponent(seed)}`;
 });
-const budgetName = computed(() => budgets.data.value?.items[0]?.name ?? t("app.name"));
+const budgetName = computed(() => activeBudget.value?.name ?? t("app.name"));
+const isAdmin = computed(() => me.data.value?.user.is_admin === true);
+watch(
+  budgetId,
+  (id) => {
+    if (id !== "" && id !== activeBudgetId()) {
+      setActiveBudget(id);
+    }
+  },
+  { immediate: true },
+);
 
 const accountItems = computed(() => (accounts.data.value?.items ?? []).filter((account) => !account.is_closed));
 
@@ -69,6 +81,9 @@ const navItems = computed(() => [
   },
   { label: t("nav.reflect"), icon: icons.reflect, to: "/reflect", active: route.path === "/reflect" },
   { label: t("nav.import"), icon: icons.import, to: "/import", active: route.path.startsWith("/import") },
+  ...(isAdmin.value
+    ? [{ label: t("nav.admin"), icon: icons.admin, to: "/admin", active: route.path.startsWith("/admin") }]
+    : []),
 ]);
 
 const mobileNavItems = computed(() => [
@@ -97,8 +112,12 @@ const mobileNavItems = computed(() => [
 
 const userMenu = computed(() => [
   [
+    { label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/budgets") },
     { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
     { label: t("settings.devices"), icon: icons.device, onSelect: () => void router.push("/settings/devices") },
+    ...(isAdmin.value
+      ? [{ label: t("nav.admin"), icon: icons.admin, onSelect: () => void router.push("/admin") }]
+      : []),
     { label: t("undo.history"), icon: icons.history, onSelect: openUndoHistory },
   ],
   [
@@ -122,8 +141,12 @@ const paletteGroups = computed(() => [
       { label: t("nav.budget"), icon: icons.budget, onSelect: () => void router.push(`/budget/${currentMonth()}`) },
       { label: t("nav.transactions"), icon: icons.transactions, onSelect: () => void router.push("/transactions") },
       { label: t("nav.reflect"), icon: icons.reflect, onSelect: () => void router.push("/reflect") },
+      { label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/budgets") },
       { label: t("nav.accounts"), icon: icons.accounts, onSelect: () => void router.push("/accounts") },
       { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
+      ...(isAdmin.value
+        ? [{ label: t("nav.admin"), icon: icons.admin, onSelect: () => void router.push("/admin") }]
+        : []),
     ],
   },
 ]);
@@ -418,6 +441,12 @@ useShortcuts({ palette: openPalette, search: openPalette });
             <span class="text-highlighted min-w-0 truncate text-sm font-semibold">{{ budgetName }}</span>
           </div>
           <div class="flex items-center gap-1">
+            <UButton
+              :icon="icons.budget"
+              color="neutral"
+              variant="ghost"
+              :aria-label="t('nav.budgets')"
+              @click="router.push('/budgets')" />
             <UButton
               :icon="icons.undo"
               color="neutral"

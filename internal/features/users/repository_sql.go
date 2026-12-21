@@ -170,6 +170,26 @@ func (r *SQLRepository) SetActive(
 	return nil
 }
 
+func (r *SQLRepository) SetAdmin(
+	ctx context.Context,
+	publicID string,
+	isAdmin bool,
+	at time.Time,
+) error {
+	affected, err := r.queries.SetUserAdmin(ctx, userssqlc.SetUserAdminParams{
+		IsAdmin:   boolInt(isAdmin),
+		UpdatedAt: sqltime.Format(at),
+		PublicID:  publicID,
+	})
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func boolInt(value bool) int64 {
 	if value {
 		return 1

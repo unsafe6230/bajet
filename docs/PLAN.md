@@ -232,7 +232,7 @@ repository_sql.go · repository_mem.go · dto.go · errors.go · queries.sql`):
 
 Slice chassis yang dipertahankan: `auth`, `passkeys`, `users`, `profile`, `audit`, `system`.
 
-Rute SPA (`vue-router`, history mode): `/setup`, `/login`, `/budget/:month`,
+Rute SPA (`vue-router`, history mode): `/setup`, `/login`, `/budgets`, `/admin`, `/budget/:month`,
 `/accounts`, `/accounts/:id`, `/transactions`, `/import`, `/import/:id`,
 `/settings/{budget,categories,targets,members,devices,backup}`. Guard rute
 memakai `GET /api/v1/me`; tidak ada halaman yang dirender server.
@@ -257,6 +257,7 @@ PATCH  /api/v1/imports/:id/rows        terima/skip/ubah kategori
 POST   /api/v1/imports/:id/commit
 GET    /api/v1/budgets/:id/undo
 POST   /api/v1/budgets/:id/undo | /undo/redo | /undo/checkout
+POST   /api/v1/users/{public_id}/admin
 GET    /api/v1/sync?since=<cursor>     (P7, untuk delta)
 ```
 

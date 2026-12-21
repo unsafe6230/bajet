@@ -42,6 +42,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.setUserActiveStmt, err = db.PrepareContext(ctx, setUserActive); err != nil {
 		return nil, fmt.Errorf("error preparing query SetUserActive: %w", err)
 	}
+	if q.setUserAdminStmt, err = db.PrepareContext(ctx, setUserAdmin); err != nil {
+		return nil, fmt.Errorf("error preparing query SetUserAdmin: %w", err)
+	}
 	if q.updateUserPasswordStmt, err = db.PrepareContext(ctx, updateUserPassword); err != nil {
 		return nil, fmt.Errorf("error preparing query UpdateUserPassword: %w", err)
 	}
@@ -81,6 +84,11 @@ func (q *Queries) Close() error {
 	if q.setUserActiveStmt != nil {
 		if cerr := q.setUserActiveStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing setUserActiveStmt: %w", cerr)
+		}
+	}
+	if q.setUserAdminStmt != nil {
+		if cerr := q.setUserAdminStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setUserAdminStmt: %w", cerr)
 		}
 	}
 	if q.updateUserPasswordStmt != nil {
@@ -138,6 +146,7 @@ type Queries struct {
 	getUserByUsernameStmt  *sql.Stmt
 	listUsersStmt          *sql.Stmt
 	setUserActiveStmt      *sql.Stmt
+	setUserAdminStmt       *sql.Stmt
 	updateUserPasswordStmt *sql.Stmt
 	updateUserProfileStmt  *sql.Stmt
 }
@@ -152,6 +161,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		getUserByUsernameStmt:  q.getUserByUsernameStmt,
 		listUsersStmt:          q.listUsersStmt,
 		setUserActiveStmt:      q.setUserActiveStmt,
+		setUserAdminStmt:       q.setUserAdminStmt,
 		updateUserPasswordStmt: q.updateUserPasswordStmt,
 		updateUserProfileStmt:  q.updateUserProfileStmt,
 	}

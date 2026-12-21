@@ -1445,6 +1445,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/users/{public_id}/admin:
+    post:
+      tags: [users]
+      operationId: postUserAdmin
+      summary: Jadikan atau cabut admin; hanya admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserPublicID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetAdminRequest"
+      responses:
+        "204":
+          description: Status admin berubah
+        "403":
+          description: Pemanggil bukan admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Pengguna tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Mencabut admin aktif terakhir
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/budgets/{id}/accounts:
     get:
       tags: [ledger]
@@ -3902,6 +3939,13 @@ components:
           type: string
           minLength: 12
           maxLength: 200
+    SetAdminRequest:
+      type: object
+      additionalProperties: false
+      required: [is_admin]
+      properties:
+        is_admin:
+          type: boolean
     SetActiveRequest:
       type: object
       additionalProperties: false

@@ -10,7 +10,6 @@ import { icons } from "@/lib/icons";
 import { normalizeServer, pairErrorMessage } from "@/lib/pairing";
 import { isDesktop, onPairLink, storeToken, takePairLink, type PairLink } from "@/lib/platform";
 import { resetSession } from "@/lib/session";
-import { currentMonth } from "@/router";
 
 const router = useRouter();
 const route = useRoute();
@@ -85,7 +84,7 @@ async function submit(): Promise<void> {
     });
     await storeToken(claimed.token, server);
     resetSession();
-    await router.replace(`/budget/${currentMonth()}`);
+    await router.replace("/budgets");
   } catch (cause) {
     error.value = pairErrorMessage(cause);
   } finally {

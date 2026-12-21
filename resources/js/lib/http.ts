@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { activeBudgetId } from "./activeBudget";
 import { errorEnvelopeSchema, type Problem } from "./contracts/error";
 import { csrfHeaders } from "./csrf";
 import { authHeaders, desktopServer, isDesktop, PlatformError } from "./platform";
@@ -75,6 +76,10 @@ async function requestHeaders(
   mode: AuthMode,
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
+  const activeBudget = activeBudgetId();
+  if (activeBudget !== "") {
+    headers["X-Budget-Id"] = activeBudget;
+  }
   if (mode === "desktop") {
     Object.assign(headers, await authHeaders());
   }

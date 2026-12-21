@@ -117,6 +117,21 @@ func (s *Service) SetActive(ctx context.Context, publicID string, active bool) e
 	return s.repo.SetActive(ctx, publicID, active, s.now().UTC())
 }
 
+func (s *Service) SetAdmin(ctx context.Context, publicID string, isAdmin bool) error {
+	if !isAdmin {
+		user, err := s.repo.FindByPublicID(ctx, publicID)
+		if err != nil {
+			return err
+		}
+		if user.IsAdmin && user.IsActive {
+			if err := s.guardLastAdmin(ctx, publicID); err != nil {
+				return err
+			}
+		}
+	}
+	return s.repo.SetAdmin(ctx, publicID, isAdmin, s.now().UTC())
+}
+
 func (s *Service) guardLastAdmin(ctx context.Context, publicID string) error {
 	all, err := s.repo.List(ctx)
 	if err != nil {

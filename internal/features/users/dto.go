@@ -73,3 +73,7 @@ type SetPasswordRequest struct {
 type SetActiveRequest struct {
 	IsActive bool `json:"is_active"`
 }
+
+type SetAdminRequest struct {
+	IsAdmin bool `json:"is_admin"`
+}

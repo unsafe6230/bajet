@@ -2,12 +2,13 @@
 import { computed, ref } from "vue";
 
 import { t } from "@/i18n/id";
+import { useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
 import { icons } from "@/lib/icons";
 import { useBudgetsQuery } from "@/queries/budget";
 import { useAddMemberMutation, useMembersQuery, useRemoveMemberMutation } from "@/queries/ledger";
 
 const budgets = useBudgetsQuery();
-const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
+const budgetId = useActiveBudgetId(budgets);
 const members = useMembersQuery(budgetId);
 const addMember = useAddMemberMutation();
 const removeMember = useRemoveMemberMutation();

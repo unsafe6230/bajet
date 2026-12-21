@@ -10,7 +10,6 @@ import { icons } from "@/lib/icons";
 import { resetSession } from "@/lib/session";
 import { loginWithPasskey, passkeySupported } from "@/lib/webauthn";
 import { useLoginMutation } from "@/queries/auth";
-import { currentMonth } from "@/router";
 
 const schema = z.object({
   username: z.string().min(1, t("login.usernameRequired")),
@@ -26,7 +25,7 @@ const pending = computed(() => login.isPending.value);
 
 async function afterLogin(): Promise<void> {
   resetSession();
-  await router.push(`/budget/${currentMonth()}`);
+  await router.push("/budgets");
 }
 
 function reason(cause: unknown, fallback: string): string {

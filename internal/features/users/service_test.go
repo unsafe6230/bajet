@@ -137,3 +137,30 @@ func TestDeactivatingTheLastAdminIsRefused(t *testing.T) {
 		t.Fatalf("last login=%q", got)
 	}
 }
+
+func TestSetAdminKeepsOneActiveAdmin(t *testing.T) {
+	ctx := context.Background()
+	service := newTestService()
+	admin, err := service.Create(ctx, CreateInput{
+		Username: "admin", DisplayName: "Admin", Password: "kata-sandi-panjang", IsAdmin: true,
+	})
+	if err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	if err := service.SetAdmin(ctx, admin.PublicID, false); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("demote last admin error=%v", err)
+	}
+	member, err := service.Create(ctx, CreateInput{
+		Username: "siti", DisplayName: "Siti", Password: "kata-sandi-panjang",
+	})
+	if err != nil {
+		t.Fatalf("create member: %v", err)
+	}
+	if err := service.SetAdmin(ctx, member.PublicID, true); err != nil {
+		t.Fatalf("promote member: %v", err)
+	}
+	updated, err := service.Get(ctx, member.PublicID)
+	if err != nil || !updated.IsAdmin {
+		t.Fatalf("promoted user=%+v err=%v", updated, err)
+	}
+}

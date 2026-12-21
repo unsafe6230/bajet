@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
 import { z } from "zod";
 
+import { clearActiveBudget } from "@/lib/activeBudget";
 import { loginResponseSchema, setupResultSchema, setupStatusSchema, type SetupResult } from "@/lib/contracts/auth";
 import { meSchema } from "@/lib/contracts/me";
 import { requestJson } from "@/lib/http";
@@ -43,6 +44,7 @@ export function useLogoutMutation() {
     mutationFn: () => requestJson("/api/v1/auth/logout", z.unknown(), { method: "POST" }),
     onSuccess: async () => {
       resetSession();
+      clearActiveBudget();
       client.clear();
       await router.push("/login");
     },

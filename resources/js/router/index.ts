@@ -9,7 +9,9 @@ import { resetSession, session } from "@/lib/session";
 export { currentMonth };
 
 export const routes: RouteRecordRaw[] = [
-  { path: "/", redirect: () => `/budget/${currentMonth()}` },
+  { path: "/", redirect: "/budgets" },
+  { path: "/budgets", name: "budgets", component: () => import("@/pages/BudgetsView.vue") },
+  { path: "/admin", name: "admin", component: () => import("@/pages/AdminView.vue") },
   { path: "/login", name: "login", component: () => import("@/pages/LoginView.vue") },
   { path: "/pair", name: "pair", component: () => import("@/pages/PairView.vue") },
   { path: "/setup", name: "setup", component: () => import("@/pages/SetupView.vue") },
@@ -55,12 +57,12 @@ router.beforeEach(async (to) => {
   }
   if (to.name === "login") {
     if (isDesktop()) {
-      return `/budget/${currentMonth()}`;
+      return "/budgets";
     }
     if (await setupRequired()) {
       return { name: "setup" };
     }
-    return (await session()) ? `/budget/${currentMonth()}` : true;
+    return (await session()) ? "/budgets" : true;
   }
   if (to.name === "not-found") {
     return true;
@@ -70,6 +72,9 @@ router.beforeEach(async (to) => {
   }
   const me = await session();
   if (me) {
+    if (to.name === "admin" && !me.user.is_admin) {
+      return "/budgets";
+    }
     return true;
   }
   return isDesktop() ? { name: "pair" } : { name: "login" };

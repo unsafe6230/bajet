@@ -249,6 +249,28 @@ func (q *Queries) SetUserActive(ctx context.Context, arg SetUserActiveParams) (i
 	return result.RowsAffected()
 }
 
+const setUserAdmin = `-- name: SetUserAdmin :execrows
+UPDATE users
+SET is_admin  = ?1,
+    updated_at = ?2
+WHERE public_id = ?3
+  AND deleted_at IS NULL
+`
+
+type SetUserAdminParams struct {
+	IsAdmin   int64
+	UpdatedAt string
+	PublicID  string
+}
+
+func (q *Queries) SetUserAdmin(ctx context.Context, arg SetUserAdminParams) (int64, error) {
+	result, err := q.exec(ctx, q.setUserAdminStmt, setUserAdmin, arg.IsAdmin, arg.UpdatedAt, arg.PublicID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const updateUserPassword = `-- name: UpdateUserPassword :execrows
 UPDATE users
 SET password_hash = ?1,

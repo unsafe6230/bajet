@@ -12,6 +12,7 @@ import SwipeRow from "@/components/SwipeRow.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
+import { useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
 import type { MonthCategory, MonthView } from "@/lib/contracts/budget";
 import { currentMonth, monthLabel, monthName, shiftMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
@@ -84,7 +85,7 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const budgets = useBudgetsQuery();
-const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
+const budgetId = useActiveBudgetId(budgets);
 const month = computed(() => String(route.params.month));
 const view = useMonthQuery(budgetId, month);
 const assignment = useAssignmentMutation();
@@ -676,7 +677,8 @@ type AutoAssignMode =
   | "resetAssigned";
 
 const autoBusy = ref(false);
-const firstMonth = computed(() => budgets.data.value?.items[0]?.first_month ?? month.value);
+const activeBudget = useActiveBudgetSummary(budgets);
+const firstMonth = computed(() => activeBudget.value?.first_month ?? month.value);
 
 function historyMonths(count: number): string[] {
   const months: string[] = [];

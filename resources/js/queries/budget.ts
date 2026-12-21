@@ -2,7 +2,14 @@ import { useToast } from "@nuxt/ui/composables/useToast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 
-import { budgetListSchema, monthListSchema, monthViewSchema, type MonthView } from "@/lib/contracts/budget";
+import {
+  budgetListSchema,
+  budgetSummarySchema,
+  monthListSchema,
+  monthViewSchema,
+  type BudgetSummary,
+  type MonthView,
+} from "@/lib/contracts/budget";
 import { targetListSchema } from "@/lib/contracts/settings";
 import { RequestError, requestJson } from "@/lib/http";
 import { minorFromWire, minorToWire } from "@/lib/money";
@@ -12,6 +19,22 @@ import { invalidateBudgetMonth, keys } from "./keys";
 
 export function useBudgetsQuery() {
   return useQuery({ queryKey: keys.budgets, queryFn: () => requestJson("/api/v1/budgets", budgetListSchema) });
+}
+
+export interface CreateBudgetBody {
+  name: string;
+  first_month: string;
+  currency?: string;
+  timezone?: string;
+}
+
+export function useCreateBudgetMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateBudgetBody) =>
+      requestJson<BudgetSummary>("/api/v1/budgets", budgetSummarySchema, { method: "POST", body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.budgets }),
+  });
 }
 
 export function useBudgetMonthsQuery(budgetId: MaybeRefOrGetter<string>) {

@@ -15,6 +15,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z` (tidak mengganggu input), serta toast dengan
   aksi `Ulangi`/`Batalkan`.
 
+- Menu **Administrasi** khusus admin (`/admin`) untuk mencari, menambah, mengubah
+  profil, mengganti kata sandi, menjadikan/mencabut admin, dan mengaktifkan/
+  menonaktifkan pengguna; API `POST /api/v1/users/{public_id}/admin` ditambahkan.
+- Satu pengguna dapat memiliki banyak anggaran: halaman `/budgets` menampilkan
+  daftar anggaran yang bisa dicari (bukan tabel), tombol buat anggaran baru,
+  pemilihan anggaran aktif tersimpan di perangkat, dan header `X-Budget-Id`
+  untuk rute impor/lampiran/ekspor. Setelah login/passkey/setup/pairing pengguna
+  diarahkan ke `/budgets`, bukan langsung ke halaman anggaran.
+
 ### Diubah
 
 - Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap

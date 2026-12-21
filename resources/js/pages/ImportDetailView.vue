@@ -6,6 +6,7 @@ import { useRoute, useRouter } from "vue-router";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
+import { useActiveBudgetId, useActiveBudgetSummary } from "@/lib/activeBudget";
 import { importRowListSchema, type ImportRow } from "@/lib/contracts/imports";
 import { shortDate } from "@/lib/dates";
 import { requestJson } from "@/lib/http";
@@ -50,7 +51,7 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const budgets = useBudgetsQuery();
-const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
+const budgetId = useActiveBudgetId(budgets);
 const importId = computed(() => String(route.params.id ?? ""));
 
 const detail = useImportQuery(budgetId, importId);

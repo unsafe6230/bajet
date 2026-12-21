@@ -1,5 +1,6 @@
 const registry = {
   add: "i-material-symbols:add-rounded",
+  admin: "i-material-symbols:manage-accounts-rounded",
   accounts: "i-material-symbols:account-balance-rounded",
   cleared: "i-material-symbols:check-circle-rounded",
   hide: "i-material-symbols:visibility-off-outline-rounded",
