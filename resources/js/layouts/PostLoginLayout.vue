@@ -53,19 +53,19 @@ const userMenu = computed(() => [
   <div class="bg-default flex min-h-dvh flex-col">
     <header class="border-default bg-default border-b">
       <div class="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div class="flex min-w-0 items-center gap-4">
-          <span class="text-highlighted flex shrink-0 items-center gap-2 text-sm font-semibold">
-            <BrandMark :size="30" class="text-primary shrink-0" />
-            <span class="hidden sm:inline">{{ t("app.name") }}</span>
-          </span>
+        <span class="text-highlighted flex shrink-0 items-center gap-2 text-sm font-semibold">
+          <BrandMark :size="30" class="text-primary shrink-0" />
+          <span class="hidden sm:inline">{{ t("app.name") }}</span>
+        </span>
+        <div class="flex min-w-0 items-center gap-2">
           <UNavigationMenu :items="navItems" orientation="horizontal" class="min-w-0" />
+          <UDropdownMenu :items="userMenu" :content="{ align: 'end' }">
+            <UButton color="neutral" variant="ghost" size="sm">
+              <UAvatar :src="avatarUrl" :alt="displayName || t('app.name')" size="xs" />
+              <span class="hidden max-w-32 truncate sm:inline">{{ displayName || username }}</span>
+            </UButton>
+          </UDropdownMenu>
         </div>
-        <UDropdownMenu :items="userMenu" :content="{ align: 'end' }">
-          <UButton color="neutral" variant="ghost" size="sm">
-            <UAvatar :src="avatarUrl" :alt="displayName || t('app.name')" size="xs" />
-            <span class="hidden max-w-32 truncate sm:inline">{{ displayName || username }}</span>
-          </UButton>
-        </UDropdownMenu>
       </div>
     </header>
 
