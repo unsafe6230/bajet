@@ -83,6 +83,7 @@ type MonthTargetResponse struct {
 	Behavior    string `json:"behavior"`
 	Amount      string `json:"amount_minor"`
 	Underfunded string `json:"underfunded_minor"`
+	DueDay      *int   `json:"due_day"`
 	Snoozed     bool   `json:"snoozed"`
 }
 
@@ -197,6 +198,7 @@ func monthResponse(result MonthResult) MonthResponse {
 					Cadence: category.Target.Cadence, Behavior: category.Target.Behavior,
 					Amount:      category.Target.Amount.String(),
 					Underfunded: category.Target.Underfunded.String(),
+					DueDay:      category.Target.DueDay,
 					Snoozed:     category.Target.Snoozed,
 				}
 			}

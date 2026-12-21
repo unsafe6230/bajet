@@ -10,8 +10,9 @@ const props = withDefaults(
     align?: "left" | "right";
     tone?: "default" | "muted" | "inflow";
     disabled?: boolean;
+    doubleClick?: boolean;
   }>(),
-  { type: "text", align: "left", tone: "default", disabled: false },
+  { type: "text", align: "left", tone: "default", disabled: false, doubleClick: false },
 );
 const emit = defineEmits<{ save: [value: string] }>();
 
@@ -35,6 +36,18 @@ function start(): void {
 
 function cancel(): void {
   editing.value = false;
+}
+
+function onClick(event: MouseEvent): void {
+  if (!props.doubleClick || event.detail === 0) {
+    start();
+  }
+}
+
+function onDblclick(): void {
+  if (props.doubleClick) {
+    start();
+  }
 }
 
 function commit(): void {
@@ -85,5 +98,6 @@ function onKeydown(event: KeyboardEvent): void {
     :class="[align === 'right' ? 'justify-end' : 'justify-start', toneClass[tone]]"
     :label="display"
     :aria-label="`${label}: ${display}`"
-    @click="start" />
+    @click="onClick"
+    @dblclick="onDblclick" />
 </template>

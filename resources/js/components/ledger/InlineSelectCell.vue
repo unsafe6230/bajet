@@ -14,8 +14,9 @@ const props = withDefaults(
     items: Option[];
     placeholder?: string;
     disabled?: boolean;
+    doubleClick?: boolean;
   }>(),
-  { placeholder: "", disabled: false },
+  { placeholder: "", disabled: false, doubleClick: false },
 );
 const emit = defineEmits<{ save: [value: string] }>();
 
@@ -30,6 +31,18 @@ function start(): void {
   draft.value = props.value;
   editing.value = true;
   open.value = true;
+}
+
+function onClick(event: MouseEvent): void {
+  if (!props.doubleClick || event.detail === 0) {
+    start();
+  }
+}
+
+function onDblclick(): void {
+  if (props.doubleClick) {
+    start();
+  }
 }
 
 function onSelect(value: string | null): void {
@@ -64,7 +77,7 @@ function onOpen(value: boolean): void {
     :aria-label="label"
     @update:model-value="onSelect"
     @update:open="onOpen" />
-  <span v-else-if="disabled || value === ''" class="text-muted block px-1 py-0.5 text-xs">
+  <span v-else-if="disabled" class="text-muted block px-1 py-0.5 text-xs">
     {{ display || placeholder }}
   </span>
   <UButton
@@ -74,7 +87,8 @@ function onOpen(value: boolean): void {
     size="xs"
     block
     class="justify-start px-1 py-0.5 text-xs font-normal"
-    :label="display"
-    :aria-label="`${label}: ${display}`"
-    @click="start" />
+    :label="display || placeholder"
+    :aria-label="`${label}: ${display || placeholder}`"
+    @click="onClick"
+    @dblclick="onDblclick" />
 </template>

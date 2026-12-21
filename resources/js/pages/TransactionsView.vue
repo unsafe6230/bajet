@@ -352,6 +352,18 @@ function patchAmount(transaction: Transaction, value: string): void {
   }
 }
 
+function patchSignedAmount(transaction: Transaction, value: string, direction: "outflow" | "inflow"): void {
+  const parsed = parseAmountInput(value);
+  if (parsed === null || parsed === 0) {
+    return;
+  }
+  const absolute = Math.abs(parsed);
+  const signed = direction === "outflow" ? -absolute : absolute;
+  if (signed !== minorFromWire(transaction.amount)) {
+    patchTransaction(transaction, { amount: minorToWire(signed) });
+  }
+}
+
 function isTransfer(transaction: Transaction): boolean {
   return transaction.transfer_group_id !== null;
 }
@@ -408,6 +420,14 @@ function categoryName(transaction: Transaction): string {
 
 function accountName(transaction: Transaction): string {
   return accountNames.value.get(transaction.account_public_id) ?? "";
+}
+
+function payeeDisplay(transaction: Transaction): string {
+  return isTransfer(transaction) ? t("transaction.transfer") : payeeName(transaction);
+}
+
+function categoryDisplay(transaction: Transaction): string {
+  return categoryName(transaction);
 }
 
 function accountKindLabel(kind: string): string {
@@ -519,18 +539,39 @@ useShortcuts({
               td: 'px-3 py-2 align-middle',
             }">
             <template #occurred_on-cell="{ row }">
-              <time :datetime="row.original.occurred_on" class="text-muted text-sm">
-                {{ shortDate(row.original.occurred_on) }}
-              </time>
+              <InlineTextCell
+                :display="shortDate(row.original.occurred_on)"
+                :value="row.original.occurred_on"
+                :label="t('common.date')"
+                type="date"
+                tone="muted"
+                double-click
+                @save="(value: string) => patchDate(row.original, value)" />
             </template>
 
             <template #payee-cell="{ row }">
-              <span class="text-highlighted text-sm font-medium">{{ payeeName(row.original) }}</span>
+              <InlineSelectCell
+                :display="payeeDisplay(row.original)"
+                :value="row.original.payee_public_id ?? ''"
+                :label="t('transaction.payee')"
+                :items="inlinePayeeItems"
+                :placeholder="t('transaction.payeePlaceholder')"
+                :disabled="isTransfer(row.original)"
+                double-click
+                @save="(value: string) => patchPayee(row.original, value)" />
             </template>
 
             <template #category-cell="{ row }">
               <div class="flex flex-wrap items-center gap-1">
-                <span class="text-muted text-sm">{{ categoryName(row.original) }}</span>
+                <InlineSelectCell
+                  :display="categoryDisplay(row.original)"
+                  :value="row.original.category_public_id ?? ''"
+                  :label="t('transaction.category')"
+                  :items="inlineCategoryItems"
+                  :placeholder="t('transaction.category')"
+                  :disabled="isTransfer(row.original) || isSplit(row.original)"
+                  double-click
+                  @save="(value: string) => patchCategory(row.original, value)" />
                 <UBadge
                   v-if="isInflow(row.original) && !hasCategory(row.original)"
                   color="success"
@@ -541,33 +582,61 @@ useShortcuts({
             </template>
 
             <template #account-cell="{ row }">
-              <span class="text-muted text-sm">{{ accountName(row.original) }}</span>
+              <InlineSelectCell
+                :display="accountName(row.original)"
+                :value="row.original.account_public_id"
+                :label="t('transaction.account')"
+                :items="inlineAccountItems"
+                :disabled="isTransfer(row.original)"
+                double-click
+                @save="(value: string) => patchAccount(row.original, value)" />
             </template>
 
             <template #memo-cell="{ row }">
-              <span class="text-muted max-w-56 truncate text-sm">{{
-                row.original.memo || t("common.emptyValue")
-              }}</span>
+              <InlineTextCell
+                :display="row.original.memo || t('common.emptyValue')"
+                :value="row.original.memo"
+                :label="t('transaction.memoColumn')"
+                tone="muted"
+                double-click
+                @save="(value: string) => patchMemo(row.original, value)" />
             </template>
 
             <template #amount-cell="{ row }">
-              <span
-                class="text-sm font-medium tabular-nums"
-                :class="isOutflow(row.original) ? 'text-highlighted' : 'text-success'">
-                {{ formatMoney(row.original.amount) }}
-              </span>
+              <InlineTextCell
+                :display="formatMoney(row.original.amount)"
+                :value="amountInput(row.original)"
+                :label="t('common.amount')"
+                type="decimal"
+                align="right"
+                :tone="isOutflow(row.original) ? 'default' : 'inflow'"
+                double-click
+                @save="(value: string) => patchAmount(row.original, value)" />
             </template>
 
             <template #outflow-cell="{ row }">
-              <span v-if="isOutflow(row.original)" class="text-highlighted text-sm font-medium tabular-nums">
-                {{ absoluteAmount(row.original.amount) }}
-              </span>
+              <InlineTextCell
+                :display="isOutflow(row.original) ? absoluteAmount(row.original.amount) : ''"
+                :value="isOutflow(row.original) ? amountInput(row.original) : ''"
+                :label="t('transaction.outflowColumn')"
+                type="decimal"
+                align="right"
+                :disabled="isSplit(row.original)"
+                double-click
+                @save="(value: string) => patchSignedAmount(row.original, value, 'outflow')" />
             </template>
 
             <template #inflow-cell="{ row }">
-              <span v-if="!isOutflow(row.original)" class="text-success text-sm font-medium tabular-nums">
-                {{ absoluteAmount(row.original.amount) }}
-              </span>
+              <InlineTextCell
+                :display="!isOutflow(row.original) ? absoluteAmount(row.original.amount) : ''"
+                :value="!isOutflow(row.original) ? amountInput(row.original) : ''"
+                :label="t('transaction.inflowColumn')"
+                type="decimal"
+                align="right"
+                tone="inflow"
+                :disabled="isSplit(row.original)"
+                double-click
+                @save="(value: string) => patchSignedAmount(row.original, value, 'inflow')" />
             </template>
 
             <template #state-cell="{ row }">

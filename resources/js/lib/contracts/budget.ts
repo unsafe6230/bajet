@@ -16,6 +16,7 @@ export const monthTargetSchema = z.object({
   behavior: z.enum(["set_aside", "refill", "have_balance"]),
   amount_minor: z.string(),
   underfunded_minor: z.string(),
+  due_day: z.number().int().nullable(),
   snoozed: z.boolean(),
 });
 

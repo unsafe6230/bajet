@@ -19,6 +19,7 @@ export type MonthTarget = {
   behavior: string;
   amount_minor: string;
   underfunded_minor: string;
+  due_day: number | null;
   snoozed: boolean;
 };
 

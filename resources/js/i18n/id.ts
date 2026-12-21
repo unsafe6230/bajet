@@ -443,6 +443,20 @@ const messages = {
   "budget.rtaNegative": "Melebihi uang yang ada",
   "budget.panelClose": "Tutup detail",
   "budget.cadenceSuffix": "{amount} {cadence}",
+  "budget.dueDay": "Tanggal jatuh tempo",
+  "budget.dueDayNone": "Tanpa tanggal",
+  "budget.dueDayOption": "Tanggal {day}",
+  "budget.autoUnderfunded": "Isi yang kurang",
+  "budget.autoAssignedLast": "Sama seperti bulan lalu",
+  "budget.autoSpentLast": "Seperti pengeluaran bulan lalu",
+  "budget.autoAverageAssigned": "Rata-rata dialokasikan",
+  "budget.autoAverageSpent": "Rata-rata terpakai",
+  "budget.autoResetAvailable": "Nolkan sisa",
+  "budget.autoResetAssigned": "Nolkan alokasi",
+  "budget.autoAssign": "Isi otomatis",
+  "budget.newGroupName": "Nama kelompok baru",
+  "budget.newCategoryName": "Nama pos baru",
+  "budget.noHistory": "Belum ada data bulan sebelumnya.",
 } as const;
 
 export type MessageKey = keyof typeof messages;

@@ -21,6 +21,10 @@ export function useBudgetMonthsQuery(budgetId: MaybeRefOrGetter<string>) {
   });
 }
 
+export async function fetchMonthView(budgetId: string, month: string): Promise<MonthView> {
+  return requestJson(`/api/v1/budgets/${budgetId}/months/${month}`, monthViewSchema);
+}
+
 export function useMonthQuery(budgetId: MaybeRefOrGetter<string>, month: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.month(toValue(budgetId), toValue(month))),
@@ -190,6 +194,7 @@ export interface TargetVariables {
   cadence: string;
   behavior: string;
   amountMinor: number;
+  dueDay?: number | null;
 }
 
 export function useTargetMutation() {
@@ -206,11 +211,16 @@ export function useTargetMutation() {
             cadence: variables.cadence,
             behavior: variables.behavior,
             amount_minor: minorToWire(variables.amountMinor),
+            due_day: variables.dueDay ?? null,
           },
         },
       ),
     onError: (cause) => toast.add({ title: errorMessage(cause), color: "error", duration: 5000 }),
-    onSettled: (_data, _error, variables) => client.invalidateQueries({ queryKey: keys.targets(variables.budgetId) }),
+    onSettled: (_data, _error, variables) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.targets(variables.budgetId) }),
+        client.invalidateQueries({ queryKey: keys.budget(variables.budgetId) }),
+      ]),
   });
 }
 

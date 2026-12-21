@@ -99,6 +99,7 @@ type MonthTarget struct {
 	Behavior    string
 	Amount      money.Amount
 	Underfunded money.Amount
+	DueDay      *int
 	Snoozed     bool
 }
 
@@ -245,7 +246,7 @@ func groupsFor(
 				snoozed := snoozes[monthKey(month, category.ID)]
 				column.Target = &MonthTarget{
 					Cadence: target.Cadence, Behavior: target.Behavior,
-					Amount: target.Amount, Snoozed: snoozed,
+					Amount: target.Amount, DueDay: target.DueDay, Snoozed: snoozed,
 					Underfunded: underfundedFor(target, input.FirstMonth, month,
 						column, snoozed),
 				}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 
 import AvailablePill from "@/components/budget/AvailablePill.vue";
 import InlineAmount from "@/components/budget/InlineAmount.vue";
@@ -8,10 +8,30 @@ import type { MonthCategory } from "@/lib/contracts/budget";
 import type { Transaction } from "@/lib/contracts/ledger";
 import { shortDate } from "@/lib/dates";
 import { icons } from "@/lib/icons";
-import { formatMinor, formatMoney, minorFromWire } from "@/lib/money";
+import { formatAmountInput, formatMinor, formatMoney, minorFromWire, parseAmountInput } from "@/lib/money";
 
-const props = defineProps<{ category: MonthCategory; transactions: Transaction[] }>();
-const emit = defineEmits<{ assign: [minor: number]; snooze: []; move: []; target: [] }>();
+interface TargetFormPayload {
+  cadence: string;
+  behavior: string;
+  amountMinor: number;
+  dueDay: number | null;
+}
+
+const props = withDefaults(
+  defineProps<{
+    category: MonthCategory;
+    transactions: Transaction[];
+    targetSaving?: boolean;
+    editTargetToken?: number;
+  }>(),
+  { targetSaving: false, editTargetToken: 0 },
+);
+const emit = defineEmits<{
+  assign: [minor: number];
+  snooze: [];
+  move: [];
+  "save-target": [payload: TargetFormPayload];
+}>();
 
 const assigned = computed(() => minorFromWire(props.category.assigned_minor));
 const activity = computed(() => minorFromWire(props.category.activity_minor));
@@ -68,6 +88,85 @@ function fillTarget(): void {
     emit("assign", assigned.value + underfunded.value);
   }
 }
+
+const cadenceOptions = computed(() => [
+  { label: t("budget.cadenceMonthly"), value: "monthly" },
+  { label: t("budget.cadenceWeekly"), value: "weekly" },
+  { label: t("budget.cadenceYearly"), value: "yearly" },
+  { label: t("budget.cadenceCustom"), value: "custom" },
+  { label: t("budget.cadenceByDate"), value: "by_date" },
+]);
+const behaviorOptions = computed(() => [
+  { label: t("budget.behaviorSetAside"), value: "set_aside" },
+  { label: t("budget.behaviorRefill"), value: "refill" },
+  { label: t("budget.behaviorHaveBalance"), value: "have_balance" },
+]);
+const dueDayOptions = computed(() => [
+  { label: t("budget.dueDayNone"), value: "none" },
+  ...Array.from({ length: 31 }, (_, index) => ({
+    label: t("budget.dueDayOption", { day: String(index + 1) }),
+    value: String(index + 1),
+  })),
+]);
+
+const targetEditing = ref(false);
+const targetSubmitted = ref(false);
+const targetForm = ref({ cadence: "monthly", behavior: "set_aside", amount: "", dueDay: "none" });
+
+function openTargetForm(): void {
+  const target = props.category.target;
+  targetForm.value = {
+    cadence: target?.cadence ?? "monthly",
+    behavior: target?.behavior ?? "set_aside",
+    amount: formatAmountInput(minorFromWire(target?.amount_minor ?? "0.00")),
+    dueDay: target?.due_day === null || target?.due_day === undefined ? "none" : String(target.due_day),
+  };
+  targetEditing.value = true;
+}
+
+function saveTargetForm(): void {
+  const parsed = parseAmountInput(targetForm.value.amount);
+  if (parsed === null || parsed <= 0) {
+    return;
+  }
+  targetSubmitted.value = true;
+  emit("save-target", {
+    cadence: targetForm.value.cadence,
+    behavior: targetForm.value.behavior,
+    amountMinor: parsed,
+    dueDay: targetForm.value.dueDay === "none" ? null : Number(targetForm.value.dueDay),
+  });
+}
+
+watch(
+  () => props.targetSaving,
+  (value, previous) => {
+    if (targetSubmitted.value && previous && !value) {
+      targetSubmitted.value = false;
+      targetEditing.value = false;
+    }
+  },
+);
+
+watch(
+  () => props.category.id,
+  () => {
+    targetEditing.value = false;
+    targetSubmitted.value = false;
+  },
+);
+
+let seenTargetToken = 0;
+watch(
+  () => props.editTargetToken,
+  (token) => {
+    if (token > seenTargetToken) {
+      seenTargetToken = token;
+      openTargetForm();
+    }
+  },
+  { immediate: true },
+);
 
 function recentLabel(entry: Transaction): string {
   if (entry.memo !== "") {
@@ -128,14 +227,65 @@ function recentLabel(entry: Transaction): string {
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-highlighted text-xs font-semibold">{{ t("settings.targets") }}</h3>
           <UButton
-            :icon="icons.edit"
+            v-if="!targetEditing"
+            :icon="category.target ? icons.edit : icons.add"
             color="neutral"
             variant="ghost"
             size="xs"
             :aria-label="t('budget.plan')"
-            @click="emit('target')" />
+            @click="openTargetForm" />
         </div>
-        <template v-if="category.target">
+        <form v-if="targetEditing" class="space-y-3" @submit.prevent="saveTargetForm">
+          <UFormField :label="t('budget.planCadence')">
+            <USelectMenu
+              v-model="targetForm.cadence"
+              :items="cadenceOptions"
+              label-key="label"
+              value-key="value"
+              size="sm"
+              :aria-label="t('budget.planCadence')"
+              class="w-full" />
+          </UFormField>
+          <UFormField :label="t('settings.targetAmount')">
+            <UInput
+              v-model="targetForm.amount"
+              inputmode="decimal"
+              size="sm"
+              :aria-label="t('settings.targetAmount')"
+              class="w-full text-right tabular-nums" />
+          </UFormField>
+          <UFormField :label="t('budget.dueDay')">
+            <USelectMenu
+              v-model="targetForm.dueDay"
+              :items="dueDayOptions"
+              label-key="label"
+              value-key="value"
+              search-input
+              size="sm"
+              :aria-label="t('budget.dueDay')"
+              class="w-full" />
+          </UFormField>
+          <UFormField :label="t('budget.planBehavior')">
+            <USelectMenu
+              v-model="targetForm.behavior"
+              :items="behaviorOptions"
+              label-key="label"
+              value-key="value"
+              size="sm"
+              :aria-label="t('budget.planBehavior')"
+              class="w-full" />
+          </UFormField>
+          <div class="flex justify-end gap-2">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :label="t('common.cancel')"
+              @click="targetEditing = false" />
+            <UButton type="submit" size="sm" :label="t('settings.targetSave')" :loading="targetSaving" />
+          </div>
+        </form>
+        <template v-else-if="category.target">
           <UProgress :model-value="targetProgress" :color="targetTone" size="sm" />
           <p class="text-muted text-xs">
             {{ targetText }} ·
@@ -162,7 +312,7 @@ function recentLabel(entry: Transaction): string {
             variant="outline"
             block
             size="sm"
-            @click="emit('target')" />
+            @click="openTargetForm" />
         </template>
       </section>
 

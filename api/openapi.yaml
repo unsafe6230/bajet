@@ -4241,7 +4241,7 @@ components:
     MonthTarget:
       type: object
       additionalProperties: false
-      required: [cadence, behavior, amount_minor, underfunded_minor, snoozed]
+      required: [cadence, behavior, amount_minor, underfunded_minor, due_day, snoozed]
       properties:
         cadence:
           type: string
@@ -4253,6 +4253,8 @@ components:
           $ref: "#/components/schemas/Money"
         underfunded_minor:
           $ref: "#/components/schemas/Money"
+        due_day:
+          type: [integer, "null"]
         snoozed:
           type: boolean
     MonthCategory:

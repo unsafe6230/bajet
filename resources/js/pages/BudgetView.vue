@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ContextMenuItem } from "@nuxt/ui";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -13,8 +14,9 @@ import AppLayout from "@/layouts/AppLayout.vue";
 import type { MonthCategory, MonthView } from "@/lib/contracts/budget";
 import { currentMonth, monthLabel, monthName, shiftMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
-import { formatAmountInput, formatMinor, formatMoney, minorFromWire, minorToWire, parseAmountInput } from "@/lib/money";
+import { formatMinor, formatMoney, minorFromWire, minorToWire, parseAmountInput } from "@/lib/money";
 import {
+  fetchMonthView,
   useAssignmentMutation,
   useBulkAssignmentMutation,
   useBudgetsQuery,
@@ -46,6 +48,7 @@ interface BudgetRow {
   snoozed: boolean;
   hidden: boolean;
   category: MonthCategory | null;
+  pendingGroupId: string | null;
   children: BudgetRow[];
 }
 
@@ -134,22 +137,24 @@ function sumOf(items: MonthCategory[], field: "assigned_minor" | "activity_minor
   return minorToWire(items.reduce((total, category) => total + minorFromWire(category[field]), 0));
 }
 
+const addingGroup = ref(false);
+const newGroupName = ref("");
+const newGroupInput = ref<{ inputRef?: HTMLInputElement } | null>(null);
+const addingCategoryGroupId = ref<string | null>(null);
+const newCategoryName = ref("");
+
 const rows = computed<BudgetRow[]>(() => {
   const groups = view.data.value?.groups ?? [];
   return groups
     .map((group) => ({ group, categories: group.categories.filter(matches) }))
-    .filter((entry) => entry.categories.length > 0)
-    .map((entry) => ({
-      id: entry.group.id,
-      name: entry.group.name,
-      assigned: sumOf(entry.categories, "assigned_minor"),
-      activity: sumOf(entry.categories, "activity_minor"),
-      available: sumOf(entry.categories, "available_minor"),
-      target: null,
-      snoozed: false,
-      hidden: entry.group.is_hidden,
-      category: null,
-      children: entry.categories.map((category) => ({
+    .filter(
+      (entry) =>
+        entry.categories.length > 0 ||
+        (filter.value === "all" && entry.group.categories.length === 0) ||
+        addingCategoryGroupId.value === entry.group.id,
+    )
+    .map((entry) => {
+      const children: BudgetRow[] = entry.categories.map((category) => ({
         id: category.id,
         name: category.name,
         assigned: category.assigned_minor,
@@ -159,9 +164,38 @@ const rows = computed<BudgetRow[]>(() => {
         snoozed: category.target?.snoozed ?? false,
         hidden: category.is_hidden,
         category,
+        pendingGroupId: null,
         children: [],
-      })),
-    }));
+      }));
+      if (addingCategoryGroupId.value === entry.group.id) {
+        children.push({
+          id: `pending-${entry.group.id}`,
+          name: "",
+          assigned: "0.00",
+          activity: "0.00",
+          available: "0.00",
+          target: null,
+          snoozed: false,
+          hidden: false,
+          category: null,
+          pendingGroupId: entry.group.id,
+          children: [],
+        });
+      }
+      return {
+        id: entry.group.id,
+        name: entry.group.name,
+        assigned: sumOf(entry.categories, "assigned_minor"),
+        activity: sumOf(entry.categories, "activity_minor"),
+        available: sumOf(entry.categories, "available_minor"),
+        target: null,
+        snoozed: false,
+        hidden: entry.group.is_hidden,
+        category: null,
+        pendingGroupId: null,
+        children,
+      };
+    });
 });
 
 const visibleCategories = computed(() =>
@@ -203,46 +237,62 @@ const createCategory = useCreateCategoryMutation();
 const updateCategory = useUpdateCategoryMutation();
 const removeCategory = useDeleteCategoryMutation();
 
-const groupOpen = ref(false);
-const groupState = ref({ name: "" });
+function startGroupCreate(): void {
+  newGroupName.value = "";
+  addingGroup.value = true;
+  void nextTick(() => newGroupInput.value?.inputRef?.focus());
+}
 
-function openGroupCreate(): void {
-  groupState.value = { name: "" };
-  groupOpen.value = true;
+function cancelGroupCreate(): void {
+  addingGroup.value = false;
+  newGroupName.value = "";
 }
 
 function submitGroupCreate(): void {
-  const name = groupState.value.name.trim();
+  const name = newGroupName.value.trim();
   if (name === "") {
     return;
   }
   createGroup.mutate(
     { budgetId: budgetId.value, body: { name, sort_order: allGroups.value.length, is_hidden: false } },
-    { onSuccess: () => (groupOpen.value = false) },
+    {
+      onSuccess: () => {
+        addingGroup.value = false;
+        newGroupName.value = "";
+      },
+    },
   );
 }
 
-const categoryOpen = ref(false);
-const categoryState = ref({ groupId: "", name: "" });
-const groupOptions = computed(() => allGroups.value.map((group) => ({ label: group.name, value: group.public_id })));
+function startCategoryCreate(groupId: string): void {
+  addingCategoryGroupId.value = groupId;
+  newCategoryName.value = "";
+  void nextTick(() => document.querySelector<HTMLInputElement>("[data-new-category-input]")?.focus());
+}
 
-function openCategoryCreate(groupId?: string): void {
-  categoryState.value = { groupId: groupId ?? allGroups.value[0]?.public_id ?? "", name: "" };
-  categoryOpen.value = true;
+function cancelCategoryCreate(): void {
+  addingCategoryGroupId.value = null;
+  newCategoryName.value = "";
 }
 
 function submitCategoryCreate(): void {
-  const name = categoryState.value.name.trim();
-  if (name === "" || categoryState.value.groupId === "") {
+  const groupId = addingCategoryGroupId.value;
+  const name = newCategoryName.value.trim();
+  if (groupId === null || name === "") {
     return;
   }
-  const siblings = allCategories.value.filter((entry) => entry.group_public_id === categoryState.value.groupId);
+  const siblings = allCategories.value.filter((entry) => entry.group_public_id === groupId);
   createCategory.mutate(
     {
       budgetId: budgetId.value,
-      body: { group_public_id: categoryState.value.groupId, name, sort_order: siblings.length, is_hidden: false },
+      body: { group_public_id: groupId, name, sort_order: siblings.length, is_hidden: false },
     },
-    { onSuccess: () => (categoryOpen.value = false) },
+    {
+      onSuccess: () => {
+        addingCategoryGroupId.value = null;
+        newCategoryName.value = "";
+      },
+    },
   );
 }
 
@@ -472,7 +522,7 @@ function captureBudgetContext(event: MouseEvent): void {
   const flat = rows.value.flatMap((group) => [group, ...(expanded.value[group.id] === false ? [] : group.children)]);
   const name = rowElement.querySelector("td")?.innerText.trim().split("\n")[0] ?? "";
   const row = flat.find((entry) => entry.name === name) ?? flat[index];
-  if (!row) {
+  if (!row || row.pendingGroupId) {
     return;
   }
   event.preventDefault();
@@ -584,10 +634,11 @@ function moveSelected(): void {
   }
 }
 
-function targetSelected(): void {
-  if (selected.value) {
-    openTarget(selected.value);
-  }
+const targetEditToken = ref(0);
+
+function planTarget(category: MonthCategory): void {
+  selectedId.value = category.id;
+  targetEditToken.value += 1;
 }
 
 function toggleSnooze(category: MonthCategory): void {
@@ -599,9 +650,6 @@ function toggleSnooze(category: MonthCategory): void {
   });
 }
 
-const assignOpen = ref(false);
-const assignDrafts = ref<Record<string, string>>({});
-
 const underfunded = computed(() =>
   categories.value
     .filter(
@@ -610,32 +658,156 @@ const underfunded = computed(() =>
     .map((category) => ({ category, underfundedMinor: minorFromWire(category.target?.underfunded_minor ?? "0.00") })),
 );
 
-function fillDrafts(): void {
-  assignDrafts.value = Object.fromEntries(
-    underfunded.value.map((entry) => [entry.category.id, formatAmountInput(entry.underfundedMinor)]),
-  );
+type AutoAssignMode =
+  | "underfunded"
+  | "assignedLast"
+  | "spentLast"
+  | "averageAssigned"
+  | "averageSpent"
+  | "resetAvailable"
+  | "resetAssigned";
+
+const autoBusy = ref(false);
+const firstMonth = computed(() => budgets.data.value?.items[0]?.first_month ?? month.value);
+
+function historyMonths(count: number): string[] {
+  const months: string[] = [];
+  for (let offset = 1; offset <= count; offset += 1) {
+    const candidate = shiftMonth(month.value, -offset);
+    if (candidate < firstMonth.value) {
+      break;
+    }
+    months.push(candidate);
+  }
+  return months;
 }
 
-function openAssign(): void {
-  fillDrafts();
-  assignOpen.value = true;
+function historicalAmount(views: MonthView[], categoryId: string, field: "assigned_minor" | "activity_minor"): number {
+  let total = 0;
+  for (const monthView of views) {
+    const category = monthView.groups.flatMap((group) => group.categories).find((entry) => entry.id === categoryId);
+    total += minorFromWire(category?.[field] ?? "0.00");
+  }
+  return total;
 }
 
-function submitAssign(): void {
-  const items = underfunded.value.flatMap((entry) => {
-    const parsed = parseAmountInput(assignDrafts.value[entry.category.id] ?? "");
-    const original = minorFromWire(entry.category.assigned_minor);
-    return parsed === null ? [] : [{ categoryId: entry.category.id, amountMinor: original + parsed }];
-  });
-  if (items.length === 0) {
-    assignOpen.value = false;
+async function applyAutoAssign(mode: AutoAssignMode): Promise<void> {
+  if (autoBusy.value) {
     return;
   }
-  bulkAssignment.mutate(
-    { budgetId: budgetId.value, month: month.value, items },
-    { onSuccess: () => (assignOpen.value = false) },
-  );
+  if (mode === "underfunded") {
+    bulkAssignment.mutate({
+      budgetId: budgetId.value,
+      month: month.value,
+      items: underfunded.value.map((entry) => ({
+        categoryId: entry.category.id,
+        amountMinor: minorFromWire(entry.category.assigned_minor) + entry.underfundedMinor,
+      })),
+    });
+    return;
+  }
+  if (mode === "resetAssigned") {
+    bulkAssignment.mutate({
+      budgetId: budgetId.value,
+      month: month.value,
+      items: categories.value.map((category) => ({ categoryId: category.id, amountMinor: 0 })),
+    });
+    return;
+  }
+  if (mode === "resetAvailable") {
+    bulkAssignment.mutate({
+      budgetId: budgetId.value,
+      month: month.value,
+      items: categories.value.map((category) => ({
+        categoryId: category.id,
+        amountMinor: minorFromWire(category.assigned_minor) - minorFromWire(category.available_minor),
+      })),
+    });
+    return;
+  }
+  const months = historyMonths(mode === "averageAssigned" || mode === "averageSpent" ? 3 : 1);
+  if (months.length === 0) {
+    toast.add({ title: t("budget.noHistory"), color: "warning", duration: 4000 });
+    return;
+  }
+  autoBusy.value = true;
+  try {
+    const views = await Promise.all(months.map((value) => fetchMonthView(budgetId.value, value)));
+    const items = categories.value.map((category) => {
+      const assignedTotal = historicalAmount(views, category.id, "assigned_minor");
+      const spentTotal = -historicalAmount(views, category.id, "activity_minor");
+      let amountMinor = 0;
+      if (mode === "assignedLast") {
+        amountMinor = assignedTotal;
+      } else if (mode === "spentLast") {
+        amountMinor = Math.max(0, spentTotal);
+      } else if (mode === "averageAssigned") {
+        amountMinor = Math.round(assignedTotal / views.length);
+      } else if (mode === "averageSpent") {
+        amountMinor = Math.round(Math.max(0, spentTotal) / views.length);
+      }
+      return { categoryId: category.id, amountMinor };
+    });
+    bulkAssignment.mutate({ budgetId: budgetId.value, month: month.value, items });
+  } catch {
+    toast.add({ title: t("common.error"), color: "error", duration: 5000 });
+  } finally {
+    autoBusy.value = false;
+  }
 }
+
+const assignMenuItems = computed<ContextMenuItem[][]>(() => [
+  [
+    {
+      label: t("budget.autoUnderfunded"),
+      icon: icons.target,
+      disabled: underfunded.value.length === 0 || bulkAssignment.isPending.value,
+      onSelect: () => void applyAutoAssign("underfunded"),
+    },
+  ],
+  [
+    {
+      label: t("budget.autoAssignedLast"),
+      icon: icons.previous,
+      disabled: autoBusy.value || bulkAssignment.isPending.value,
+      onSelect: () => void applyAutoAssign("assignedLast"),
+    },
+    {
+      label: t("budget.autoSpentLast"),
+      icon: icons.transactions,
+      disabled: autoBusy.value || bulkAssignment.isPending.value,
+      onSelect: () => void applyAutoAssign("spentLast"),
+    },
+  ],
+  [
+    {
+      label: t("budget.autoAverageAssigned"),
+      icon: icons.calendar,
+      disabled: autoBusy.value || bulkAssignment.isPending.value,
+      onSelect: () => void applyAutoAssign("averageAssigned"),
+    },
+    {
+      label: t("budget.autoAverageSpent"),
+      icon: icons.calendar,
+      disabled: autoBusy.value || bulkAssignment.isPending.value,
+      onSelect: () => void applyAutoAssign("averageSpent"),
+    },
+  ],
+  [
+    {
+      label: t("budget.autoResetAvailable"),
+      icon: icons.refresh,
+      disabled: autoBusy.value || bulkAssignment.isPending.value,
+      onSelect: () => void applyAutoAssign("resetAvailable"),
+    },
+    {
+      label: t("budget.autoResetAssigned"),
+      icon: icons.undo,
+      disabled: autoBusy.value || bulkAssignment.isPending.value,
+      onSelect: () => void applyAutoAssign("resetAssigned"),
+    },
+  ],
+]);
 
 const moveSchema = z.object({
   from: z.string().min(1, t("budget.moveSelect")),
@@ -677,54 +849,23 @@ function submitMove(): void {
   );
 }
 
-const targetSchema = z.object({
-  cadence: z.string().min(1),
-  behavior: z.string().min(1),
-  amount: z.string().min(1, t("budget.amountRequired")),
-});
-
-const targetOpen = ref(false);
-const targetState = ref({ cadence: "monthly", behavior: "set_aside", amount: "" });
-
-const cadenceOptions = computed(() => [
-  { label: t("budget.cadenceMonthly"), value: "monthly" },
-  { label: t("budget.cadenceWeekly"), value: "weekly" },
-  { label: t("budget.cadenceYearly"), value: "yearly" },
-  { label: t("budget.cadenceCustom"), value: "custom" },
-  { label: t("budget.cadenceByDate"), value: "by_date" },
-]);
-
-const behaviorOptions = computed(() => [
-  { label: t("budget.behaviorSetAside"), value: "set_aside" },
-  { label: t("budget.behaviorRefill"), value: "refill" },
-  { label: t("budget.behaviorHaveBalance"), value: "have_balance" },
-]);
-
-function openTarget(category: MonthCategory): void {
-  selectedId.value = category.id;
-  targetState.value = {
-    cadence: category.target?.cadence ?? "monthly",
-    behavior: category.target?.behavior ?? "set_aside",
-    amount: formatAmountInput(minorFromWire(category.target?.amount_minor ?? "0.00")),
-  };
-  targetOpen.value = true;
-}
-
-function submitTarget(): void {
-  const parsed = parseAmountInput(targetState.value.amount);
-  if (parsed === null || parsed <= 0 || selectedId.value === null) {
+function saveSelectedTarget(payload: {
+  cadence: string;
+  behavior: string;
+  amountMinor: number;
+  dueDay: number | null;
+}): void {
+  if (!selected.value) {
     return;
   }
-  target.mutate(
-    {
-      budgetId: budgetId.value,
-      categoryId: selectedId.value,
-      cadence: targetState.value.cadence,
-      behavior: targetState.value.behavior,
-      amountMinor: parsed,
-    },
-    { onSuccess: () => (targetOpen.value = false) },
-  );
+  target.mutate({
+    budgetId: budgetId.value,
+    categoryId: selected.value.id,
+    cadence: payload.cadence,
+    behavior: payload.behavior,
+    amountMinor: payload.amountMinor,
+    dueDay: payload.dueDay,
+  });
 }
 
 watch(month, () => {
@@ -761,10 +902,13 @@ useShortcuts({
 });
 
 function rowMenuFor(row: BudgetRow) {
+  if (row.pendingGroupId) {
+    return [];
+  }
   if (!row.category) {
     return [
       [
-        { label: t("budget.addCategory"), icon: icons.add, onSelect: () => openCategoryCreate(row.id) },
+        { label: t("budget.addCategory"), icon: icons.add, onSelect: () => startCategoryCreate(row.id) },
         { label: t("budget.editGroup"), icon: icons.edit, onSelect: () => openEditorFromMenu(row) },
       ],
       [
@@ -790,12 +934,12 @@ function rowMenuFor(row: BudgetRow) {
   return [
     [
       { label: t("budget.move"), icon: icons.move, onSelect: () => openMove(row.id) },
-      { label: t("budget.plan"), icon: icons.preferences, onSelect: () => openTarget(category) },
+      { label: t("budget.plan"), icon: icons.preferences, onSelect: () => planTarget(category) },
       { label: t("budget.snooze"), icon: icons.snooze, onSelect: () => toggleSnooze(category) },
     ],
     [
       { label: t("budget.editCategory"), icon: icons.edit, onSelect: () => openEditorFromMenu(row) },
-      { label: t("budget.addCategory"), icon: icons.add, onSelect: () => openCategoryCreate(contextGroupFor(row)) },
+      { label: t("budget.addCategory"), icon: icons.add, onSelect: () => startCategoryCreate(contextGroupFor(row)) },
       {
         label: row.hidden ? t("budget.unhide") : t("budget.hide"),
         icon: row.hidden ? icons.show : icons.hide,
@@ -933,12 +1077,14 @@ function selectChild(row: BudgetRow): void {
               {{ rtaMinor < 0 ? t("budget.rtaNegative") : t("budget.rta") }}
             </p>
           </div>
-          <UButton
-            color="success"
-            :label="t('budget.assign')"
-            :icon="icons.add"
-            :disabled="!hasBudget || underfunded.length === 0"
-            @click="openAssign" />
+          <UDropdownMenu :items="assignMenuItems" :content="{ align: 'end' }">
+            <UButton
+              color="success"
+              :label="t('budget.assign')"
+              :trailing-icon="icons.chevronDown"
+              :disabled="!hasBudget"
+              :loading="bulkAssignment.isPending.value || autoBusy" />
+          </UDropdownMenu>
         </div>
       </div>
 
@@ -957,7 +1103,33 @@ function selectChild(row: BudgetRow): void {
           size="sm"
           :icon="icons.add"
           :label="t('budget.addGroup')"
-          @click="openGroupCreate" />
+          @click="startGroupCreate" />
+      </div>
+
+      <div v-if="addingGroup" class="mt-3 flex flex-wrap items-center gap-2">
+        <UInput
+          ref="newGroupInput"
+          v-model="newGroupName"
+          size="sm"
+          :placeholder="t('budget.newGroupName')"
+          :aria-label="t('budget.newGroupName')"
+          class="max-w-72 min-w-48 flex-1"
+          @keydown.enter.prevent="submitGroupCreate"
+          @keydown.esc.prevent="cancelGroupCreate" />
+        <UButton
+          :icon="icons.check"
+          color="success"
+          size="sm"
+          :aria-label="t('common.save')"
+          :loading="createGroup.isPending.value"
+          @click="submitGroupCreate" />
+        <UButton
+          :icon="icons.close"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :aria-label="t('common.cancel')"
+          @click="cancelGroupCreate" />
       </div>
     </header>
 
@@ -982,7 +1154,32 @@ function selectChild(row: BudgetRow): void {
             td: 'px-3 py-2 align-middle empty:hidden',
           }">
           <template #name-cell="{ row }">
-            <div v-if="!row.original.category" class="flex items-center gap-2">
+            <div v-if="row.original.pendingGroupId" class="flex items-center gap-2 md:pl-5">
+              <UInput
+                v-model="newCategoryName"
+                data-new-category-input
+                size="xs"
+                :placeholder="t('budget.newCategoryName')"
+                :aria-label="t('budget.newCategoryName')"
+                class="min-w-40 flex-1"
+                @keydown.enter.prevent="submitCategoryCreate"
+                @keydown.esc.prevent="cancelCategoryCreate" />
+              <UButton
+                :icon="icons.check"
+                color="success"
+                size="xs"
+                :aria-label="t('common.save')"
+                :loading="createCategory.isPending.value"
+                @click="submitCategoryCreate" />
+              <UButton
+                :icon="icons.close"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('common.cancel')"
+                @click="cancelCategoryCreate" />
+            </div>
+            <div v-else-if="!row.original.category" class="flex items-center gap-2">
               <UButton
                 v-if="row.original.children.length > 0"
                 :icon="icons.next"
@@ -1005,7 +1202,7 @@ function selectChild(row: BudgetRow): void {
                 variant="ghost"
                 size="xs"
                 :aria-label="`${t('budget.addCategory')} ${row.original.name}`"
-                @click.stop="openCategoryCreate(row.original.id)" />
+                @click.stop="startCategoryCreate(row.original.id)" />
             </div>
             <div v-else class="flex min-w-0 flex-col gap-1 md:pl-5">
               <div class="flex flex-wrap items-center gap-2">
@@ -1039,11 +1236,13 @@ function selectChild(row: BudgetRow): void {
           </template>
 
           <template #assigned-cell="{ row }">
-            <span v-if="!row.original.category" class="text-highlighted text-sm font-medium tabular-nums">
+            <span
+              v-if="!row.original.category && !row.original.pendingGroupId"
+              class="text-highlighted text-sm font-medium tabular-nums">
               {{ formatMoney(row.original.assigned) }}
             </span>
             <InlineAmount
-              v-else
+              v-else-if="row.original.category"
               :value="row.original.category.assigned_minor"
               :label="`${t('budget.columnAssigned')} ${row.original.name}`"
               @save="(minor: number) => assignRow(row, minor)" />
@@ -1051,6 +1250,7 @@ function selectChild(row: BudgetRow): void {
 
           <template #activity-cell="{ row }">
             <span
+              v-if="!row.original.pendingGroupId"
               class="tabular-nums"
               :class="!row.original.category ? 'text-highlighted text-sm font-medium' : 'text-muted text-sm'">
               {{ formatMoney(row.original.activity) }}
@@ -1059,16 +1259,22 @@ function selectChild(row: BudgetRow): void {
 
           <template #available-cell="{ row }">
             <span
-              v-if="!row.original.category"
+              v-if="!row.original.category && !row.original.pendingGroupId"
               class="text-sm font-semibold tabular-nums"
               :class="minorFromWire(row.original.available) < 0 ? 'text-error' : 'text-highlighted'">
               {{ formatMoney(row.original.available) }}
             </span>
-            <AvailablePill v-else :value="row.original.available" :category="row.original.category" />
+            <AvailablePill
+              v-else-if="row.original.category"
+              :value="row.original.available"
+              :category="row.original.category" />
           </template>
 
           <template #actions-cell="{ row }">
-            <UDropdownMenu :items="rowMenuFor(row.original)" :content="{ align: 'end' }">
+            <UDropdownMenu
+              v-if="!row.original.pendingGroupId"
+              :items="rowMenuFor(row.original)"
+              :content="{ align: 'end' }">
               <UButton
                 :icon="icons.more"
                 color="neutral"
@@ -1098,7 +1304,7 @@ function selectChild(row: BudgetRow): void {
                   variant="ghost"
                   size="xs"
                   :aria-label="`${t('budget.addCategory')} ${group.name}`"
-                  @click="openCategoryCreate(group.id)" />
+                  @click="startCategoryCreate(group.id)" />
               </div>
               <span
                 class="text-sm font-semibold tabular-nums"
@@ -1110,7 +1316,7 @@ function selectChild(row: BudgetRow): void {
 
           <ul class="divide-default divide-y">
             <li
-              v-for="row in group.children"
+              v-for="row in group.children.filter((child) => !child.pendingGroupId)"
               :key="row.id"
               class="flex items-start justify-between gap-3 px-4 py-3"
               :class="row.category?.id === selectedId ? 'bajet-budget-row-selected' : ''">
@@ -1153,6 +1359,31 @@ function selectChild(row: BudgetRow): void {
                 </UDropdownMenu>
               </div>
             </li>
+            <li v-if="addingCategoryGroupId === group.id" class="flex items-center gap-2 px-4 py-3">
+              <UInput
+                v-model="newCategoryName"
+                data-new-category-input
+                size="xs"
+                :placeholder="t('budget.newCategoryName')"
+                :aria-label="t('budget.newCategoryName')"
+                class="min-w-0 flex-1"
+                @keydown.enter.prevent="submitCategoryCreate"
+                @keydown.esc.prevent="cancelCategoryCreate" />
+              <UButton
+                :icon="icons.check"
+                color="success"
+                size="xs"
+                :aria-label="t('common.save')"
+                :loading="createCategory.isPending.value"
+                @click="submitCategoryCreate" />
+              <UButton
+                :icon="icons.close"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('common.cancel')"
+                @click="cancelCategoryCreate" />
+            </li>
           </ul>
         </UCard>
         <UEmpty v-if="rows.length === 0" :title="t('common.empty')" :icon="icons.empty" />
@@ -1164,10 +1395,12 @@ function selectChild(row: BudgetRow): void {
             v-if="selected"
             :category="selected"
             :transactions="recentItems"
+            :target-saving="target.isPending.value"
+            :edit-target-token="targetEditToken"
             @assign="assignSelected"
             @snooze="snoozeSelected"
             @move="moveSelected"
-            @target="targetSelected" />
+            @save-target="saveSelectedTarget" />
           <UEmpty v-else :title="t('budget.panelEmpty')" :icon="icons.target" />
         </div>
       </aside>
@@ -1186,40 +1419,14 @@ function selectChild(row: BudgetRow): void {
           v-if="selected"
           :category="selected"
           :transactions="recentItems"
+          :target-saving="target.isPending.value"
+          :edit-target-token="targetEditToken"
           @assign="assignSelected"
           @snooze="snoozeSelected"
           @move="moveSelected"
-          @target="targetSelected" />
+          @save-target="saveSelectedTarget" />
       </template>
     </USlideover>
-
-    <UModal v-model:open="assignOpen" :title="t('budget.assignTitle')" :dismissible="false">
-      <template #body>
-        <UEmpty v-if="underfunded.length === 0" :title="t('budget.assignEmpty')" :icon="icons.check" size="sm" />
-        <div v-else class="divide-default divide-y">
-          <UFormField
-            v-for="entry in underfunded"
-            :key="entry.category.id"
-            :label="entry.category.name"
-            :hint="t('budget.statusUnder', { amount: formatMinor(entry.underfundedMinor) })"
-            class="py-2">
-            <UInput
-              v-model="assignDrafts[entry.category.id]"
-              inputmode="decimal"
-              class="w-full text-right tabular-nums" />
-          </UFormField>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex w-full items-center justify-between gap-2">
-          <UButton color="neutral" variant="outline" :label="t('budget.fillAll')" @click="fillDrafts" />
-          <div class="flex gap-2">
-            <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="assignOpen = false" />
-            <UButton :label="t('common.save')" @click="submitAssign" />
-          </div>
-        </div>
-      </template>
-    </UModal>
 
     <UModal v-model:open="moveOpen" :title="t('budget.moveTitle')" :dismissible="false">
       <template #body>
@@ -1251,76 +1458,6 @@ function selectChild(row: BudgetRow): void {
         <div class="flex w-full justify-end gap-2">
           <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="moveOpen = false" />
           <UButton :label="t('budget.move')" :loading="movement.isPending.value" @click="submitMove" />
-        </div>
-      </template>
-    </UModal>
-
-    <UModal v-model:open="targetOpen" :title="t('budget.planTitle')" :dismissible="false">
-      <template #body>
-        <UForm :schema="targetSchema" :state="targetState" class="space-y-4" @submit="submitTarget">
-          <UFormField :label="t('budget.planCadence')" name="cadence">
-            <USelectMenu
-              v-model="targetState.cadence"
-              :items="cadenceOptions"
-              label-key="label"
-              value-key="value"
-              class="w-full" />
-          </UFormField>
-          <UFormField :label="t('budget.planBehavior')" name="behavior">
-            <USelectMenu
-              v-model="targetState.behavior"
-              :items="behaviorOptions"
-              label-key="label"
-              value-key="value"
-              class="w-full" />
-          </UFormField>
-          <UFormField :label="t('settings.targetAmount')" name="amount" required>
-            <UInput v-model="targetState.amount" inputmode="decimal" class="w-full text-right tabular-nums" />
-          </UFormField>
-        </UForm>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="targetOpen = false" />
-          <UButton :label="t('common.save')" :loading="target.isPending.value" @click="submitTarget" />
-        </div>
-      </template>
-    </UModal>
-
-    <UModal v-model:open="groupOpen" :title="t('budget.addGroup')" :dismissible="false">
-      <template #body>
-        <UFormField :label="t('settings.groupName')" required>
-          <UInput v-model="groupState.name" autofocus class="w-full" @keydown.enter="submitGroupCreate" />
-        </UFormField>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="groupOpen = false" />
-          <UButton :label="t('common.save')" :loading="createGroup.isPending.value" @click="submitGroupCreate" />
-        </div>
-      </template>
-    </UModal>
-
-    <UModal v-model:open="categoryOpen" :title="t('budget.addCategory')" :dismissible="false">
-      <template #body>
-        <div class="space-y-4">
-          <UFormField :label="t('budget.group')" required>
-            <USelectMenu
-              v-model="categoryState.groupId"
-              :items="groupOptions"
-              label-key="label"
-              value-key="value"
-              class="w-full" />
-          </UFormField>
-          <UFormField :label="t('settings.categoryName')" required>
-            <UInput v-model="categoryState.name" autofocus class="w-full" @keydown.enter="submitCategoryCreate" />
-          </UFormField>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="categoryOpen = false" />
-          <UButton :label="t('common.save')" :loading="createCategory.isPending.value" @click="submitCategoryCreate" />
         </div>
       </template>
     </UModal>
