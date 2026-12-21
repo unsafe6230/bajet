@@ -584,6 +584,7 @@ const messages = {
   "undo.action.schedulePost": "Jadwal diposting",
 
   "nav.budgets": "Daftar anggaran",
+  "nav.home": "Ke beranda",
   "nav.switchBudget": "Ganti anggaran",
   "nav.admin": "Administrasi",
   "budgets.title": "Anggaran",
