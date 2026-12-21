@@ -22,11 +22,10 @@ Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB
   judul `Akun`, `Tambah akun`, `Ubah akun`, `Tutup akun`, `Rekonsiliasi akun`,
   `Pindah dana antar akun`, `Daftar akun`, pesan validasi, dan kolom/filter
   transaksi. Kata rekening tersisa hanya untuk konteks mutasi bank.
-- `Tambah akun` membuka `AddAccountModal` tiga langkah mengikuti video YNAB:
-  pilih `Tersambung (linked)` (dinonaktifkan, badge `Belum tersedia`) atau
-  `Manual (unlinked)`; form `Nama akun` + tombol jenis + `Saldo akun saat ini`;
-  tombol jenis membuka daftar `Pilih jenis akun` berkelompok lalu kembali ke
-  form. Batal/Kembali/Simpan tersedia.
+- `Tambah akun` langsung membuka form manual `AddAccountModal` (tanpa langkah
+  linked/unlinked karena linked tidak dibuat): `Nama akun` + tombol jenis +
+  `Saldo akun saat ini`; tombol jenis membuka daftar `Pilih jenis akun`
+  berkelompok lalu kembali ke form. Batal/Kembali/Simpan tersedia.
 - 13 jenis unlinked dalam tiga grup: **Akun anggaran** (Giro, Tabungan, Tunai,
   Kartu kredit, Limit kredit), **KPR dan utang** (KPR, Kredit kendaraan, Kredit
   pendidikan, Kredit pribadi, Utang medis, Utang lain), **Akun pelacak** (Aset
@@ -48,15 +47,14 @@ Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB
 
 | Skenario Playwright | Hasil |
 | --- | --- |
-| Modal `Tambah akun` langkah 1 | `Tersambung (linked)` + `Belum tersedia` + `Manual (unlinked)` tampil |
-| Langkah 2 form | label `Nama akun`, `Jenis akun apa yang ditambahkan?`, `Saldo akun saat ini`, Kembali/Batal/Simpan |
-| Langkah 3 daftar jenis | 3 grup, 13 tombol jenis: Giro, Tabungan, Tunai, Kartu kredit, Limit kredit, KPR, Kredit kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain, Aset (mis. investasi), Kewajiban |
+| Klik `Tambah akun` | langsung form manual: `Tambah akun manual`, `Nama akun`, `Jenis akun apa yang ditambahkan?`, `Saldo akun saat ini`, Batal/Simpan; tidak ada pilihan linked/unlinked |
+| Tombol jenis akun | daftar `Pilih jenis akun` 3 grup, 13 tombol jenis: Giro, Tabungan, Tunai, Kartu kredit, Limit kredit, KPR, Kredit kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain, Aset (mis. investasi), Kewajiban; `Kembali` ke form |
+| Konfirmasi kembali | `Kembali` mempertahankan form; `Batal` menutup modal |
 | Simpan `Tes KPR` jenis KPR saldo `4850` | modal tertutup; DB `kind=mortgage`, `opening_balance_minor=-485000`, `is_on_budget=0`; daftar menampilkan `KPR` dan `-Rp4.850`; baris tes dihapus kembali |
 | Istilah akun | sidebar `Kelola akun`, tab bawah `Akun`, tombol `Tambah akun`, judul `Akun`; `just verify` hijau |
 | Migrasi pada salinan DB | `202601010018_expand_account_kinds.sql` OK, `status` versi terbaru; migrasi live saat backend restart OK |
 
 Screenshot: `docs/screenshots/accounts-desktop.png`,
-`docs/screenshots/accounts-add-method.png`,
 `docs/screenshots/accounts-add-type.png`,
 `docs/screenshots/accounts-add-form.png`.
 

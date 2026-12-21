@@ -15,14 +15,14 @@ import { icons } from "@/lib/icons";
 import { minorToWire, parseAmountInput } from "@/lib/money";
 import { useCreateAccountMutation } from "@/queries/ledger";
 
-type Step = "method" | "form" | "type";
+type Step = "form" | "type";
 
 const props = defineProps<{ open: boolean; budgetId: string }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
 
 const toast = useToast();
 const createAccount = useCreateAccountMutation();
-const step = ref<Step>("method");
+const step = ref<Step>("form");
 const form = ref({ name: "", kind: "", opening_balance: "" });
 
 const modalOpen = computed({
@@ -34,12 +34,7 @@ const modalOpen = computed({
   },
 });
 
-const title = computed(() => {
-  if (step.value === "form") {
-    return t("account.unlinkedTitle");
-  }
-  return step.value === "type" ? t("account.selectTypeTitle") : t("account.add");
-});
+const title = computed(() => (step.value === "form" ? t("account.unlinkedTitle") : t("account.selectTypeTitle")));
 
 const schema = computed(() =>
   z.object({
@@ -77,15 +72,11 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
-      step.value = "method";
+      step.value = "form";
       form.value = { name: "", kind: "", opening_balance: "" };
     }
   },
 );
-
-function chooseUnlinked(): void {
-  step.value = "form";
-}
 
 function chooseType(value: string): void {
   form.value.kind = value;
@@ -122,51 +113,7 @@ function submitAdd(): void {
 <template>
   <UModal v-model:open="modalOpen" :title="title" :dismissible="false">
     <template #body>
-      <div v-if="step === 'method'" class="space-y-4">
-        <p class="text-muted text-sm">{{ t("account.addIntro") }}</p>
-        <div class="space-y-3">
-          <UButton
-            color="neutral"
-            variant="outline"
-            block
-            disabled
-            class="h-auto w-full justify-start gap-3 p-4 text-left">
-            <div class="flex w-full items-start gap-3">
-              <UIcon :name="icons.link" class="text-muted mt-0.5 size-5 shrink-0" />
-              <div class="min-w-0 flex-1">
-                <div class="flex items-start justify-between gap-2">
-                  <span class="text-highlighted font-semibold">{{ t("account.linked") }}</span>
-                  <UBadge color="neutral" variant="subtle" size="sm" :label="t('account.linkedUnavailable')" />
-                </div>
-                <p class="text-muted mt-0.5 text-xs font-normal">{{ t("account.linkedHint") }}</p>
-              </div>
-            </div>
-          </UButton>
-          <UButton
-            color="primary"
-            variant="soft"
-            block
-            class="h-auto w-full justify-start gap-3 p-4 text-left"
-            @click="chooseUnlinked">
-            <div class="flex w-full items-start gap-3">
-              <UIcon :name="icons.unlink" class="mt-0.5 size-5 shrink-0" />
-              <div class="min-w-0 flex-1">
-                <span class="text-highlighted block font-semibold">{{ t("account.unlinked") }}</span>
-                <p class="text-muted mt-0.5 text-xs font-normal">{{ t("account.unlinkedHint") }}</p>
-              </div>
-            </div>
-          </UButton>
-        </div>
-      </div>
-
-      <div v-else-if="step === 'form'" class="space-y-4">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          :icon="icons.previous"
-          :label="t('common.back')"
-          @click="step = 'method'" />
+      <div v-if="step === 'form'" class="space-y-4">
         <p class="text-muted text-sm">{{ t("account.unlinkedIntro") }}</p>
         <UForm :schema="schema" :state="form" class="space-y-4" @submit="submitAdd">
           <UFormField :label="t('account.nickname')" name="name" required>

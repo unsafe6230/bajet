@@ -77,10 +77,9 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
 - **Register transaksi/akun** punya header nama akun + saldo, kolom
   `Uang keluar` dan `Uang masuk` terpisah di desktop (di mobile digabung jadi
   `Nominal`), ikon status cocok/belum/kunci yang bisa diklik, dan catatan.
-- **Tambah akun manual (unlinked)**: tombol `Tambah akun` membuka
-  `AddAccountModal` tiga langkah seperti video YNAB. Langkah pertama memilih
-  `Tersambung (linked)` (dinonaktifkan, badge `Belum tersedia`) atau
-  `Manual (unlinked)`; langkah form berisi `Nama akun`, tombol jenis akun, dan
+- **Tambah akun manual (unlinked)**: tombol `Tambah akun` langsung membuka
+  form `AddAccountModal` (tanpa pilihan linked/unlinked karena Bajet hanya
+  mendukung akun manual). Form berisi `Nama akun`, tombol jenis akun, dan
   `Saldo akun saat ini`; tombol jenis membuka daftar `Pilih jenis akun`
   berkelompok dan kembali ke form setelah dipilih. Jenis akun: **Akun anggaran**
   (Giro, Tabungan, Tunai, Kartu kredit, Limit kredit), **KPR dan utang** (KPR,
