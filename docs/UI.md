@@ -77,6 +77,10 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
 - **Register transaksi/akun** punya header nama akun + saldo, kolom
   `Uang keluar` dan `Uang masuk` terpisah di desktop (di mobile digabung jadi
   `Nominal`), ikon status cocok/belum/kunci yang bisa diklik, dan catatan.
+- **Daftar akun** dibagi dua dengan penjelasan di header kartu: `Akun anggaran`
+  (dipakai sehari-hari dan ikut amplop anggaran) dan `Akun pelacak`
+  (KPR/utang, aset, kewajiban; tidak ikut amplop anggaran). Istilah `Luar
+  anggaran` sebagai judul kolom dihapus agar tidak ambigu.
 - **Tambah akun manual (unlinked)**: tombol `Tambah akun` langsung membuka
   modal form tunggal `AddAccountModal` (tanpa langkah linked/unlinked, tanpa
   modal bertumpuk, dan tanpa tombol Kembali). Isinya `Nama akun`, `Jenis akun`

@@ -45,6 +45,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   bulan lalu, pengeluaran bulan lalu, rata-rata 3 bulan, nolkan sisa/alokasi).
 - Istilah UI `Rekening` diganti `Akun` (`Kelola akun`, `Tambah akun`, `Daftar
   akun`, tab bawah `Akun`, transfer antar akun, rekonsiliasi akun).
+- Judul grup di halaman Akun diperjelas menjadi `Akun anggaran` dan `Akun
+  pelacak` dengan keterangan singkat; `Luar anggaran` dihapus.
 - `Tambah akun` langsung membuka modal form tunggal akun manual (unlinked)
   tanpa langkah linked dan tanpa modal/tombol kembali: isi nama, pilih jenis
   akun lewat `USelectMenu` searchable dengan 3 label grup (Akun anggaran: Giro,

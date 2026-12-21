@@ -27,11 +27,13 @@ const groups = computed(() => [
   {
     id: "on",
     label: t("account.groupOn"),
+    hint: t("account.groupOnHint"),
     items: (accounts.data.value?.items ?? []).filter((account) => account.is_on_budget && !account.is_closed),
   },
   {
     id: "off",
     label: t("account.groupOff"),
+    hint: t("account.groupOffHint"),
     items: (accounts.data.value?.items ?? []).filter((account) => !account.is_on_budget && !account.is_closed),
   },
 ]);
@@ -136,7 +138,10 @@ function openRegister(account: Account): void {
     <div class="grid items-start gap-4 py-3 md:grid-cols-2">
       <UCard v-for="group in groups" :key="group.id" :ui="{ body: 'p-0 sm:p-0' }">
         <template #header>
-          <h2 class="text-muted text-xs font-semibold tracking-wide uppercase">{{ group.label }}</h2>
+          <div>
+            <h2 class="text-muted text-xs font-semibold tracking-wide uppercase">{{ group.label }}</h2>
+            <p class="text-muted mt-1 text-xs font-normal">{{ group.hint }}</p>
+          </div>
         </template>
 
         <UEmpty
