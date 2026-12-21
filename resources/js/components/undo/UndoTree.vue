@@ -113,7 +113,7 @@ function checkout(nodeId: string | null): void {
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-xs font-medium">{{ undoShortLabel(row.node) }}</span>
                 <span class="text-muted block truncate text-[10px]">
-                  {{ relativeTime(row.node.created_at) }} · {{ row.node.target }}
+                  {{ relativeTime(row.node.created_at) }}
                 </span>
               </span>
               <UBadge v-if="row.node.active" color="primary" variant="soft" size="xs">
