@@ -98,7 +98,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   kanan, kartu statistik (`Pemasukan`, `Pengeluaran`, `Arus kas bersih`,
   `Tingkat menabung`), daftar rincian tinggi tetap dengan scroll internal,
   chart batang **Arus kas bulanan** 12 bulan terakhir
-  (bulan kosong tetap tampil di sumbu), serta `UEmpty` saat bulan kosong.
+  (bulan kosong tetap tampil di sumbu; sumbu Y disingkat dua desimal
+  `Rp8,00 jt`/`Rp500,00 rb` dengan suffix satuan dari i18n `money.short*`),
+  serta `UEmpty` saat bulan kosong.
   Pemilih bulan (dropdown 12 bulan + tahun + `Bulan ini`, tombol
   sebelumnya/berikutnya, `?month=`) mengikuti perilaku halaman Anggaran.
 

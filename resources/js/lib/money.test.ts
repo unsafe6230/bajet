@@ -1,8 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
-import { formatAmountInput, formatMinor, formatMoney, minorFromWire, minorToWire, parseAmountInput } from "./money";
+import {
+  formatAmountInput,
+  formatMinor,
+  formatMinorShort,
+  formatMoney,
+  minorFromWire,
+  minorToWire,
+  parseAmountInput,
+} from "./money";
 
 describe("money", () => {
+  const units = { thousand: "rb", million: "jt", billion: "M", trillion: "T" };
   test("wire amounts become integer minor units", () => {
     expect(minorFromWire("1043912.00")).toBe(104391200);
     expect(minorFromWire("1043912.50")).toBe(104391250);
@@ -32,5 +41,14 @@ describe("money", () => {
   test("editable amounts round-trip through the parser", () => {
     expect(formatAmountInput(104391250)).toBe("1.043.912,50");
     expect(parseAmountInput(formatAmountInput(-5000000))).toBe(-5000000);
+  });
+
+  test("short chart amounts use localized units with two decimals", () => {
+    expect(formatMinorShort(800000000, units)).toBe("Rp8,00 jt");
+    expect(formatMinorShort(620000000, units)).toBe("Rp6,20 jt");
+    expect(formatMinorShort(50000000, units)).toBe("Rp500,00 rb");
+    expect(formatMinorShort(0, units)).toBe("Rp0");
+    expect(formatMinorShort(-50000000, units)).toBe("-Rp500,00 rb");
+    expect(formatMinorShort(800000000, { thousand: "k", million: "M", billion: "B", trillion: "T" })).toBe("Rp8,00 M");
   });
 });

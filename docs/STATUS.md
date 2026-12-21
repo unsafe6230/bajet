@@ -28,7 +28,10 @@ Tanggal: 2026-12-22. Fase terakhir: **P15 (menu Refleksi + chart pengeluaran)**.
   (nama, nominal, bar proporsional, persentase) di kartu tinggi tetap 456px
   dengan daftar `overflow-y-auto`; serta chart `bar` **Arus kas
   bulanan** dengan sumbu 12 bulan terakhir (bulan tanpa data tetap nol,
-  `Pemasukan` vs `Pengeluaran`) beserta rata-rata pengeluaran per bulan.
+  `Pemasukan` vs `Pengeluaran`), sumbu Y disingkat dua desimal (`formatMinorShort`:
+  `Rp8,00 jt`, `Rp500,00 rb`; suffix satuan dari i18n `money.short*`; tooltip
+  tetap nominal lengkap) beserta rata-rata pengeluaran
+  per bulan.
 - Pemilih bulan memakai pola halaman Anggaran: tombol sebelumnya/berikutnya,
   `UDropdownMenu` berisi 12 bulan + tahun sebelumnya/berikutnya + `Bulan ini`,
   dan query `?month=YYYY-MM`; bulan default `currentMonth()` seperti Anggaran.
@@ -50,7 +53,7 @@ Tanggal: 2026-12-22. Fase terakhir: **P15 (menu Refleksi + chart pengeluaran)**.
 | Skenario Playwright | Hasil |
 | --- | --- |
 | Buka `/reflect?month=2026-01` desktop | halaman `Refleksi`, bulan `Januari 2026`; kartu Pemasukan `Rp6.200.000`, Pengeluaran `Rp5.605.000`, Arus kas bersih `Rp595.000`, Tingkat menabung `10%`; chart donat tampil; daftar kelompok Rumah 58%, Makan 19%, Tabungan 13%, Transport 5%, Pribadi 4% |
-| Chart arus kas | `Arus kas bulanan` menampilkan sumbu 12 bulan `Feb 25`–`Jan 26`; bulan kosong tetap tampil di sumbu; bar hanya di `Des 25` dan `Jan 26`; `Rata-rata pengeluaran Rp5.462.500/bulan` |
+| Chart arus kas | `Arus kas bulanan` menampilkan sumbu 12 bulan `Feb 25`–`Jan 26`; bulan kosong tetap tampil di sumbu; bar hanya di `Des 25` dan `Jan 26`; sumbu Y singkat `Rp0`, `Rp2,00 jt`, `Rp4,00 jt`, `Rp6,00 jt`, `Rp8,00 jt` (tanpa `Rp8.000.000`); `Rata-rata pengeluaran Rp5.462.500/bulan` |
 | Pemilih bulan | tombol `Pilih bulan` membuka dropdown 12 bulan + `2025`, `2027`, `Bulan ini`; klik bulan/tahun/`Bulan ini` mengubah `?month=` |
 | Scroll daftar kanan | tinggi kartu tetap 456px; mode `Kelompok` 5 baris, mode `Kategori` 11 baris dengan `scrollHeight` 622 > `clientHeight` 376 dan `overflow-y: auto`; tinggi kartu tidak berubah |
 | Klik tab `Kategori` | chart dan daftar berubah ke pos: Sewa 45%, Belanja dapur 16%, dst.; total tetap `Rp5.605.000` |

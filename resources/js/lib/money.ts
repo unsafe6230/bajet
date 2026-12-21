@@ -34,6 +34,35 @@ export function formatMinor(minor: number): string {
   return `${negative ? "-" : ""}Rp${units}${fraction}`;
 }
 
+export interface ShortMoneyUnits {
+  thousand: string;
+  million: string;
+  billion: string;
+  trillion: string;
+}
+
+export function formatMinorShort(minor: number, units: ShortMoneyUnits): string {
+  const negative = minor < 0;
+  const absolute = Math.abs(minor);
+  if (absolute < 100000) {
+    return formatMinor(minor);
+  }
+  const rupiah = absolute / 100;
+  const scales: readonly (readonly [number, string])[] = [
+    [1_000_000_000_000, units.trillion],
+    [1_000_000_000, units.billion],
+    [1_000_000, units.million],
+    [1_000, units.thousand],
+  ];
+  const scale = scales.find(([limit]) => rupiah >= limit);
+  if (!scale) {
+    return formatMinor(minor);
+  }
+  const [divisor, suffix] = scale;
+  const value = (rupiah / divisor).toFixed(2).replace(".", ",");
+  return `${negative ? "-" : ""}Rp${value} ${suffix}`;
+}
+
 /** Formats a wire amount ("1043912.50") for display. */
 export function formatMoney(value: string): string {
   return formatMinor(minorFromWire(value));

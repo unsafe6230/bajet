@@ -7,7 +7,7 @@ import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { currentMonth, isValidMonth, monthLabel, monthName, shiftMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
-import { formatMinor, minorFromWire } from "@/lib/money";
+import { formatMinor, formatMinorShort, minorFromWire } from "@/lib/money";
 import { sortBreakdown, spendingByCategory, spendingByGroup, totalSpending as calculateSpending } from "@/lib/reflect";
 import { useBudgetsQuery, useMonthQuery, useReflectTrendQuery } from "@/queries/budget";
 
@@ -147,6 +147,23 @@ const chartCategories = computed(() => [{ key: "value", label: t("reflect.spendi
 function formatChartValue(value: number): string {
   return formatMinor(Math.round(value));
 }
+
+function formatShortChartValue(value: number): string {
+  return formatMinorShort(Math.round(value), {
+    thousand: t("money.shortThousand"),
+    million: t("money.shortMillion"),
+    billion: t("money.shortBillion"),
+    trillion: t("money.shortTrillion"),
+  });
+}
+
+function cashFlowSeriesLabel(category: string): string {
+  return category === "income" ? t("reflect.income") : t("reflect.spending");
+}
+
+function cashFlowSeriesColor(category: string): string {
+  return category === "income" ? "var(--ui-chart-1)" : "var(--ui-chart-5)";
+}
 </script>
 
 <template>
@@ -276,9 +293,22 @@ function formatChartValue(value: number): string {
             index="month"
             :categories="cashFlowCategories"
             :height="260"
-            :format="formatChartValue"
+            :format="formatShortChartValue"
             :aria-label="t('reflect.cashFlowAria')"
-            class="mt-4" />
+            class="mt-4">
+            <template #tooltip="{ title, points }">
+              <p class="text-highlighted font-medium">{{ title }}</p>
+              <div v-for="point in points" :key="point.datum.category" class="text-muted flex items-center gap-1.5">
+                <span
+                  class="size-2 shrink-0 rounded-full"
+                  :style="{ backgroundColor: cashFlowSeriesColor(point.datum.category) }" />
+                <span class="truncate">{{ cashFlowSeriesLabel(point.datum.category) }}</span>
+                <span class="text-highlighted ms-auto ps-4 font-medium tabular-nums">
+                  {{ formatMinor(Math.round(point.datum.value)) }}
+                </span>
+              </div>
+            </template>
+          </UChart>
           <UEmpty
             v-else-if="!trend.isPending.value"
             :title="t('reflect.cashFlowEmpty')"

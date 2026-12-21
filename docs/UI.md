@@ -64,7 +64,9 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   serta persentase; kartu daftar kanan tinggi tetap (456px) dengan isi
   `overflow-y-auto` sehingga tinggi tidak berubah saat kelompok/pos banyak;
   chart `bar` **Arus kas bulanan** dengan sumbu 12 bulan terakhir (bulan tanpa
-  data tetap tampil nol; `Pemasukan` vs `Pengeluaran`) beserta rata-rata
+  data tetap tampil nol; `Pemasukan` vs `Pengeluaran`), sumbu Y disingkat
+  dengan dua desimal (`Rp8,00 jt`, `Rp500,00 rb`, tooltip tetap nominal lengkap;
+  suffix satuan dari i18n `money.short*`) beserta rata-rata
   pengeluaran per bulan. Pemilih bulan memakai pola yang
   sama dengan halaman Anggaran: tombol sebelumnya/berikutnya, dropdown 12 bulan
   + tahun sebelumnya/berikutnya + `Bulan ini`, dan `?month=YYYY-MM`.
