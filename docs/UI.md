@@ -32,16 +32,19 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   saldo dan saldo per rekening. Saldo negatif (kartu kredit) memakai pill
   merah. Klik rekening membuka register `/transactions?account=<id>`.
 - **Header anggaran** berisi navigasi bulan, kartu RTA (hijau/merah) dengan label
-  "Belum dialokasikan", tombol `Alokasikan`, dan tab filter (`Semua`, `Kurang`,
-  `Sisa`, `Lewat`, `Dilewati`).
+  "Belum dialokasikan", tombol `Alokasikan` (dropdown auto-assign: isi yang
+  kurang, salinan bulan lalu, pengeluaran bulan lalu, rata-rata 3 bulan, nolkan
+  sisa/alokasi), dan tab filter (`Semua`, `Kurang`, `Sisa`, `Lewat`, `Dilewati`).
 - **Tabel anggaran** bergaya register: baris kelompok berlatar tipis, baris pos
   dengan nama + petunjuk target (`Kurang RpX` / `Target RpY · bulanan`) +
   `UProgress` tipis, kolom `Dialokasikan` bisa diedit inline, `Terpakai` redup,
   dan `Sisa` memakai `AvailablePill` (hijau = target penuh, kuning = kurang,
   merah = lewat; tanpa target = teks biasa).
 - **Panel detail pos** menempel di kanan pada desktop dan slideover di mobile:
-  angka Sisa, rincian bulan lalu/dialokasikan/terpakai, kartu Target, aksi
-  pindah dana/lewati/atur target, dan transaksi terakhir.
+  angka Sisa, rincian bulan lalu/dialokasikan/terpakai, kartu Target dengan
+  form inline (Jadwal, Nominal target, Tanggal jatuh tempo 1–31 atau tanpa
+  tanggal, Saat ganti bulan, `Simpan target`/`Batal`), aksi pindah dana/lewati/
+  atur target, dan transaksi terakhir.
 - **Register transaksi/rekening** punya header nama rekening + saldo, kolom
   `Uang keluar` dan `Uang masuk` terpisah di desktop (di mobile digabung jadi
   `Nominal`), ikon status cocok/belum/kunci yang bisa diklik, dan catatan.
@@ -49,14 +52,17 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   di kanan; kolom sekunder disembunyikan lewat breakpoint, bukan dihapus.
 - **Klik kanan baris anggaran** membuka popover edit di posisi kursor: `UInput`
   nama + `Sembunyikan/Tampilkan`, `Hapus`, `Batal`, `Simpan` (pola sama untuk
-  kelompok dan pos). Tombol `Tambah kelompok` ada di header dan tombol `+` di
-  baris kelompok untuk menambah pos. Baris tersembunyi tetap tampil redup dengan
+  kelompok dan pos). Tombol `Tambah kelompok` di header membuka input inline
+  (`UInput` + Enter/Simpan/Batal) dan tombol `+` di baris kelompok membuka baris
+  input inline tepat di bawah kelompok; tidak ada modal tambah. Kelompok kosong
+  tetap tampil di filter `Semua`. Baris tersembunyi tetap tampil redup dengan
   badge `Tersembunyi` agar bisa ditampilkan lagi. Klik kanan baris transaksi
   membuka `UContextMenu` (`Ubah lengkap`, `Duplikat`, `Tandai cocok/belum cocok`, `Hapus`).
 - **Edit transaksi langsung di sel register**: tanggal, penerima, pos, rekening,
   catatan, dan uang keluar/masuk/nominal memakai `InlineTextCell` /
-  `InlineSelectCell`. Klik sel → input/select muncul; `Enter` atau blur
-  menyimpan, `Esc` membatalkan. Sel split (pos/nominal) dan transfer
+  `InlineSelectCell`. Double-click sel (atau Enter keyboard) → input/select
+  muncul; `Enter`, blur, atau memilih opsi menyimpan, `Esc` membatalkan. Sel
+  kosong tetap bisa diisi. Sel split (pos/nominal) dan transfer
   (penerima/pos/rekening) read-only inline; gunakan `Ubah lengkap` (modal) untuk
   split/transfer.
 

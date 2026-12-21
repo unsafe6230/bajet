@@ -21,9 +21,17 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   ubah/duplikat/tandai cocok/hapus. Baris tersembunyi tampil redup dengan badge
   "Tersembunyi" dan bisa ditampilkan kembali.
 - Data `MonthGroup` API kini menyertakan `is_hidden`.
-- Register transaksi bisa mengubah tanggal, penerima, pos, rekening, catatan,
-  dan nominal langsung di sel (Enter/blur simpan, Esc batal); modal tinggal untuk
-  tambah transaksi dan ubah lengkap (split/transfer).
+- Tambah kelompok dan pos langsung inline (input di header dan baris bawah
+  kelompok) tanpa modal; kelompok kosong tetap tampil agar bisa diisi.
+- Atur target pindah dari modal ke panel detail pos (jadwal, nominal, tanggal
+  jatuh tempo 1–31, perilaku) dan API `MonthTarget` kini mengembalikan
+  `due_day`.
+- Tombol Alokasikan menjadi dropdown auto-assign (isi yang kurang, salinan
+  bulan lalu, pengeluaran bulan lalu, rata-rata 3 bulan, nolkan sisa/alokasi).
+- Register transaksi diedit dengan double-click sel: tanggal, penerima, pos,
+  rekening, catatan, nominal, uang keluar/masuk (Enter/blur/select simpan, Esc
+  batal); sel kosong tetap bisa diisi. Modal tinggal untuk tambah transaksi dan
+  ubah lengkap (split/transfer).
 
 ## [1.0.1] - 2026-12-13
 

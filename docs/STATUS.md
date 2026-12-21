@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-21. Fase terakhir: **P12 (edit transaksi inline)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-assign, edit register double-click)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,53 @@ Tanggal: 2026-12-21. Fase terakhir: **P12 (edit transaksi inline)**. Rilis terak
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P13 — tambah inline, target di panel, auto-assign, edit register double-click (2026-12-21)
+
+### Selesai
+
+- `BudgetView`: tombol `Tambah kelompok` membuka input inline di header
+  (`Nama kelompok baru`, Enter/Simpan atau Esc/Batal); `+` pada baris kelompok
+  menyisipkan baris input inline (`Nama pos baru`) tepat di bawah kelompok dan
+  fokus otomatis ke input. Modal tambah kelompok/pos dihapus. Kelompok kosong
+  tetap tampil di filter `Semua` agar bisa langsung diisi pos.
+- `CategoryPanel`: form Atur target pindah dari modal ke panel kanan (desktop)
+  dan slideover (mobile): Jadwal, Nominal target, Tanggal jatuh tempo (1–31 atau
+  tanpa tanggal), dan Saat ganti bulan, dengan tombol `Simpan target`/`Batal`.
+  Menu baris `Atur target` memilih pos lalu langsung membuka form.
+- Backend/API: `MonthTarget` menyertakan `due_day` (nullable) di
+  `month.go`, `dto.go`, `api/openapi.yaml`, kontrak zod, dan tipe mobile.
+  `useTargetMutation` mengirim `due_day` dan meng-invalidasi seluruh query
+  `["budget", budgetId]` supaya panel langsung memakai angka baru.
+- Tombol `Alokasikan` menjadi dropdown Auto-Assign: `Isi yang kurang`, `Sama
+  seperti bulan lalu`, `Seperti pengeluaran bulan lalu`, `Rata-rata
+  dialokasikan`, `Rata-rata terpakai` (3 bulan sebelumnya), `Nolkan sisa`, dan
+  `Nolkan alokasi`. Modal batch alokasi dihapus; opsi riwayat membaca bulan
+  sebelumnya lewat `fetchMonthView`, opsi reset memakai endpoint bulk yang sama.
+- `TransactionsView`: sel tanggal, penerima, pos, rekening, catatan, nominal,
+  uang keluar, dan uang masuk memakai `InlineTextCell`/`InlineSelectCell` dengan
+  **double-click** (keyboard Enter tetap membuka). Sel kosong (penerima/pos)
+  tetap bisa diklik; `Enter`/blur/select menutup dan menyimpan, `Esc` batal.
+  Uang keluar/masuk mengisi nominal dengan tanda sesuai kolom; split dan
+  transfer tetap read-only inline.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Tambah kelompok `Tes Inline 2` via input inline Enter | kelompok muncul, input tertutup; hapus via popover klik kanan |
+| Tambah pos `Pos Inline` via `+` kelompok | baris input inline fokus, Enter membuat pos, lalu dihapus via popover |
+| Dropdown `Alokasikan` | 7 opsi auto-assign terlihat |
+| Edit target `Dana darurat` di panel, pilih `Tanggal 19`, simpan | form tertutup, DB `due_day=19`; dikembalikan ke tanpa tanggal dan DB `due_day` NULL |
+| Klik sekali sel catatan transaksi | tidak masuk mode edit |
+| Double-click catatan `Kopi` → `Kopi tes` → Enter | label sel berubah, hapus/restore ke `Kopi` |
+| Double-click uang keluar `Rp110.000` → `111000` | label berubah `Rp111.000`, dikembalikan |
+| Double-click pos `Hiburan` → pilih `Makan di luar` | tersimpan, lalu dikembalikan ke `Hiburan` |
+| Console | 0 errors |
+
+Screenshot: `docs/screenshots/budget-inline-add.png`,
+`docs/screenshots/budget-target.png`, `docs/screenshots/budget-assign-menu.png`,
+`docs/screenshots/transactions-inline.png`.
 
 ## P12 — edit transaksi inline di sel register (2026-12-21)
 
