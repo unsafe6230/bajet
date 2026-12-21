@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P17 (admin CRUD + multi-anggaran + daftar anggaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P18 (layout pasca-login + hub administrasi)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,35 @@ Tanggal: 2026-12-22. Fase terakhir: **P17 (admin CRUD + multi-anggaran + daftar 
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P18 — layout pasca-login dan hub administrasi (2026-12-22)
+
+### Selesai
+
+- Layout pasca-login `PostLoginLayout` (tanpa sidebar) dipakai halaman
+  `/budgets`, `/admin`, `/admin/users`, `/admin/site`: header berisi brand,
+  navigasi `Daftar anggaran` + `Administrasi` (hanya admin), dan user menu.
+  Menu Administrasi dihapus dari `AppLayout` (layout anggaran) sehingga tidak
+  muncul di sidebar, user menu, maupun command palette halaman anggaran.
+- Menu `Administrasi` sekarang membuka **hub** `/admin` berisi daftar halaman
+  admin (`Pengguna`, `Pengaturan situs`) yang bisa dicari dan diubah tampilannya
+  antara **kisi (default) / daftar / tabel** (`UTable`), tersimpan di
+  `localStorage` `bajet.adminLayout`. Halaman `Pengguna` pindah ke
+  `/admin/users`, `Pengaturan situs` di `/admin/site` (info aplikasi + tautan
+  pemeliharaan), keduanya punya tombol kembali ke hub.
+- Selector anggaran sidebar diselaraskan dengan pola `TeamsMenu` template
+  dashboard Nuxt UI: `UDropdownMenu` `align: center`, `collisionPadding: 12`,
+  lebar konten mengikuti trigger, tombol `data-[state=open]:bg-elevated`,
+  ikon `chevrons-up-down`, dan versi ikon saat sidebar diciutkan.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| `/budgets` dan `/admin` | `sidebarCount=0`; header berisi `Daftar anggaran` + `Administrasi` |
+| `/admin` | default kisi (`aria-pressed=true`), berisi `Pengguna` + `Pengaturan situs`; ganti tabel memunculkan `table`, ganti daftar memunculkan `ul` |
+| Navigasi admin | klik `Pengguna` → `/admin/users`, tombol kembali → `/admin`, klik `Pengaturan situs` → `/admin/site` menampilkan versi `dev` dan tautan pemeliharaan; 0 error konsol |
+| Layout anggaran | `Administrasi` tidak ada di halaman `/budget/2026-12`; selector anggaran tetap di sebelah tombol ciut sidebar |
 
 ## P17 — admin CRUD, multi-anggaran, dan daftar anggaran setelah login (2026-12-22)
 

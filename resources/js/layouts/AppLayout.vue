@@ -45,7 +45,6 @@ const avatarUrl = computed(() => {
   return `https://api.dicebear.com/11.x/jonna/svg?seed=${encodeURIComponent(seed)}`;
 });
 const budgetName = computed(() => activeBudget.value?.name ?? t("app.name"));
-const isAdmin = computed(() => me.data.value?.user.is_admin === true);
 watch(
   budgetId,
   (id) => {
@@ -99,9 +98,6 @@ const navItems = computed(() => [
   },
   { label: t("nav.reflect"), icon: icons.reflect, to: "/reflect", active: route.path === "/reflect" },
   { label: t("nav.import"), icon: icons.import, to: "/import", active: route.path.startsWith("/import") },
-  ...(isAdmin.value
-    ? [{ label: t("nav.admin"), icon: icons.admin, to: "/admin", active: route.path.startsWith("/admin") }]
-    : []),
 ]);
 
 const mobileNavItems = computed(() => [
@@ -133,9 +129,6 @@ const userMenu = computed(() => [
     { label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/budgets") },
     { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
     { label: t("settings.devices"), icon: icons.device, onSelect: () => void router.push("/settings/devices") },
-    ...(isAdmin.value
-      ? [{ label: t("nav.admin"), icon: icons.admin, onSelect: () => void router.push("/admin") }]
-      : []),
     { label: t("undo.history"), icon: icons.history, onSelect: openUndoHistory },
   ],
   [
@@ -162,9 +155,6 @@ const paletteGroups = computed(() => [
       { label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/budgets") },
       { label: t("nav.accounts"), icon: icons.accounts, onSelect: () => void router.push("/accounts") },
       { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
-      ...(isAdmin.value
-        ? [{ label: t("nav.admin"), icon: icons.admin, onSelect: () => void router.push("/admin") }]
-        : []),
     ],
   },
 ]);
@@ -278,8 +268,17 @@ useShortcuts({ palette: openPalette, search: openPalette });
     <UDashboardSidebar id="sidebar" collapsible :toggle="false" class="app-sidebar" :ui="{ body: 'gap-5 py-3' }">
       <template #header="{ collapsed }">
         <div v-if="!collapsed" class="flex min-w-0 flex-1 items-center justify-between gap-2">
-          <UDropdownMenu :items="budgetMenuItems" :content="{ align: 'start' }" class="min-w-0 flex-1">
-            <UButton color="neutral" variant="ghost" block class="min-w-0 justify-between gap-2 px-2 py-1.5">
+          <UDropdownMenu
+            :items="budgetMenuItems"
+            :content="{ align: 'center', collisionPadding: 12 }"
+            :ui="{ content: 'w-(--reka-dropdown-menu-trigger-width)' }"
+            class="min-w-0 flex-1">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              block
+              class="data-[state=open]:bg-elevated min-w-0 justify-between gap-2 px-2 py-2"
+              :ui="{ trailingIcon: 'text-dimmed' }">
               <span class="text-highlighted flex min-w-0 items-center gap-2 text-sm font-semibold">
                 <BrandMark :size="30" class="text-primary shrink-0" />
                 <span class="min-w-0 text-left">
@@ -287,7 +286,9 @@ useShortcuts({ palette: openPalette, search: openPalette });
                   <span class="text-muted block truncate text-xs font-normal">{{ t("app.name") }}</span>
                 </span>
               </span>
-              <UIcon :name="icons.chevronDown" class="text-muted size-4 shrink-0" />
+              <template #trailing>
+                <UIcon :name="icons.chevronsUpDown" class="text-dimmed size-4 shrink-0" />
+              </template>
             </UButton>
           </UDropdownMenu>
           <UDashboardSidebarCollapse :icon="icons.collapse" size="sm" :aria-label="t('nav.collapseSidebar')" />

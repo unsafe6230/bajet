@@ -1,327 +1,162 @@
 <script setup lang="ts">
-import { useToast } from "@nuxt/ui/composables/useToast";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { t } from "@/i18n/id";
-import AppLayout from "@/layouts/AppLayout.vue";
-import type { AdminUser } from "@/lib/contracts/admin";
-import { RequestError } from "@/lib/http";
+import PostLoginLayout from "@/layouts/PostLoginLayout.vue";
 import { icons } from "@/lib/icons";
-import {
-  useAdminUsersQuery,
-  useCreateAdminUserMutation,
-  useSetAdminActiveMutation,
-  useSetAdminPasswordMutation,
-  useSetAdminRoleMutation,
-  useUpdateAdminUserMutation,
-} from "@/queries/admin";
-import { useMeQuery } from "@/queries/auth";
 
-const toast = useToast();
-const me = useMeQuery();
-const users = useAdminUsersQuery();
-const createUser = useCreateAdminUserMutation();
-const updateUser = useUpdateAdminUserMutation();
-const setPassword = useSetAdminPasswordMutation();
-const setActive = useSetAdminActiveMutation();
-const setRole = useSetAdminRoleMutation();
+type AdminLayout = "grid" | "list" | "table";
+
+const layoutKey = "bajet.adminLayout";
 
 const search = ref("");
-const createOpen = ref(false);
-const editOpen = ref(false);
-const passwordOpen = ref(false);
-const error = ref("");
-const editing = ref<AdminUser | null>(null);
-const passwordTarget = ref<AdminUser | null>(null);
-const createForm = ref({ username: "", display_name: "", password: "", locale: "id", is_admin: false });
-const editForm = ref({ display_name: "", locale: "id" });
-const passwordForm = ref("");
+const layout = ref<AdminLayout>(readLayout());
 
-const localeOptions = computed(() => [
-  { label: t("admin.localeId"), value: "id" },
-  { label: t("admin.localeEn"), value: "en" },
+const pages = computed(() => [
+  {
+    id: "users",
+    title: t("admin.pageUsers"),
+    description: t("admin.pageUsersDesc"),
+    icon: icons.user,
+    to: "/admin/users",
+  },
+  {
+    id: "site",
+    title: t("admin.pageSite"),
+    description: t("admin.pageSiteDesc"),
+    icon: icons.settings,
+    to: "/admin/site",
+  },
 ]);
-const currentUserId = computed(() => me.data.value?.user.public_id ?? "");
-const items = computed(() => users.data.value?.items ?? []);
+
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase();
   if (term === "") {
-    return items.value;
+    return pages.value;
   }
-  return items.value.filter((user) =>
-    `${user.username} ${user.display_name} ${user.locale}`.toLowerCase().includes(term),
-  );
+  return pages.value.filter((page) => `${page.title} ${page.description}`.toLowerCase().includes(term));
 });
 
-function errorText(cause: unknown): string {
-  return cause instanceof RequestError ? (cause.problem?.message ?? cause.message) : t("common.error");
+const columns = computed(() => [
+  { id: "title", header: t("admin.columnPage"), accessorKey: "title" },
+  { id: "description", header: t("admin.columnDescription"), accessorKey: "description" },
+  { id: "actions", header: "" },
+]);
+
+const layoutItems = computed(() => [
+  { value: "grid" as const, icon: icons.grid, label: t("admin.layoutGrid") },
+  { value: "list" as const, icon: icons.list, label: t("admin.layoutList") },
+  { value: "table" as const, icon: icons.table, label: t("admin.layoutTable") },
+]);
+
+function readLayout(): AdminLayout {
+  if (typeof localStorage === "undefined") {
+    return "grid";
+  }
+  const stored = localStorage.getItem(layoutKey);
+  return stored === "list" || stored === "table" || stored === "grid" ? stored : "grid";
 }
 
-function openCreate(): void {
-  error.value = "";
-  createForm.value = { username: "", display_name: "", password: "", locale: "id", is_admin: false };
-  createOpen.value = true;
-}
-
-function openEdit(user: AdminUser): void {
-  error.value = "";
-  editing.value = user;
-  editForm.value = { display_name: user.display_name, locale: user.locale };
-  editOpen.value = true;
-}
-
-function openPassword(user: AdminUser): void {
-  error.value = "";
-  passwordTarget.value = user;
-  passwordForm.value = "";
-  passwordOpen.value = true;
-}
-
-function actionsFor(user: AdminUser) {
-  const self = user.public_id === currentUserId.value;
-  return [
-    [
-      { label: t("admin.edit"), icon: icons.edit, onSelect: () => openEdit(user) },
-      { label: t("admin.changePassword"), icon: icons.lock, onSelect: () => openPassword(user) },
-    ],
-    [
-      {
-        label: user.is_admin ? t("admin.revokeAdmin") : t("admin.makeAdmin"),
-        icon: icons.admin,
-        disabled: self && user.is_admin,
-        onSelect: () => toggleAdmin(user),
-      },
-      {
-        label: user.is_active ? t("admin.deactivate") : t("admin.activate"),
-        icon: user.is_active ? icons.hide : icons.show,
-        disabled: self && user.is_active,
-        onSelect: () => toggleActive(user),
-      },
-    ],
-  ];
-}
-
-async function submitCreate(): Promise<void> {
-  error.value = "";
-  const username = createForm.value.username.trim();
-  const displayName = createForm.value.display_name.trim();
-  if (username.length < 3 || displayName === "" || createForm.value.password.length < 12) {
-    error.value = t("admin.createInvalid");
-    return;
+watch(layout, (value) => {
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem(layoutKey, value);
   }
-  try {
-    await createUser.mutateAsync({
-      username,
-      display_name: displayName,
-      password: createForm.value.password,
-      locale: createForm.value.locale,
-      is_admin: createForm.value.is_admin,
-    });
-    createOpen.value = false;
-    toast.add({ title: t("admin.userCreated"), duration: 3000 });
-  } catch (cause) {
-    error.value = errorText(cause);
-  }
-}
-
-async function submitEdit(): Promise<void> {
-  if (!editing.value) {
-    return;
-  }
-  error.value = "";
-  const displayName = editForm.value.display_name.trim();
-  if (displayName === "") {
-    error.value = t("admin.nameRequired");
-    return;
-  }
-  try {
-    await updateUser.mutateAsync({ publicId: editing.value.public_id, displayName, locale: editForm.value.locale });
-    editOpen.value = false;
-    toast.add({ title: t("common.saved"), duration: 3000 });
-  } catch (cause) {
-    error.value = errorText(cause);
-  }
-}
-
-async function submitPassword(): Promise<void> {
-  if (!passwordTarget.value) {
-    return;
-  }
-  error.value = "";
-  if (passwordForm.value.length < 12) {
-    error.value = t("admin.passwordInvalid");
-    return;
-  }
-  try {
-    await setPassword.mutateAsync({ publicId: passwordTarget.value.public_id, password: passwordForm.value });
-    passwordOpen.value = false;
-    toast.add({ title: t("admin.passwordChanged"), duration: 3000 });
-  } catch (cause) {
-    error.value = errorText(cause);
-  }
-}
-
-async function toggleAdmin(user: AdminUser): Promise<void> {
-  try {
-    await setRole.mutateAsync({ publicId: user.public_id, admin: !user.is_admin });
-    toast.add({ title: t("common.saved"), duration: 3000 });
-  } catch (cause) {
-    toast.add({ title: errorText(cause), color: "error", duration: 5000 });
-  }
-}
-
-async function toggleActive(user: AdminUser): Promise<void> {
-  try {
-    await setActive.mutateAsync({ publicId: user.public_id, active: !user.is_active });
-    toast.add({ title: t("common.saved"), duration: 3000 });
-  } catch (cause) {
-    toast.add({ title: errorText(cause), color: "error", duration: 5000 });
-  }
-}
+});
 </script>
 
 <template>
-  <AppLayout :title="t('admin.title')" hide-navbar>
-    <template #toolbar>
-      <header class="bajet-page-header px-4 py-3 sm:px-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h1 class="text-highlighted text-lg font-semibold">{{ t("admin.title") }}</h1>
-            <p class="text-muted mt-1 text-sm">{{ t("admin.subtitle") }}</p>
-          </div>
-          <UButton :icon="icons.add" :label="t('admin.addUser')" @click="openCreate" />
-        </div>
-        <UInput
-          v-model="search"
-          :icon="icons.search"
-          :placeholder="t('admin.search')"
-          :aria-label="t('admin.search')"
-          class="mt-3 w-full sm:max-w-md" />
-      </header>
-    </template>
-
-    <div class="p-4 sm:p-5">
-      <UEmpty
-        v-if="!users.isPending.value && filtered.length === 0"
-        :title="t('admin.empty')"
-        :icon="icons.user"
-        variant="naked" />
-
-      <ul v-else class="space-y-2">
-        <li v-for="user in filtered" :key="user.public_id">
-          <div class="border-default flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
-            <div class="flex min-w-0 items-center gap-3">
-              <UUser :name="user.display_name" :description="user.username" size="sm" />
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-              <UBadge v-if="user.is_admin" color="primary" variant="soft" size="sm" :label="t('admin.badgeAdmin')" />
-              <UBadge
-                :color="user.is_active ? 'success' : 'neutral'"
-                variant="soft"
-                size="sm"
-                :label="user.is_active ? t('admin.badgeActive') : t('admin.badgeInactive')" />
-              <UDropdownMenu :items="actionsFor(user)" :content="{ align: 'end' }">
-                <UButton
-                  :icon="icons.more"
-                  color="neutral"
-                  variant="ghost"
-                  size="sm"
-                  :aria-label="t('admin.actionsFor', { name: user.username })" />
-              </UDropdownMenu>
-            </div>
-          </div>
-        </li>
-      </ul>
+  <PostLoginLayout>
+    <div class="min-w-0">
+      <h1 class="text-highlighted text-xl font-semibold">{{ t("admin.title") }}</h1>
+      <p class="text-muted mt-1 text-sm">{{ t("admin.subtitle") }}</p>
     </div>
 
-    <UModal v-model:open="createOpen" :title="t('admin.createTitle')" :dismissible="!createUser.isPending.value">
-      <template #body>
-        <div class="space-y-4">
-          <UAlert v-if="error" color="error" variant="subtle" :title="error" :icon="icons.error" />
-          <UFormField :label="t('admin.username')" required>
-            <UInput v-model="createForm.username" class="w-full" autocomplete="off" />
-          </UFormField>
-          <UFormField :label="t('admin.displayName')" required>
-            <UInput v-model="createForm.display_name" class="w-full" />
-          </UFormField>
-          <UFormField :label="t('admin.password')" required :hint="t('admin.passwordHint')">
-            <UInput v-model="createForm.password" type="password" autocomplete="new-password" class="w-full" />
-          </UFormField>
-          <UFormField :label="t('admin.locale')">
-            <USelectMenu
-              v-model="createForm.locale"
-              :items="localeOptions"
-              label-key="label"
-              value-key="value"
-              class="w-full" />
-          </UFormField>
-          <USwitch v-model="createForm.is_admin" :label="t('admin.isAdmin')" />
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            :label="t('common.cancel')"
-            :disabled="createUser.isPending.value"
-            @click="createOpen = false" />
-          <UButton :label="t('common.save')" :loading="createUser.isPending.value" @click="submitCreate" />
-        </div>
-      </template>
-    </UModal>
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+      <UInput
+        v-model="search"
+        :icon="icons.search"
+        :placeholder="t('admin.searchPages')"
+        :aria-label="t('admin.searchPages')"
+        class="w-full sm:max-w-md" />
+      <UFieldGroup :aria-label="t('admin.layout')">
+        <UButton
+          v-for="entry in layoutItems"
+          :key="entry.value"
+          :icon="entry.icon"
+          color="neutral"
+          :variant="layout === entry.value ? 'soft' : 'outline'"
+          :aria-label="entry.label"
+          :aria-pressed="layout === entry.value"
+          @click="layout = entry.value" />
+      </UFieldGroup>
+    </div>
 
-    <UModal v-model:open="editOpen" :title="t('admin.editTitle')" :dismissible="!updateUser.isPending.value">
-      <template #body>
-        <div class="space-y-4">
-          <UAlert v-if="error" color="error" variant="subtle" :title="error" :icon="icons.error" />
-          <UFormField :label="t('admin.displayName')" required>
-            <UInput v-model="editForm.display_name" class="w-full" autofocus />
-          </UFormField>
-          <UFormField :label="t('admin.locale')">
-            <USelectMenu
-              v-model="editForm.locale"
-              :items="localeOptions"
-              label-key="label"
-              value-key="value"
-              class="w-full" />
-          </UFormField>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            :label="t('common.cancel')"
-            :disabled="updateUser.isPending.value"
-            @click="editOpen = false" />
-          <UButton :label="t('common.save')" :loading="updateUser.isPending.value" @click="submitEdit" />
-        </div>
-      </template>
-    </UModal>
+    <UEmpty v-if="filtered.length === 0" :title="t('admin.noPages')" :icon="icons.admin" variant="naked" class="mt-8" />
 
-    <UModal v-model:open="passwordOpen" :title="t('admin.passwordTitle')" :dismissible="!setPassword.isPending.value">
-      <template #body>
-        <div class="space-y-4">
-          <UAlert v-if="error" color="error" variant="subtle" :title="error" :icon="icons.error" />
-          <p class="text-muted text-sm">{{ passwordTarget?.display_name }} · {{ passwordTarget?.username }}</p>
-          <UFormField :label="t('admin.newPassword')" required :hint="t('admin.passwordHint')">
-            <UInput v-model="passwordForm" type="password" autocomplete="new-password" class="w-full" autofocus />
-          </UFormField>
-        </div>
+    <div v-else-if="layout === 'grid'" class="mt-5 grid gap-3 sm:grid-cols-2">
+      <UButton
+        v-for="page in filtered"
+        :key="page.id"
+        color="neutral"
+        variant="outline"
+        block
+        class="h-full flex-col items-start gap-3 p-4 text-left"
+        :aria-label="t('admin.openPage', { name: page.title })"
+        :to="page.to">
+        <span class="bg-elevated text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
+          <UIcon :name="page.icon" class="size-5" />
+        </span>
+        <span class="min-w-0">
+          <span class="text-highlighted block text-sm font-semibold">{{ page.title }}</span>
+          <span class="text-muted mt-1 block text-xs">{{ page.description }}</span>
+        </span>
+      </UButton>
+    </div>
+
+    <ul v-else-if="layout === 'list'" class="mt-5 space-y-2">
+      <li v-for="page in filtered" :key="page.id">
+        <UButton
+          color="neutral"
+          variant="outline"
+          block
+          class="w-full justify-between gap-3 px-4 py-3 text-left"
+          :aria-label="t('admin.openPage', { name: page.title })"
+          :to="page.to">
+          <span class="flex min-w-0 items-center gap-3">
+            <span class="bg-elevated text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
+              <UIcon :name="page.icon" class="size-5" />
+            </span>
+            <span class="min-w-0">
+              <span class="text-highlighted block truncate text-sm font-semibold">{{ page.title }}</span>
+              <span class="text-muted block truncate text-xs">{{ page.description }}</span>
+            </span>
+          </span>
+          <UIcon :name="icons.next" class="text-muted size-4 shrink-0" />
+        </UButton>
+      </li>
+    </ul>
+
+    <UTable v-else :data="filtered" :columns="columns" class="mt-5">
+      <template #title-cell="{ row }">
+        <span class="text-highlighted flex items-center gap-2 font-medium">
+          <UIcon :name="row.original.icon" class="text-primary size-4" />
+          {{ row.original.title }}
+        </span>
       </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
+      <template #description-cell="{ row }">
+        <span class="text-muted text-sm">{{ row.original.description }}</span>
+      </template>
+      <template #actions-cell="{ row }">
+        <div class="flex justify-end">
           <UButton
+            size="xs"
             color="neutral"
-            variant="ghost"
-            :label="t('common.cancel')"
-            :disabled="setPassword.isPending.value"
-            @click="passwordOpen = false" />
-          <UButton :label="t('admin.passwordSubmit')" :loading="setPassword.isPending.value" @click="submitPassword" />
+            variant="soft"
+            :label="t('budgets.openAction')"
+            :aria-label="t('admin.openPage', { name: row.original.title })"
+            :to="row.original.to" />
         </div>
       </template>
-    </UModal>
-  </AppLayout>
+    </UTable>
+  </PostLoginLayout>
 </template>

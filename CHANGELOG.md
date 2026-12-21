@@ -30,6 +30,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   (dropdown semua anggaran + `Daftar anggaran`, tetap tersedia saat sidebar
   diciutkan sebagai tombol ikon).
 
+- Layout pasca-login tanpa sidebar (`PostLoginLayout`) dipakai daftar anggaran
+  dan halaman admin; menu **Administrasi** dipindah ke layout ini (tidak lagi
+  muncul di layout anggaran).
+- Menu Administrasi kini membuka hub `/admin` berisi daftar halaman admin
+  (`Pengguna` di `/admin/users`, `Pengaturan situs` di `/admin/site`) dengan
+  pencarian dan pilihan tampilan kisi (default)/daftar/tabel.
+- Selector anggaran sidebar mengikuti pola `TeamsMenu` template dashboard Nuxt
+  UI (dropdown di header sidebar, ikon chevrons, lebar mengikuti trigger).
+
 ### Diubah
 
 - Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap

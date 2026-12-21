@@ -12,6 +12,7 @@ const registry = {
   calendar: "i-material-symbols:calendar-month-outline-rounded",
   collapse: "i-material-symbols:left-panel-close-rounded",
   chevronDown: "i-material-symbols:keyboard-arrow-down-rounded",
+  chevronsUpDown: "i-material-symbols:unfold-more-rounded",
   check: "i-material-symbols:check-rounded",
   close: "i-material-symbols:close-rounded",
   command: "i-material-symbols:keyboard-command-key",

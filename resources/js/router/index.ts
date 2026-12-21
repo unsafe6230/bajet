@@ -12,6 +12,8 @@ export const routes: RouteRecordRaw[] = [
   { path: "/", redirect: "/budgets" },
   { path: "/budgets", name: "budgets", component: () => import("@/pages/BudgetsView.vue") },
   { path: "/admin", name: "admin", component: () => import("@/pages/AdminView.vue") },
+  { path: "/admin/users", name: "admin-users", component: () => import("@/pages/AdminUsersView.vue") },
+  { path: "/admin/site", name: "admin-site", component: () => import("@/pages/AdminSiteView.vue") },
   { path: "/login", name: "login", component: () => import("@/pages/LoginView.vue") },
   { path: "/pair", name: "pair", component: () => import("@/pages/PairView.vue") },
   { path: "/setup", name: "setup", component: () => import("@/pages/SetupView.vue") },
@@ -72,7 +74,7 @@ router.beforeEach(async (to) => {
   }
   const me = await session();
   if (me) {
-    if (to.name === "admin" && !me.user.is_admin) {
+    if (to.path.startsWith("/admin") && !me.user.is_admin) {
       return "/budgets";
     }
     return true;
