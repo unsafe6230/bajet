@@ -46,7 +46,7 @@ const theme = computed({
 </script>
 
 <template>
-  <AppLayout :title="t('settings.title')">
+  <AppLayout :title="t('settings.title')" hide-undo>
     <div class="grid gap-4 py-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
       <UNavigationMenu :items="tabItems" orientation="vertical" class="w-full" />
 

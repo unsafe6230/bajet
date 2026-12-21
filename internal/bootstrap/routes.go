@@ -175,7 +175,7 @@ func (a *application) trackUndo(action string) fiber.Handler {
 
 func registerLedger(api fiber.Router, a *application) {
 	api.Get("/budgets/:id/accounts", a.budgetScope, a.ledger.List)
-	api.Post("/budgets/:id/accounts", a.budgetScope, a.trackUndo("account.create"), a.ledger.Create)
+	api.Post("/budgets/:id/accounts", a.budgetScope, a.ledger.Create)
 	api.Get("/budgets/:id/accounts/:accountID", a.budgetScope, a.ledger.Get)
 	api.Patch(
 		"/budgets/:id/accounts/:accountID",

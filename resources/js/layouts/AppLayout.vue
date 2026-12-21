@@ -17,7 +17,7 @@ import { useLogoutMutation, useMeQuery } from "@/queries/auth";
 import { useBudgetsQuery } from "@/queries/budget";
 import { useAccountsQuery } from "@/queries/ledger";
 
-defineProps<{ title?: string; hideNavbar?: boolean }>();
+const props = defineProps<{ title?: string; hideNavbar?: boolean; hideUndo?: boolean }>();
 
 const route = useRoute();
 const router = useRouter();
@@ -221,6 +221,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 function onUndoKeydown(event: KeyboardEvent): void {
+  if (props.hideUndo) {
+    return;
+  }
   if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== "z") {
     return;
   }
@@ -412,7 +415,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
       <template #header>
         <UDashboardNavbar v-if="!hideNavbar" :title="title ?? budgetName" class="hidden lg:flex">
           <template #right>
-            <UndoButtons />
+            <UndoButtons v-if="!hideUndo" />
             <UButton
               :icon="icons.search"
               color="neutral"
@@ -427,7 +430,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
             <span class="text-highlighted min-w-0 truncate text-sm font-semibold">{{ budgetName }}</span>
           </div>
           <div class="flex items-center gap-1">
-            <UndoButtons />
+            <UndoButtons v-if="!hideUndo" />
             <UButton
               :icon="icons.search"
               color="neutral"

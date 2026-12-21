@@ -7,7 +7,7 @@ const error = { statusCode: 404, statusMessage: t("notFound.title"), message: t(
 </script>
 
 <template>
-  <AppLayout :title="t('notFound.title')">
+  <AppLayout :title="t('notFound.title')" hide-undo>
     <div class="p-4">
       <UError :error="error" :icon="icons.error">
         <template #links>

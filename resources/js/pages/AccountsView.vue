@@ -5,7 +5,6 @@ import { useRoute, useRouter } from "vue-router";
 import { z } from "zod";
 
 import AddAccountModal from "@/components/accounts/AddAccountModal.vue";
-import UndoButtons from "@/components/undo/UndoButtons.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { accountKindLabelKey } from "@/lib/accounts";
@@ -134,7 +133,7 @@ function openRegister(account: Account): void {
 </script>
 
 <template>
-  <AppLayout :title="t('account.title')" hide-navbar>
+  <AppLayout :title="t('account.title')" hide-navbar hide-undo>
     <template #toolbar>
       <header class="bajet-page-header px-4 py-3 sm:px-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -143,7 +142,6 @@ function openRegister(account: Account): void {
             <p class="text-muted mt-1 text-sm">{{ t("account.subtitle") }}</p>
           </div>
           <div class="flex items-center gap-2">
-            <UndoButtons class="hidden lg:flex" />
             <UButton v-if="!showEmpty" :icon="icons.add" :label="t('account.add')" @click="openAdd" />
           </div>
         </div>

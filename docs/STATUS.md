@@ -20,10 +20,12 @@ Tanggal: 2026-12-22. Fase terakhir: **P23 (kontrol undo/redo/riwayat di header h
 
 - Logika undo dipindah ke composable `useUndo` dan tombol `UndoButtons`
   (`components/undo/UndoButtons.vue`) berisi Batalkan, Ulangi, dan Riwayat.
-- Item undo/redo/riwayat dihapus dari user menu dropdown; `UndoButtons` menjadi
-  bagian kontrol header halaman anggaran (`BudgetView`, `TransactionsView`,
-  `AccountsView`, `ReflectView`, `ImportView` di desktop) serta navbar/topbar
-  `AppLayout` untuk halaman lain. Shortcut `Cmd/Ctrl+Z` tetap aktif.
+- Item undo/redo/riwayat dihapus dari user menu dropdown; `UndoButtons` hanya
+  tampil di header `BudgetView` dan `TransactionsView` (desktop) serta
+  navbar/topbar `AppLayout` pada halaman tersebut. Halaman `ReflectView`,
+  `AccountsView`, `ImportView`, `ImportDetailView`, `SettingsView`, dan halaman
+  non-undo memakai `hideUndo` sehingga tidak menampilkan kontrol maupun shortcut
+  undo. Mutasi akun juga dikeluarkan dari perekaman undo tree backend.
 
 ### Bukti
 
@@ -31,6 +33,7 @@ Tanggal: 2026-12-22. Fase terakhir: **P23 (kontrol undo/redo/riwayat di header h
 | --- | --- |
 | Halaman anggaran desktop | tombol `Batalkan`, `Ulangi`, `Riwayat` ada di header halaman; klik `Riwayat` membuka slideover `Riwayat perubahan` |
 | User menu | hanya `Beranda`, `Pengaturan`, `Perangkat`, `Keluar` (tanpa undo/redo/riwayat) |
+| Halaman tanpa undo | `/reflect`, `/accounts`, `/import`, `/settings/preferences`: 0 tombol Batalkan/Ulangi/Riwayat; `/budget/...` dan `/transactions`: masing-masing 1 |
 
 ## P22 — kembali ke daftar anggaran hanya lewat user menu (2026-12-22)
 

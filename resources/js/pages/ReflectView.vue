@@ -3,7 +3,6 @@ import type { ChartData } from "@nuxt/ui";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import UndoButtons from "@/components/undo/UndoButtons.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { useBudgetSummary } from "@/lib/activeBudget";
@@ -171,7 +170,7 @@ function cashFlowSeriesColor(category: string): string {
 </script>
 
 <template>
-  <AppLayout :title="t('reflect.title')" hide-navbar>
+  <AppLayout :title="t('reflect.title')" hide-navbar hide-undo>
     <template #toolbar>
       <header class="bajet-page-header px-4 py-3 sm:px-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -179,7 +178,6 @@ function cashFlowSeriesColor(category: string): string {
             <h1 class="text-highlighted text-xl font-semibold">{{ t("reflect.title") }}</h1>
           </div>
           <div class="flex items-center gap-2">
-            <UndoButtons class="hidden lg:flex" />
             <UFieldGroup>
               <UButton
                 :icon="icons.previous"

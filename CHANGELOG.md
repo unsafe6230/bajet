@@ -57,7 +57,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 - Kontrol Batalkan/Ulangi/Riwayat dipindah dari user menu dropdown ke kontrol
   header halaman anggaran (`UndoButtons` + composable `useUndo`); shortcut
-  `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z` tetap berfungsi.
+  `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z` tetap berfungsi. Halaman Refleksi, Akun,
+  Impor, dan Pengaturan tidak menampilkan kontrol undo; mutasi akun tidak lagi
+  dicatat ke undo tree.
 
 ### Diubah
 

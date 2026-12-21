@@ -305,7 +305,7 @@ function back(): void {
 </script>
 
 <template>
-  <AppLayout :title="t('import.detailTitle')">
+  <AppLayout :title="t('import.detailTitle')" hide-undo>
     <template #toolbar>
       <UDashboardToolbar>
         <template #left>
