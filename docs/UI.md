@@ -27,7 +27,7 @@ header halaman tetap `px-3 py-2 sm:px-4`. Padding hanya di dalam komponen: sel
 tabel `px-2 py-1.5`, panel detail `p-3`; jangan memakai `p-4 sm:p-6` atau
 `px-*` di pembungkus halaman. Ruang napas ditempatkan di bagian selain tepi
 konten: header halaman `px-4 py-3 sm:px-5`, bar filter `px-4 py-3`, panel kanan
-`p-4` dengan header/footer `px-4 py-3`, item rekening sidebar `px-2.5 py-2`, dan
+`p-4` dengan header/footer `px-4 py-3`, item akun sidebar `px-2.5 py-2`, dan
 kartu mobile `px-3 py-3`.
 
 ## 1. Prinsip
@@ -46,14 +46,14 @@ kartu mobile `px-3 py-3`.
 
 ## 2. Tata letak register anggaran
 
-Acuan visual adalah tabel register anggaran: sidebar rekening, header bulan + RTA,
+Acuan visual adalah tabel register anggaran: sidebar akun, header bulan + RTA,
 tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
 (lihat `docs/PLAN.md` §13).
 
 - **Sidebar gelap** (`AppLayout`) memuat nama anggaran, navigasi utama
-  (Anggaran, Transaksi, Impor), lalu daftar rekening on-budget dengan total
-  saldo dan saldo per rekening. Saldo negatif (kartu kredit) memakai pill
-  merah. Klik rekening membuka register `/transactions?account=<id>`.
+  (Anggaran, Transaksi, Impor), lalu daftar akun on-budget dengan total
+  saldo dan saldo per akun. Saldo negatif (kartu kredit) memakai pill
+  merah. Klik akun membuka register `/transactions?account=<id>`.
 - **Header anggaran** berisi navigasi bulan, kartu RTA (hijau/merah) dengan label
   "Belum dialokasikan", tombol `Alokasikan` (dropdown auto-assign: isi yang
   kurang, salinan bulan lalu, pengeluaran bulan lalu, rata-rata 3 bulan, nolkan
@@ -74,11 +74,23 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   perilaku memakai `USelect` dengan label Bulan/Tahun depan/Saya ingin,
   `Simpan target`/`Batal`. Lalu aksi pindah dana/lewati/atur target, dan
   transaksi terakhir.
-- **Register transaksi/rekening** punya header nama rekening + saldo, kolom
+- **Register transaksi/akun** punya header nama akun + saldo, kolom
   `Uang keluar` dan `Uang masuk` terpisah di desktop (di mobile digabung jadi
   `Nominal`), ikon status cocok/belum/kunci yang bisa diklik, dan catatan.
+- **Tambah akun manual (unlinked)**: tombol `Tambah akun` membuka
+  `AddAccountModal` tiga langkah seperti video YNAB. Langkah pertama memilih
+  `Tersambung (linked)` (dinonaktifkan, badge `Belum tersedia`) atau
+  `Manual (unlinked)`; langkah form berisi `Nama akun`, tombol jenis akun, dan
+  `Saldo akun saat ini`; tombol jenis membuka daftar `Pilih jenis akun`
+  berkelompok dan kembali ke form setelah dipilih. Jenis akun: **Akun anggaran**
+  (Giro, Tabungan, Tunai, Kartu kredit, Limit kredit), **KPR dan utang** (KPR,
+  Kredit kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain),
+  dan **Akun pelacak** (Aset (mis. investasi), Kewajiban); `loan`/`tracking` lama
+  tetap dibaca. Saldo utang dimasukkan positif lalu disimpan negatif; jenis akun
+  anggaran otomatis `is_on_budget=true`, KPR/utang/pelacak `false`. Istilah UI
+  memakai **akun** (bukan rekening): `Kelola akun`, `Tambah akun`, `Daftar akun`.
 - **Mobile**: navigasi web memakai **bottom navigation** tetap berisi lima tab
-  (`Anggaran`, `Transaksi`, `Rekening`, `Impor`, `Pengaturan`) dengan
+  (`Anggaran`, `Transaksi`, `Akun`, `Impor`, `Pengaturan`) dengan
   `aria-current`, safe-area bawah, dan `#body` diberi `pb-20 lg:pb-0`; sidebar
   gelap + hamburger disembunyikan di bawah `lg`, topbar mobile berisi merek
   anggaran + cari. Semua tabel data berubah menjadi **list kartu** (`lg:hidden`)
@@ -92,7 +104,7 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   perangkat kanan = `Putar`, kiri = `Cabut`; lampiran kiri = `Hapus`; cadangan
   kanan = `Unduh`, kiri = `Hapus`; aktivitas hanya list baca. Swipe tidak
   menggantikan tombol menu baris, modal konfirmasi tetap dipakai untuk hapus
-  rekening/impor/lampiran/cadangan.
+  akun/impor/lampiran/cadangan.
 - **Klik kanan baris anggaran** membuka popover edit di posisi kursor: `UInput`
   nama + `Sembunyikan/Tampilkan`, `Hapus`, `Batal`, `Simpan` (pola sama untuk
   kelompok dan pos). Tombol `Tambah kelompok` di header membuka input inline
@@ -101,13 +113,13 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   tetap tampil di filter `Semua`. Baris tersembunyi tetap tampil redup dengan
   badge `Tersembunyi` agar bisa ditampilkan lagi. Klik kanan baris transaksi
   membuka `UContextMenu` (`Ubah lengkap`, `Duplikat`, `Tandai cocok/belum cocok`, `Hapus`).
-- **Edit transaksi langsung di sel register**: tanggal, penerima, pos, rekening,
+- **Edit transaksi langsung di sel register**: tanggal, penerima, pos, akun,
   catatan, dan uang keluar/masuk/nominal memakai `InlineTextCell` /
   `InlineSelectCell`. Double-click sel (atau Enter keyboard) → input/select
   muncul; `Enter`, blur, atau memilih opsi menyimpan, `Esc` membatalkan. Sel
   kosong tetap bisa diisi. Kolom penerima menerima nama baru: ketik lalu pilih
   opsi `Tambah "..."` atau tekan Enter untuk membuat penerima dan memakainya.
-  Sel split (pos/nominal) dan transfer (penerima/pos/rekening) read-only inline;
+  Sel split (pos/nominal) dan transfer (penerima/pos/akun) read-only inline;
   gunakan `Ubah lengkap` (modal) untuk split/transfer.
 
 Token warna sidebar/pill ada di `resources/css/global.css` (`--bajet-sidebar-*`,
@@ -142,11 +154,13 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Progres target | `UProgress` + label `terkumpul/butuh` |
 | Edit cepat baris anggaran (klik kanan) | popover absolut dengan `UInput` + `UButton` |
 | Menu klik kanan transaksi | `UContextMenu` |
+| Tambah akun manual (unlinked) | `AddAccountModal` (`components/accounts/AddAccountModal.vue`) |
+| Jenis & grup akun | `lib/accounts.ts` (`ACCOUNT_KINDS`, `ACCOUNT_TYPE_GROUPS`) |
 | List mobile dengan geser aksi | `SwipeRow` (`components/SwipeRow.vue`) |
 | Navigasi bottom mobile | `nav` tetap di `AppLayout` + `UButton` (5 tab) |
 | Edit transaksi inline | `InlineTextCell`, `InlineSelectCell` |
 | Pill sisa pos | `AvailablePill` (`components/budget/AvailablePill.vue`) |
-| Daftar rekening sidebar | `ul` + `UButton` block di `AppLayout` |
+| Daftar akun sidebar | `ul` + `UButton` block di `AppLayout` |
 | Tab pengaturan | `UTabs` / `UNavigationMenu orientation="vertical"` |
 | Paginasi | `UPagination` (`v-model:page`, `:total`, `:items-per-page`) |
 | Cari cepat / command | `UCommandPalette` (`Cmd+K`) |

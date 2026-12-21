@@ -43,6 +43,17 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   dalam bulan.
 - Tombol Alokasikan menjadi dropdown auto-assign (isi yang kurang, salinan
   bulan lalu, pengeluaran bulan lalu, rata-rata 3 bulan, nolkan sisa/alokasi).
+- Istilah UI `Rekening` diganti `Akun` (`Kelola akun`, `Tambah akun`, `Daftar
+  akun`, tab bawah `Akun`, transfer antar akun, rekonsiliasi akun).
+- `Tambah akun` kini mengikuti alur akun manual (unlinked) YNAB: pilih
+  Tersambung (linked, belum tersedia) atau Manual (unlinked), isi nama, pilih
+  jenis akun dari 3 grup (Akun anggaran: Giro, Tabungan, Tunai, Kartu kredit,
+  Limit kredit; KPR dan utang: KPR, Kredit kendaraan, Kredit pendidikan, Kredit
+  pribadi, Utang medis, Utang lain; Akun pelacak: Aset, Kewajiban), lalu isi
+  saldo saat ini. Utang dimasukkan positif dan disimpan negatif; akun anggaran
+  otomatis on-budget, KPR/utang/pelacak di luar anggaran. Enum jenis akun di
+  backend/OpenAPI/kontrak diperluas dan migrasi `202601010018` memperbarui CHECK
+  `accounts.kind` tanpa menyentuh data.
 - Web mobile memakai bottom navigation tetap lima tab (Anggaran, Transaksi,
   Rekening, Impor, Pengaturan); sidebar gelap dan hamburger disembunyikan di
   bawah `lg`, topbar mobile menampilkan merek anggaran + cari, dan area konten

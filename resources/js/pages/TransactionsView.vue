@@ -12,6 +12,7 @@ import TransferModal from "@/components/transactions/TransferModal.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
+import { accountKindLabelKey } from "@/lib/accounts";
 import type { Transaction } from "@/lib/contracts/ledger";
 import { currentMonth, shortDate } from "@/lib/dates";
 import { icons } from "@/lib/icons";
@@ -145,15 +146,6 @@ const columns = computed<TransactionColumn[]>(() => {
   );
   return list;
 });
-
-const kindLabels = computed<Record<string, string>>(() => ({
-  checking: t("account.kindChecking"),
-  savings: t("account.kindSavings"),
-  cash: t("account.kindCash"),
-  credit_card: t("account.kindCreditCard"),
-  loan: t("account.kindLoan"),
-  tracking: t("account.kindTracking"),
-}));
 
 const filters = computed(() => ({
   account: accountFilter.value === ALL ? "" : accountFilter.value,
@@ -463,7 +455,8 @@ function categoryDisplay(transaction: Transaction): string {
 }
 
 function accountKindLabel(kind: string): string {
-  return kindLabels.value[kind] ?? kind;
+  const key = accountKindLabelKey(kind);
+  return key ? t(key) : kind;
 }
 
 function absoluteAmount(value: string): string {

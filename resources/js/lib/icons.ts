@@ -20,6 +20,8 @@ const registry = {
   empty: "i-material-symbols:inbox-outline-rounded",
   error: "i-material-symbols:error-outline-rounded",
   import: "i-material-symbols:upload-rounded",
+  link: "i-material-symbols:link-rounded",
+  unlink: "i-material-symbols:link-off-rounded",
   info: "i-material-symbols:info-outline-rounded",
   keyboard: "i-material-symbols:keyboard-outline-rounded",
   lock: "i-material-symbols:lock-outline",

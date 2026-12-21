@@ -47,7 +47,10 @@ func (s *Service) Create(
 	if err != nil {
 		return Account{}, err
 	}
-	onBudget := request.IsOnBudget == nil || *request.IsOnBudget
+	onBudget := defaultOnBudget(request.Kind)
+	if request.IsOnBudget != nil {
+		onBudget = *request.IsOnBudget
+	}
 	account := Account{
 		PublicID:       id,
 		BudgetID:       budgetID,

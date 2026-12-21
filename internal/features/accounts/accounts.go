@@ -14,16 +14,38 @@ const nameLengthMax = 80
 var datePattern = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$`)
 
 var kinds = map[string]struct{}{
-	"checking":    {},
-	"savings":     {},
-	"cash":        {},
-	"credit_card": {},
-	"loan":        {},
-	"tracking":    {},
+	"checking":       {},
+	"savings":        {},
+	"cash":           {},
+	"credit_card":    {},
+	"line_of_credit": {},
+	"mortgage":       {},
+	"auto_loan":      {},
+	"student_loan":   {},
+	"personal_loan":  {},
+	"medical_debt":   {},
+	"other_debt":     {},
+	"asset":          {},
+	"liability":      {},
+	"loan":           {},
+	"tracking":       {},
+}
+
+var budgetKinds = map[string]struct{}{
+	"checking":       {},
+	"savings":        {},
+	"cash":           {},
+	"credit_card":    {},
+	"line_of_credit": {},
 }
 
 func validKind(kind string) bool {
 	_, ok := kinds[kind]
+	return ok
+}
+
+func defaultOnBudget(kind string) bool {
+	_, ok := budgetKinds[kind]
 	return ok
 }
 

@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-assign, edit register double-click)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB, istilah akun)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,52 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P14 — akun manual (unlinked) dan istilah akun (2026-12-22)
+
+### Selesai
+
+- Istilah UI `Rekening` diganti `Akun`: tab bawah/sidebar `Akun`, `Kelola akun`,
+  judul `Akun`, `Tambah akun`, `Ubah akun`, `Tutup akun`, `Rekonsiliasi akun`,
+  `Pindah dana antar akun`, `Daftar akun`, pesan validasi, dan kolom/filter
+  transaksi. Kata rekening tersisa hanya untuk konteks mutasi bank.
+- `Tambah akun` membuka `AddAccountModal` tiga langkah mengikuti video YNAB:
+  pilih `Tersambung (linked)` (dinonaktifkan, badge `Belum tersedia`) atau
+  `Manual (unlinked)`; form `Nama akun` + tombol jenis + `Saldo akun saat ini`;
+  tombol jenis membuka daftar `Pilih jenis akun` berkelompok lalu kembali ke
+  form. Batal/Kembali/Simpan tersedia.
+- 13 jenis unlinked dalam tiga grup: **Akun anggaran** (Giro, Tabungan, Tunai,
+  Kartu kredit, Limit kredit), **KPR dan utang** (KPR, Kredit kendaraan, Kredit
+  pendidikan, Kredit pribadi, Utang medis, Utang lain), **Akun pelacak** (Aset
+  (mis. investasi), Kewajiban). Nilai lama `loan`/`tracking` dipertahankan agar
+  data lama tetap terbaca.
+- Jenis liabilitas (`credit_card`, `line_of_credit`, KPR/utang, kewajiban)
+  menerima saldo positif lalu menyimpannya negatif; akun anggaran otomatis
+  `is_on_budget=true`, KPR/utang/pelacak `false`. Backend memakai default yang
+  sama saat `is_on_budget` tidak dikirim.
+- Backend `kinds` diperluas di `accounts.go`, enum OpenAPI dan kontrak zod
+  diperbarui, label jenis dipusatkan di `resources/js/lib/accounts.ts` dan
+  dipakai `AccountsView`/`TransactionsView`/`AddAccountModal`. Tes
+  `TestCreateAcceptsYnabKindsAndBudgetDefaults` ditambahkan.
+- Migrasi `202601010018_expand_account_kinds.sql` (sealed) memperbarui CHECK
+  `accounts.kind` lewat `writable_schema` + `schema_version` tanpa membongkar
+  baris/foreign key; `db/schema.sql` dan sqlc digenerate ulang.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Modal `Tambah akun` langkah 1 | `Tersambung (linked)` + `Belum tersedia` + `Manual (unlinked)` tampil |
+| Langkah 2 form | label `Nama akun`, `Jenis akun apa yang ditambahkan?`, `Saldo akun saat ini`, Kembali/Batal/Simpan |
+| Langkah 3 daftar jenis | 3 grup, 13 tombol jenis: Giro, Tabungan, Tunai, Kartu kredit, Limit kredit, KPR, Kredit kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain, Aset (mis. investasi), Kewajiban |
+| Simpan `Tes KPR` jenis KPR saldo `4850` | modal tertutup; DB `kind=mortgage`, `opening_balance_minor=-485000`, `is_on_budget=0`; daftar menampilkan `KPR` dan `-Rp4.850`; baris tes dihapus kembali |
+| Istilah akun | sidebar `Kelola akun`, tab bawah `Akun`, tombol `Tambah akun`, judul `Akun`; `just verify` hijau |
+| Migrasi pada salinan DB | `202601010018_expand_account_kinds.sql` OK, `status` versi terbaru; migrasi live saat backend restart OK |
+
+Screenshot: `docs/screenshots/accounts-desktop.png`,
+`docs/screenshots/accounts-add-method.png`,
+`docs/screenshots/accounts-add-type.png`,
+`docs/screenshots/accounts-add-form.png`.
 
 ## P13 — tambah inline, target di panel, auto-assign, edit register double-click (2026-12-21)
 

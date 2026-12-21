@@ -3225,7 +3225,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [checking, savings, cash, credit_card, loan, tracking]
+          enum: [checking, savings, cash, credit_card, line_of_credit, mortgage, auto_loan, student_loan, personal_loan, medical_debt, other_debt, asset, liability, loan, tracking]
         opening_balance:
           $ref: "#/components/schemas/Money"
         balance:
@@ -3259,7 +3259,7 @@ components:
           maxLength: 80
         kind:
           type: string
-          enum: [checking, savings, cash, credit_card, loan, tracking]
+          enum: [checking, savings, cash, credit_card, line_of_credit, mortgage, auto_loan, student_loan, personal_loan, medical_debt, other_debt, asset, liability, loan, tracking]
         opening_balance:
           $ref: "#/components/schemas/Money"
         is_on_budget:
@@ -3276,7 +3276,7 @@ components:
           maxLength: 80
         kind:
           type: string
-          enum: [checking, savings, cash, credit_card, loan, tracking]
+          enum: [checking, savings, cash, credit_card, line_of_credit, mortgage, auto_loan, student_loan, personal_loan, medical_debt, other_debt, asset, liability, loan, tracking]
         opening_balance:
           $ref: "#/components/schemas/Money"
         is_on_budget:

@@ -4,42 +4,24 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { z } from "zod";
 
+import AddAccountModal from "@/components/accounts/AddAccountModal.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
+import { accountKindLabelKey } from "@/lib/accounts";
 import type { Account } from "@/lib/contracts/ledger";
 import { todayISO } from "@/lib/dates";
 import { icons } from "@/lib/icons";
 import { formatMinor, formatMoney, minorFromWire, minorToWire, parseAmountInput } from "@/lib/money";
 import { useBudgetsQuery } from "@/queries/budget";
-import {
-  useAccountsQuery,
-  useCreateAccountMutation,
-  useReconcileMutation,
-  useUpdateAccountMutation,
-} from "@/queries/ledger";
-
-interface KindOption {
-  label: string;
-  value: string;
-}
+import { useAccountsQuery, useReconcileMutation, useUpdateAccountMutation } from "@/queries/ledger";
 
 const router = useRouter();
 const toast = useToast();
 const budgets = useBudgetsQuery();
 const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
 const accounts = useAccountsQuery(budgetId);
-const createAccount = useCreateAccountMutation();
 const updateAccount = useUpdateAccountMutation();
 const reconcile = useReconcileMutation();
-
-const kindOptions = computed<KindOption[]>(() => [
-  { label: t("account.kindChecking"), value: "checking" },
-  { label: t("account.kindSavings"), value: "savings" },
-  { label: t("account.kindCash"), value: "cash" },
-  { label: t("account.kindCreditCard"), value: "credit_card" },
-  { label: t("account.kindLoan"), value: "loan" },
-  { label: t("account.kindTracking"), value: "tracking" },
-]);
 
 const groups = computed(() => [
   {
@@ -54,39 +36,10 @@ const groups = computed(() => [
   },
 ]);
 
-const addSchema = z.object({
-  name: z.string().min(1, t("account.nameRequired")),
-  kind: z.string().min(1),
-  opening_balance: z.string().min(1, t("account.openingRequired")),
-});
-
 const addOpen = ref(false);
-const addState = ref({ name: "", kind: "checking", opening_balance: "" });
 
 function openAdd(): void {
-  addState.value = { name: "", kind: "checking", opening_balance: "" };
   addOpen.value = true;
-}
-
-function submitAdd(): void {
-  const parsed = parseAmountInput(addState.value.opening_balance) ?? 0;
-  createAccount.mutate(
-    {
-      budgetId: budgetId.value,
-      body: {
-        name: addState.value.name,
-        kind: addState.value.kind,
-        opening_balance: minorToWire(parsed),
-        is_on_budget: true,
-      },
-    },
-    {
-      onSuccess: () => {
-        addOpen.value = false;
-        toast.add({ title: t("common.saved"), duration: 3000 });
-      },
-    },
-  );
 }
 
 const reconcileOpen = ref(false);
@@ -156,8 +109,9 @@ function submitClose(): void {
   );
 }
 
-function kindLabel(value: Account["kind"]): string {
-  return kindOptions.value.find((entry) => entry.value === value)?.label ?? value;
+function kindLabel(value: string): string {
+  const key = accountKindLabelKey(value);
+  return key ? t(key) : value;
 }
 
 function openRegister(account: Account): void {
@@ -237,32 +191,7 @@ function openRegister(account: Account): void {
       </UCard>
     </div>
 
-    <UModal v-model:open="addOpen" :title="t('account.add')" :dismissible="false">
-      <template #body>
-        <UForm :schema="addSchema" :state="addState" class="space-y-4" @submit="submitAdd">
-          <UFormField :label="t('common.name')" name="name" required>
-            <UInput v-model="addState.name" class="w-full" />
-          </UFormField>
-          <UFormField :label="t('account.kind')" name="kind">
-            <USelectMenu
-              v-model="addState.kind"
-              :items="kindOptions"
-              label-key="label"
-              value-key="value"
-              class="w-full" />
-          </UFormField>
-          <UFormField :label="t('account.opening')" name="opening_balance" required>
-            <UInput v-model="addState.opening_balance" inputmode="decimal" class="w-full text-right tabular-nums" />
-          </UFormField>
-        </UForm>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="addOpen = false" />
-          <UButton :label="t('common.save')" :loading="createAccount.isPending.value" @click="submitAdd" />
-        </div>
-      </template>
-    </UModal>
+    <AddAccountModal :open="addOpen" :budget-id="budgetId" @close="addOpen = false" @saved="addOpen = false" />
 
     <UModal v-model:open="reconcileOpen" :title="t('account.reconcileTitle')" :dismissible="false">
       <template #body>

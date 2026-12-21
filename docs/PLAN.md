@@ -158,9 +158,10 @@ budget_members     budget_id, user_id, role CHECK('owner','member'), created_at
                    PRIMARY KEY (budget_id, user_id)
 
 accounts           id, public_id, budget_id, name, kind CHECK('checking','savings','cash',
-                   'credit_card','loan','tracking'), opening_balance_minor,
-                   payment_category_id, is_on_budget, is_closed, sort_order,
-                   created_at, updated_at
+                   'credit_card','line_of_credit','mortgage','auto_loan','student_loan',
+                   'personal_loan','medical_debt','other_debt','asset','liability',
+                   'loan','tracking'), opening_balance_minor, payment_category_id,
+                   is_on_budget, is_closed, sort_order, created_at, updated_at
 category_groups    id, public_id, budget_id, name, sort_order, is_hidden
 categories         id, public_id, budget_id, group_id, name, sort_order, is_hidden,
                    is_deleted, created_at, updated_at

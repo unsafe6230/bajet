@@ -48,6 +48,32 @@ func TestCreateValidatesKindAndClosingNeedsZeroBalance(t *testing.T) {
 	}
 }
 
+func TestCreateAcceptsYnabKindsAndBudgetDefaults(t *testing.T) {
+	service, _ := newService()
+	ctx := context.Background()
+	cases := []struct {
+		kind     string
+		onBudget bool
+	}{
+		{"line_of_credit", true},
+		{"mortgage", false},
+		{"auto_loan", false},
+		{"asset", false},
+		{"liability", false},
+	}
+	for _, tc := range cases {
+		account, err := service.Create(ctx, 1, 1, CreateRequest{
+			Name: tc.kind, Kind: tc.kind, OpeningBalance: "1.00",
+		})
+		if err != nil {
+			t.Fatalf("create %s: %v", tc.kind, err)
+		}
+		if account.IsOnBudget != tc.onBudget {
+			t.Fatalf("%s on budget=%v, want %v", tc.kind, account.IsOnBudget, tc.onBudget)
+		}
+	}
+}
+
 func TestReconcileCreatesAdjustmentAndIsIdempotent(t *testing.T) {
 	service, repo := newService()
 	ctx := context.Background()
