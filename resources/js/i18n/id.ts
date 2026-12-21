@@ -87,6 +87,7 @@ const messages = {
   "transaction.title": "Transaksi",
   "transaction.add": "Tambah transaksi",
   "transaction.edit": "Ubah transaksi",
+  "transaction.editFull": "Ubah lengkap",
   "transaction.duplicate": "Duplikat",
   "transaction.delete": "Hapus transaksi",
   "transaction.deleted": "Transaksi dihapus.",

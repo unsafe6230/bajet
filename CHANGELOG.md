@@ -21,6 +21,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   ubah/duplikat/tandai cocok/hapus. Baris tersembunyi tampil redup dengan badge
   "Tersembunyi" dan bisa ditampilkan kembali.
 - Data `MonthGroup` API kini menyertakan `is_hidden`.
+- Register transaksi bisa mengubah tanggal, penerima, pos, rekening, catatan,
+  dan nominal langsung di sel (Enter/blur simpan, Esc batal); modal tinggal untuk
+  tambah transaksi dan ubah lengkap (split/transfer).
 
 ## [1.0.1] - 2026-12-13
 

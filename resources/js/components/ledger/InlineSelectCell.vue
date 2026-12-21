@@ -1,0 +1,80 @@
+<script setup lang="ts">
+import { ref } from "vue";
+
+interface Option {
+  label: string;
+  value: string;
+}
+
+const props = withDefaults(
+  defineProps<{
+    display: string;
+    value: string;
+    label: string;
+    items: Option[];
+    placeholder?: string;
+    disabled?: boolean;
+  }>(),
+  { placeholder: "", disabled: false },
+);
+const emit = defineEmits<{ save: [value: string] }>();
+
+const editing = ref(false);
+const open = ref(false);
+const draft = ref("");
+
+function start(): void {
+  if (props.disabled) {
+    return;
+  }
+  draft.value = props.value;
+  editing.value = true;
+  open.value = true;
+}
+
+function onSelect(value: string | null): void {
+  if (typeof value === "string") {
+    draft.value = value;
+  }
+}
+
+function onOpen(value: boolean): void {
+  open.value = value;
+  if (value || !editing.value) {
+    return;
+  }
+  editing.value = false;
+  if (draft.value !== "" && draft.value !== props.value) {
+    emit("save", draft.value);
+  }
+}
+</script>
+
+<template>
+  <USelectMenu
+    v-if="editing"
+    :model-value="draft"
+    :items="items"
+    :open="open"
+    label-key="label"
+    value-key="value"
+    search-input
+    size="xs"
+    class="w-full"
+    :aria-label="label"
+    @update:model-value="onSelect"
+    @update:open="onOpen" />
+  <span v-else-if="disabled || value === ''" class="text-muted block px-1 py-0.5 text-xs">
+    {{ display || placeholder }}
+  </span>
+  <UButton
+    v-else
+    color="neutral"
+    variant="ghost"
+    size="xs"
+    block
+    class="justify-start px-1 py-0.5 text-xs font-normal"
+    :label="display"
+    :aria-label="`${label}: ${display}`"
+    @click="start" />
+</template>

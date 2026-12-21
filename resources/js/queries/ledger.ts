@@ -117,6 +117,7 @@ export function useCreateTransactionMutation() {
 export interface UpdateTransactionVariables {
   budgetId: string;
   month: string;
+  monthAfter?: string;
   transactionId: string;
   body: Partial<TransactionBody>;
 }
@@ -132,7 +133,12 @@ export function useUpdateTransactionMutation() {
         { method: "PATCH", body: variables.body },
       ),
     onError: (cause) => toast.add({ title: errorMessage(cause), color: "error", duration: 5000 }),
-    onSuccess: (_data, variables) => invalidateTransactions(client, variables.budgetId, variables.month),
+    onSuccess: async (_data, variables) => {
+      await invalidateTransactions(client, variables.budgetId, variables.month);
+      if (variables.monthAfter && variables.monthAfter !== variables.month) {
+        await client.invalidateQueries({ queryKey: keys.month(variables.budgetId, variables.monthAfter) });
+      }
+    },
   });
 }
 

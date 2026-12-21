@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-21. Fase terakhir: **P11 (context menu anggaran & transaksi)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-21. Fase terakhir: **P12 (edit transaksi inline)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,31 @@ Tanggal: 2026-12-21. Fase terakhir: **P11 (context menu anggaran & transaksi)**.
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P12 — edit transaksi inline di sel register (2026-12-21)
+
+### Selesai
+
+- Komponen `InlineTextCell` dan `InlineSelectCell` dipakai di register
+  transaksi: tanggal (input date), penerima/pos/rekening (select search),
+  catatan, dan uang keluar/masuk/nominal (input desimal; tanda uang mengikuti
+  posisi keluar/masuk).
+- `Enter`/blur menyimpan perubahan, `Esc` membatalkan, nilai tidak berubah
+  tidak mengirim PATCH. Sel split (pos/nominal) dan transfer
+  (penerima/pos/rekening) read-only inline; tetap bisa lewat `Ubah lengkap`
+  (modal).
+- Perubahan tanggal ke bulan lain meng-invalidasi bulan lama dan bulan baru.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Ubah catatan baris pertama via sel, Enter | PATCH tersimpan, label sel berubah, lalu dikembalikan ke nilai semula |
+| Klik sel tanggal | `input[type=date]` muncul; Esc menutup tanpa perubahan |
+| Klik sel penerima | listbox `USelectMenu` terbuka; Esc menutup tanpa perubahan |
+| Console | 0 errors, 0 warnings |
+
+Screenshot: `docs/screenshots/transactions-inline.png`.
 
 ## P11 — context menu anggaran & transaksi (2026-12-21)
 

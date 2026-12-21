@@ -4,6 +4,8 @@ import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import InlineSelectCell from "@/components/ledger/InlineSelectCell.vue";
+import InlineTextCell from "@/components/ledger/InlineTextCell.vue";
 import TransactionModal from "@/components/transactions/TransactionModal.vue";
 import TransferModal from "@/components/transactions/TransferModal.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
@@ -12,9 +14,10 @@ import AppLayout from "@/layouts/AppLayout.vue";
 import type { Transaction } from "@/lib/contracts/ledger";
 import { currentMonth, shortDate } from "@/lib/dates";
 import { icons } from "@/lib/icons";
-import { formatMinor, formatMoney, minorFromWire } from "@/lib/money";
+import { formatAmountInput, formatMinor, formatMoney, minorFromWire, minorToWire, parseAmountInput } from "@/lib/money";
 import { useBudgetsQuery } from "@/queries/budget";
 import {
+  type TransactionBody,
   useAccountsQuery,
   useCategoriesQuery,
   useCreateTransactionMutation,
@@ -267,7 +270,7 @@ function stateLabel(state: Transaction["state"]): string {
 function rowMenu(transaction: Transaction): ContextMenuItem[][] {
   return [
     [
-      { label: t("common.edit"), icon: icons.edit, onSelect: () => openEdit(transaction) },
+      { label: t("transaction.editFull"), icon: icons.edit, onSelect: () => openEdit(transaction) },
       { label: t("transaction.duplicate"), icon: icons.copy, onSelect: () => duplicate(transaction) },
       ...(transaction.state === "reconciled"
         ? []
@@ -281,6 +284,84 @@ function rowMenu(transaction: Transaction): ContextMenuItem[][] {
     ],
     [{ label: t("common.delete"), icon: icons.delete, color: "error", onSelect: () => destroy(transaction) }],
   ];
+}
+
+const inlineAccountItems = computed(() =>
+  (accounts.data.value?.items ?? []).map((account) => ({ label: account.name, value: account.public_id })),
+);
+const inlineCategoryItems = computed(() =>
+  (categories.data.value?.items ?? []).map((category) => ({ label: category.name, value: category.public_id })),
+);
+const inlinePayeeItems = computed(() =>
+  (payees.data.value?.items ?? []).map((payee) => ({ label: payee.name, value: payee.public_id })),
+);
+
+function patchTransaction(transaction: Transaction, body: Partial<TransactionBody>, monthAfter?: string): void {
+  update.mutate({
+    budgetId: budgetId.value,
+    month: transaction.occurred_on.slice(0, 7),
+    monthAfter,
+    transactionId: transaction.public_id,
+    body,
+  });
+}
+
+function patchDate(transaction: Transaction, value: string): void {
+  if (value !== "" && value !== transaction.occurred_on) {
+    patchTransaction(transaction, { occurred_on: value }, value.slice(0, 7));
+  }
+}
+
+function patchPayee(transaction: Transaction, value: string): void {
+  if (value !== "" && value !== transaction.payee_public_id) {
+    patchTransaction(transaction, { payee_public_id: value });
+  }
+}
+
+function patchCategory(transaction: Transaction, value: string): void {
+  if (value !== "" && value !== transaction.category_public_id) {
+    patchTransaction(transaction, { category_public_id: value });
+  }
+}
+
+function patchAccount(transaction: Transaction, value: string): void {
+  if (value !== "" && value !== transaction.account_public_id) {
+    patchTransaction(transaction, { account_public_id: value });
+  }
+}
+
+function patchMemo(transaction: Transaction, value: string): void {
+  if (value !== transaction.memo) {
+    patchTransaction(transaction, { memo: value });
+  }
+}
+
+function amountInput(transaction: Transaction): string {
+  return formatAmountInput(Math.abs(minorFromWire(transaction.amount)));
+}
+
+function patchAmount(transaction: Transaction, value: string): void {
+  const parsed = parseAmountInput(value);
+  if (parsed === null || parsed === 0) {
+    return;
+  }
+  const absolute = Math.abs(parsed);
+  const signed = minorFromWire(transaction.amount) < 0 ? -absolute : absolute;
+  if (signed !== minorFromWire(transaction.amount)) {
+    patchTransaction(transaction, { amount: minorToWire(signed) });
+  }
+}
+
+function isTransfer(transaction: Transaction): boolean {
+  return transaction.transfer_group_id !== null;
+}
+
+function isSplit(transaction: Transaction): boolean {
+  return (transaction.splits?.length ?? 0) > 0;
+}
+
+function rowIsLabel(transaction: Transaction): string {
+  return `#${transaction.public_id}`;
 }
 
 const contextTransaction = ref<Transaction | null>(null);
