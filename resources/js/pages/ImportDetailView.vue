@@ -300,7 +300,7 @@ function statusLabel(status: string): string {
 }
 
 function back(): void {
-  void router.push(`/budgets/${budgetId.value}/import`);
+  void router.push(`/${budgetId.value}/import`);
 }
 </script>
 
@@ -488,7 +488,7 @@ function back(): void {
           </template>
           <template #duplicate-cell="{ row }">
             <UTooltip v-if="row.original.duplicate_of_transaction_id" :text="duplicateTooltip(row.original)">
-              <RouterLink :to="`/budgets/${budgetId}/transactions`">
+              <RouterLink :to="`/${budgetId}/transactions`">
                 <UBadge color="warning" variant="subtle" size="sm" :label="t('import.duplicate')" />
               </RouterLink>
             </UTooltip>

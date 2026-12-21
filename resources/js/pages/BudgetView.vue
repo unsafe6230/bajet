@@ -577,11 +577,11 @@ function moveSelection(delta: number): void {
 }
 
 function goMonth(delta: number): void {
-  void router.push(`/budgets/${budgetId.value}/budget/${shiftMonth(month.value, delta)}`);
+  void router.push(`/${budgetId.value}/budget/${shiftMonth(month.value, delta)}`);
 }
 
 function goToMonth(value: string): void {
-  void router.push(`/budgets/${budgetId.value}/budget/${value}`);
+  void router.push(`/${budgetId.value}/budget/${value}`);
 }
 
 function openActiveRowMenu(event: KeyboardEvent): void {
@@ -913,8 +913,8 @@ onUnmounted(() => {
 });
 
 useShortcuts({
-  search: () => router.push(`/budgets/${budgetId.value}/transactions`),
-  add: () => router.push(`/budgets/${budgetId.value}/transactions`),
+  search: () => router.push(`/${budgetId.value}/transactions`),
+  add: () => router.push(`/${budgetId.value}/transactions`),
   next: () => moveSelection(1),
   previous: () => moveSelection(-1),
   escape: () => {

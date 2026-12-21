@@ -15,7 +15,7 @@ const me = useMeQuery();
 const logout = useLogoutMutation();
 const budgets = useBudgetsQuery();
 const activeBudget = useActiveBudgetId(budgets);
-const settingsBase = computed(() => (activeBudget.value === "" ? "/" : `/budgets/${activeBudget.value}/settings`));
+const settingsBase = computed(() => (activeBudget.value === "" ? "/" : `/${activeBudget.value}/settings`));
 
 const displayName = computed(() => me.data.value?.user.display_name ?? "");
 const username = computed(() => me.data.value?.user.username ?? "");

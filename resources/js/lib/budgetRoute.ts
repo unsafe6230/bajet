@@ -13,5 +13,5 @@ export function useRouteBudgetId(): ComputedRef<string> {
 }
 
 export function budgetPath(budgetId: string, suffix: string): string {
-  return `/budgets/${budgetId}${suffix}`;
+  return `/${budgetId}${suffix}`;
 }

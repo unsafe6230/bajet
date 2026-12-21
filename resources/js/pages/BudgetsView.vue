@@ -75,7 +75,7 @@ function roleLabel(role: BudgetSummary["role"]): string {
 
 function openBudget(budget: BudgetSummary): void {
   setActiveBudget(budget.public_id);
-  void router.push(`/budgets/${budget.public_id}/budget/${currentMonth()}`);
+  void router.push(`/${budget.public_id}/budget/${currentMonth()}`);
 }
 
 function openCreate(): void {
@@ -100,7 +100,7 @@ async function submitCreate(): Promise<void> {
     setActiveBudget(created.public_id);
     createOpen.value = false;
     toast.add({ title: t("budgets.created"), duration: 3000 });
-    await router.push(`/budgets/${created.public_id}/budget/${currentMonth()}`);
+    await router.push(`/${created.public_id}/budget/${currentMonth()}`);
   } catch (cause) {
     createError.value = errorText(cause);
   }

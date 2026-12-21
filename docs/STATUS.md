@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P20 (daftar anggaran di root `/`)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P21 (hapus prefiks `/budgets/` dari path anggaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,24 @@ Tanggal: 2026-12-22. Fase terakhir: **P20 (daftar anggaran di root `/`)**. Rilis
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P21 — hapus prefiks `/budgets/` dari path anggaran (2026-12-22)
+
+### Selesai
+
+- Path anggaran menjadi `/:budgetId/budget/:month`, `/:budgetId/transactions`,
+  `/:budgetId/reflect`, `/:budgetId/accounts`, `/:budgetId/import`,
+  `/:budgetId/import/:id`, dan `/:budgetId/settings/:tab(...)`; tidak ada lagi
+  prefiks `/budgets/`. Semua pembangun tautan, selector anggaran, shortcut, dan
+  redirect rute lama memakai bentuk baru; daftar anggaran tetap di `/`.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Klik `Rumah Demo` di `/` | `/ycuqdnfkumsha4334ngqsp8l/budget/2026-12` |
+| Klik `Transaksi` | `/ycuqdnfkumsha4334ngqsp8l/transactions` |
+| Klik `Anggaran` | kembali ke `/ycuqdnfkumsha4334ngqsp8l/budget/2026-12`, data `Sewa` tampil; 0 error konsol |
 
 ## P20 — daftar anggaran di root `/` (2026-12-22)
 

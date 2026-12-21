@@ -20,12 +20,12 @@ const desktop = isDesktop();
 const budgetId = useRouteBudgetId();
 
 const tabItems = computed(() => [
-  { label: t("settings.members"), icon: icons.user, to: `/budgets/${budgetId.value}/settings/members` },
-  { label: t("settings.devices"), icon: icons.device, to: `/budgets/${budgetId.value}/settings/devices` },
-  { label: t("settings.attachments"), icon: icons.import, to: `/budgets/${budgetId.value}/settings/attachments` },
-  { label: t("settings.activity"), icon: icons.transactions, to: `/budgets/${budgetId.value}/settings/activity` },
-  { label: t("settings.backup"), icon: icons.backup, to: `/budgets/${budgetId.value}/settings/backup` },
-  { label: t("settings.preferences"), icon: icons.preferences, to: `/budgets/${budgetId.value}/settings/preferences` },
+  { label: t("settings.members"), icon: icons.user, to: `/${budgetId.value}/settings/members` },
+  { label: t("settings.devices"), icon: icons.device, to: `/${budgetId.value}/settings/devices` },
+  { label: t("settings.attachments"), icon: icons.import, to: `/${budgetId.value}/settings/attachments` },
+  { label: t("settings.activity"), icon: icons.transactions, to: `/${budgetId.value}/settings/activity` },
+  { label: t("settings.backup"), icon: icons.backup, to: `/${budgetId.value}/settings/backup` },
+  { label: t("settings.preferences"), icon: icons.preferences, to: `/${budgetId.value}/settings/preferences` },
 ]);
 
 const themeOptions = computed(() => [

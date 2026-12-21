@@ -28,7 +28,7 @@ const logout = useLogoutMutation();
 const toast = useToast();
 const budgetId = useRouteBudgetId();
 const activeBudget = useBudgetSummary(budgets, budgetId);
-const budgetBase = computed(() => (budgetId.value === "" ? "/" : `/budgets/${budgetId.value}`));
+const budgetBase = computed(() => (budgetId.value === "" ? "/" : `/${budgetId.value}`));
 const accounts = useAccountsQuery(budgetId);
 const undoTree = useUndoTreeQuery(budgetId);
 const undoStep = useUndoStepMutation();
@@ -75,7 +75,7 @@ function switchBudget(publicID: string): void {
     void router.push({ name: route.name, params: { ...route.params, budgetId: publicID }, query: route.query });
     return;
   }
-  void router.push(`/budgets/${publicID}/budget/${currentMonth()}`);
+  void router.push(`/${publicID}/budget/${currentMonth()}`);
 }
 
 const accountItems = computed(() => (accounts.data.value?.items ?? []).filter((account) => !account.is_closed));

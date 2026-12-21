@@ -11,7 +11,7 @@ export { currentMonth };
 
 function legacyBudgetPath(suffix: string): string {
   const id = activeBudgetId();
-  return id === "" ? "/" : `/budgets/${id}${suffix}`;
+  return id === "" ? "/" : `/${id}${suffix}`;
 }
 
 export const routes: RouteRecordRaw[] = [
@@ -23,32 +23,20 @@ export const routes: RouteRecordRaw[] = [
   { path: "/login", name: "login", component: () => import("@/pages/LoginView.vue") },
   { path: "/pair", name: "pair", component: () => import("@/pages/PairView.vue") },
   { path: "/setup", name: "setup", component: () => import("@/pages/SetupView.vue") },
+  { path: "/:budgetId/budget/:month", name: "budget", component: () => import("@/pages/BudgetView.vue"), props: true },
+  { path: "/:budgetId/transactions", name: "transactions", component: () => import("@/pages/TransactionsView.vue") },
+  { path: "/:budgetId/reflect", name: "reflect", component: () => import("@/pages/ReflectView.vue") },
+  { path: "/:budgetId/accounts", name: "accounts", component: () => import("@/pages/AccountsView.vue") },
+  { path: "/:budgetId/import", name: "import", component: () => import("@/pages/ImportView.vue") },
   {
-    path: "/budgets/:budgetId/budget/:month",
-    name: "budget",
-    component: () => import("@/pages/BudgetView.vue"),
-    props: true,
-  },
-  {
-    path: "/budgets/:budgetId/transactions",
-    name: "transactions",
-    component: () => import("@/pages/TransactionsView.vue"),
-  },
-  { path: "/budgets/:budgetId/reflect", name: "reflect", component: () => import("@/pages/ReflectView.vue") },
-  { path: "/budgets/:budgetId/accounts", name: "accounts", component: () => import("@/pages/AccountsView.vue") },
-  { path: "/budgets/:budgetId/import", name: "import", component: () => import("@/pages/ImportView.vue") },
-  {
-    path: "/budgets/:budgetId/import/:id",
+    path: "/:budgetId/import/:id",
     name: "import-detail",
     component: () => import("@/pages/ImportDetailView.vue"),
     props: true,
   },
+  { path: "/:budgetId/settings", redirect: (to) => `/${String(to.params.budgetId)}/settings/preferences` },
   {
-    path: "/budgets/:budgetId/settings",
-    redirect: (to) => `/budgets/${String(to.params.budgetId)}/settings/preferences`,
-  },
-  {
-    path: "/budgets/:budgetId/settings/:tab(members|devices|attachments|activity|backup|preferences)",
+    path: "/:budgetId/settings/:tab(members|devices|attachments|activity|backup|preferences)",
     name: "settings",
     component: () => import("@/pages/SettingsView.vue"),
     props: true,

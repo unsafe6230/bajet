@@ -176,7 +176,7 @@ function submitDelete(): void {
 }
 
 function open(item: ImportRecord): void {
-  void router.push(`/budgets/${budgetId.value}/import/${item.public_id}`);
+  void router.push(`/${budgetId.value}/import/${item.public_id}`);
 }
 
 function bankName(item: ImportRecord): string {

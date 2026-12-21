@@ -47,6 +47,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 - Daftar anggaran kini berada langsung di root `/` (tanpa redirect ke
   `/budgets`); rute `/budgets` lama dialihkan ke `/`.
 
+- Prefiks `/budgets/` dihapus dari path anggaran; path menjadi
+  `/:budgetId/budget/:month`, `/:budgetId/transactions`, dan seterusnya, dengan
+  daftar anggaran tetap di `/`.
+
 ### Diubah
 
 - Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap
