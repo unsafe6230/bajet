@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import type { BackupFile } from "@/lib/contracts/backup";
 import { icons } from "@/lib/icons";
@@ -80,6 +81,10 @@ function prune(): void {
   pruneBackups.mutate(keep.value);
 }
 
+function download(filename: string): void {
+  window.location.assign(downloadUrl(filename));
+}
+
 function confirmDelete(filename: string): void {
   confirmFilename.value = filename;
 }
@@ -150,37 +155,61 @@ function submitDelete(): void {
       </span>
     </div>
 
-    <UTable :data="backups" :columns="columns" :empty="t('settings.backupEmpty')" class="mt-4">
-      <template #filename-cell="{ row }">
-        <span class="text-highlighted block max-w-48 truncate sm:max-w-64">{{ row.original.filename }}</span>
-      </template>
-      <template #size_bytes-cell="{ row }">
-        <span>{{ formatBytes(row.original.size_bytes) }}</span>
-      </template>
-      <template #created_at-cell="{ row }">
-        <time :datetime="row.original.created_at">{{ dateLabel(row.original.created_at) }}</time>
-      </template>
-      <template #actions-cell="{ row }">
-        <div class="flex justify-end gap-1">
-          <UButton
-            size="xs"
-            color="neutral"
-            variant="ghost"
-            :icon="icons.down"
-            :aria-label="t('settings.backupDownload')"
-            tag="a"
-            :href="downloadUrl(row.original.filename)"
-            :download="row.original.filename" />
-          <UButton
-            size="xs"
-            color="error"
-            variant="ghost"
-            :icon="icons.delete"
-            :aria-label="t('settings.backupDelete')"
-            @click="confirmDelete(row.original.filename)" />
-        </div>
-      </template>
-    </UTable>
+    <div class="mt-4 hidden lg:block">
+      <UTable :data="backups" :columns="columns" :empty="t('settings.backupEmpty')">
+        <template #filename-cell="{ row }">
+          <span class="text-highlighted block max-w-48 truncate sm:max-w-64">{{ row.original.filename }}</span>
+        </template>
+        <template #size_bytes-cell="{ row }">
+          <span>{{ formatBytes(row.original.size_bytes) }}</span>
+        </template>
+        <template #created_at-cell="{ row }">
+          <time :datetime="row.original.created_at">{{ dateLabel(row.original.created_at) }}</time>
+        </template>
+        <template #actions-cell="{ row }">
+          <div class="flex justify-end gap-1">
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              :icon="icons.down"
+              :aria-label="t('settings.backupDownload')"
+              tag="a"
+              :href="downloadUrl(row.original.filename)"
+              :download="row.original.filename" />
+            <UButton
+              size="xs"
+              color="error"
+              variant="ghost"
+              :icon="icons.delete"
+              :aria-label="t('settings.backupDelete')"
+              @click="confirmDelete(row.original.filename)" />
+          </div>
+        </template>
+      </UTable>
+    </div>
+
+    <div class="mt-4 lg:hidden">
+      <UEmpty v-if="backups.length === 0" :title="t('settings.backupEmpty')" :icon="icons.empty" variant="naked" />
+      <div v-else class="divide-default border-default divide-y border-y">
+        <SwipeRow
+          v-for="backup in backups"
+          :key="backup.filename"
+          :leading-label="t('settings.backupDownload')"
+          :leading-icon="icons.down"
+          leading-color="primary"
+          :trailing-label="t('settings.backupDelete')"
+          :trailing-icon="icons.delete"
+          trailing-color="error"
+          @leading="download(backup.filename)"
+          @trailing="confirmDelete(backup.filename)">
+          <div class="space-y-0.5 px-4 py-3">
+            <p class="text-highlighted truncate text-sm font-medium">{{ backup.filename }}</p>
+            <p class="text-muted text-xs">{{ formatBytes(backup.size_bytes) }} · {{ dateLabel(backup.created_at) }}</p>
+          </div>
+        </SwipeRow>
+      </div>
+    </div>
 
     <div class="mt-4 flex flex-wrap items-end gap-2">
       <UFormField :label="t('settings.backupKeep')" class="w-48">

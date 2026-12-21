@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { t } from "@/i18n/id";
 import type { AuditEvent } from "@/lib/contracts/settings";
 import { relativeTime } from "@/lib/dates";
+import { icons } from "@/lib/icons";
 import { useAuditQuery } from "@/queries/ledger";
 
 interface Column {
@@ -77,7 +78,7 @@ function device(event: AuditEvent): string {
       </div>
     </template>
 
-    <div class="overflow-x-auto">
+    <div class="hidden overflow-x-auto lg:block">
       <UTable :data="audit.data.value?.items ?? []" :columns="columns" :empty="t('settings.activityEmpty')">
         <template #created_at-cell="{ row }">
           <time :datetime="row.original.created_at">{{ relativeTime(row.original.created_at) }}</time>
@@ -95,6 +96,26 @@ function device(event: AuditEvent): string {
           <span class="text-muted font-mono text-xs">{{ row.original.ip || t("common.emptyValue") }}</span>
         </template>
       </UTable>
+    </div>
+
+    <div class="lg:hidden">
+      <UEmpty
+        v-if="(audit.data.value?.items ?? []).length === 0"
+        :title="t('settings.activityEmpty')"
+        :icon="icons.empty"
+        variant="naked" />
+      <ul v-else class="divide-default divide-y">
+        <li v-for="event in audit.data.value?.items ?? []" :key="event.public_id" class="space-y-1 px-4 py-3">
+          <div class="flex items-start justify-between gap-3">
+            <UBadge color="neutral" variant="subtle" size="sm" :label="actionLabel(event.action)" />
+            <time class="text-muted shrink-0 text-xs" :datetime="event.created_at">
+              {{ relativeTime(event.created_at) }}
+            </time>
+          </div>
+          <p class="text-default truncate text-sm">{{ actor(event) }} · {{ device(event) }}</p>
+          <p class="text-muted font-mono text-xs">{{ event.ip || t("common.emptyValue") }}</p>
+        </li>
+      </ul>
     </div>
 
     <div v-if="total > 0" class="mt-4 flex justify-end">

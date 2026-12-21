@@ -8,6 +8,7 @@ import { z } from "zod";
 import AvailablePill from "@/components/budget/AvailablePill.vue";
 import CategoryPanel from "@/components/budget/CategoryPanel.vue";
 import InlineAmount from "@/components/budget/InlineAmount.vue";
+import SwipeRow from "@/components/SwipeRow.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
@@ -460,6 +461,13 @@ function setHidden(kind: "group" | "category", id: string, hidden: boolean): voi
       },
     });
   }
+}
+
+function toggleRowHidden(row: BudgetRow): void {
+  if (!row.category) {
+    return;
+  }
+  setHidden("category", row.category.id, !row.hidden);
 }
 
 function moveGroup(id: string, delta: number): void {
@@ -1330,46 +1338,68 @@ function selectChild(row: BudgetRow): void {
             <li
               v-for="row in group.children.filter((child) => !child.pendingGroupId)"
               :key="row.id"
-              class="flex items-start justify-between gap-3 px-3 py-3"
-              :class="row.category?.id === selectedId ? 'bajet-budget-row-selected' : ''">
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    size="sm"
-                    class="max-w-full justify-start px-0 font-medium"
-                    :label="row.name"
-                    @click="selectChild(row)" />
-                  <UBadge v-if="row.hidden" color="neutral" variant="subtle" size="sm" :label="t('budget.hidden')" />
-                </div>
-                <p
-                  v-if="row.category && categoryHint(row.category)"
-                  class="mt-0.5 text-xs"
-                  :class="minorFromWire(row.available) < 0 ? 'text-error font-medium' : 'text-muted'">
-                  {{ categoryHint(row.category) }}
-                </p>
-                <p class="text-muted mt-1 text-xs">
-                  {{ t("budget.columnAssigned") }}
-                  <span class="whitespace-nowrap tabular-nums">{{ formatMoney(row.assigned) }}</span>
-                  · {{ t("budget.columnActivity") }}
-                  <span class="whitespace-nowrap tabular-nums">{{ formatMoney(row.activity) }}</span>
-                </p>
-              </div>
+              :class="row.hidden ? 'opacity-60' : ''">
+              <SwipeRow
+                :leading-label="t('budget.detail')"
+                :leading-icon="icons.target"
+                leading-color="primary"
+                :trailing-label="row.hidden ? t('budget.unhide') : t('budget.hide')"
+                :trailing-icon="row.hidden ? icons.show : icons.hide"
+                trailing-color="warning"
+                :content-class="row.category?.id === selectedId ? 'bajet-budget-row-selected' : 'bg-default'"
+                @leading="selectChild(row)"
+                @trailing="toggleRowHidden(row)">
+                <div class="flex items-start justify-between gap-3 px-3 py-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <UButton
+                        color="neutral"
+                        variant="ghost"
+                        size="sm"
+                        class="max-w-full justify-start px-0 font-medium"
+                        :label="row.name"
+                        @click="selectChild(row)" />
+                      <UBadge
+                        v-if="row.hidden"
+                        color="neutral"
+                        variant="subtle"
+                        size="sm"
+                        :label="t('budget.hidden')" />
+                    </div>
+                    <p
+                      v-if="row.category && categoryHint(row.category)"
+                      class="mt-0.5 text-xs"
+                      :class="minorFromWire(row.available) < 0 ? 'text-error font-medium' : 'text-muted'">
+                      {{ categoryHint(row.category) }}
+                    </p>
+                    <p class="text-muted mt-1 text-xs">
+                      {{ t("budget.columnAssigned") }}
+                      <span class="whitespace-nowrap tabular-nums">{{ formatMoney(row.assigned) }}</span>
+                      · {{ t("budget.columnActivity") }}
+                      <span class="whitespace-nowrap tabular-nums">{{ formatMoney(row.activity) }}</span>
+                    </p>
+                  </div>
 
-              <div class="flex shrink-0 flex-col items-end gap-1">
-                <AvailablePill v-if="row.category" :value="row.available" :category="row.category" />
-                <span v-else class="text-base font-semibold tabular-nums">{{ formatMoney(row.available) }}</span>
-                <UBadge v-if="row.snoozed" color="warning" variant="subtle" size="sm" :label="t('budget.snoozed')" />
-                <UDropdownMenu :items="rowMenuFor(row)" :content="{ align: 'end' }">
-                  <UButton
-                    :icon="icons.more"
-                    color="neutral"
-                    variant="ghost"
-                    size="xs"
-                    :aria-label="t('budget.actionsFor', { name: row.name })" />
-                </UDropdownMenu>
-              </div>
+                  <div class="flex shrink-0 flex-col items-end gap-1">
+                    <AvailablePill v-if="row.category" :value="row.available" :category="row.category" />
+                    <span v-else class="text-base font-semibold tabular-nums">{{ formatMoney(row.available) }}</span>
+                    <UBadge
+                      v-if="row.snoozed"
+                      color="warning"
+                      variant="subtle"
+                      size="sm"
+                      :label="t('budget.snoozed')" />
+                    <UDropdownMenu :items="rowMenuFor(row)" :content="{ align: 'end' }">
+                      <UButton
+                        :icon="icons.more"
+                        color="neutral"
+                        variant="ghost"
+                        size="xs"
+                        :aria-label="t('budget.actionsFor', { name: row.name })" />
+                    </UDropdownMenu>
+                  </div>
+                </div>
+              </SwipeRow>
             </li>
             <li v-if="addingCategoryGroupId === group.id" class="flex items-center gap-2 px-3 py-2">
               <UInput

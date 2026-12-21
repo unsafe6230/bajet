@@ -3,6 +3,7 @@ import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 
+import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { ImportRecord } from "@/lib/contracts/imports";
@@ -198,60 +199,115 @@ function bankName(item: ImportRecord): string {
     </template>
 
     <div class="space-y-3 py-3">
-      <UTable
-        :data="imports.data.value?.items ?? []"
-        :columns="columns"
-        :loading="imports.isPending.value"
-        :empty="t('import.empty')">
-        <template #created_at-cell="{ row }">
-          <time :datetime="row.original.created_at">{{ shortDate(row.original.created_at.slice(0, 10)) }}</time>
-        </template>
-        <template #bank-cell="{ row }">
-          <span class="text-highlighted">{{ bankName(row.original) }}</span>
-        </template>
-        <template #account-cell="{ row }">
-          <span class="text-muted">{{ row.original.account_name ?? t("common.emptyValue") }}</span>
-        </template>
-        <template #row_count-cell="{ row }">
-          <span>{{ row.original.row_count }}</span>
-        </template>
-        <template #status-cell="{ row }">
-          <div class="flex items-center gap-2">
-            <UBadge
-              :color="importStatusColor(row.original.status)"
-              variant="subtle"
-              size="sm"
-              :label="importStatusLabel(row.original.status)" />
-            <UProgress v-if="row.original.status === 'parsing'" size="xs" class="w-16" />
-          </div>
-        </template>
-        <template #actions-cell="{ row }">
-          <div class="flex justify-end gap-1">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :icon="icons.next"
-              :label="t('import.open')"
-              @click="open(row.original)" />
-            <UButton
-              v-if="row.original.status === 'failed'"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :icon="icons.refresh"
-              :label="t('import.retry')"
-              @click="openRetry(row.original)" />
-            <UButton
-              color="error"
-              variant="ghost"
-              size="xs"
-              :icon="icons.delete"
-              :aria-label="t('common.delete')"
-              @click="openDelete(row.original)" />
-          </div>
-        </template>
-      </UTable>
+      <div class="hidden lg:block">
+        <UTable
+          :data="imports.data.value?.items ?? []"
+          :columns="columns"
+          :loading="imports.isPending.value"
+          :empty="t('import.empty')">
+          <template #created_at-cell="{ row }">
+            <time :datetime="row.original.created_at">{{ shortDate(row.original.created_at.slice(0, 10)) }}</time>
+          </template>
+          <template #bank-cell="{ row }">
+            <span class="text-highlighted">{{ bankName(row.original) }}</span>
+          </template>
+          <template #account-cell="{ row }">
+            <span class="text-muted">{{ row.original.account_name ?? t("common.emptyValue") }}</span>
+          </template>
+          <template #row_count-cell="{ row }">
+            <span>{{ row.original.row_count }}</span>
+          </template>
+          <template #status-cell="{ row }">
+            <div class="flex items-center gap-2">
+              <UBadge
+                :color="importStatusColor(row.original.status)"
+                variant="subtle"
+                size="sm"
+                :label="importStatusLabel(row.original.status)" />
+              <UProgress v-if="row.original.status === 'parsing'" size="xs" class="w-16" />
+            </div>
+          </template>
+          <template #actions-cell="{ row }">
+            <div class="flex justify-end gap-1">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :icon="icons.next"
+                :label="t('import.open')"
+                @click="open(row.original)" />
+              <UButton
+                v-if="row.original.status === 'failed'"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :icon="icons.refresh"
+                :label="t('import.retry')"
+                @click="openRetry(row.original)" />
+              <UButton
+                color="error"
+                variant="ghost"
+                size="xs"
+                :icon="icons.delete"
+                :aria-label="t('common.delete')"
+                @click="openDelete(row.original)" />
+            </div>
+          </template>
+        </UTable>
+      </div>
+
+      <div class="lg:hidden">
+        <UEmpty
+          v-if="(imports.data.value?.items ?? []).length === 0 && !imports.isPending.value"
+          :title="t('import.empty')"
+          :icon="icons.empty" />
+        <div v-else class="border-default divide-default divide-y border-y">
+          <SwipeRow
+            v-for="item in imports.data.value?.items ?? []"
+            :key="item.public_id"
+            :leading-label="t('import.open')"
+            :leading-icon="icons.next"
+            leading-color="primary"
+            :trailing-label="t('common.delete')"
+            :trailing-icon="icons.delete"
+            trailing-color="error"
+            @leading="open(item)"
+            @trailing="openDelete(item)">
+            <div class="space-y-1.5 px-4 py-3">
+              <div class="flex items-start justify-between gap-3">
+                <p class="text-highlighted min-w-0 truncate text-sm font-semibold">{{ bankName(item) }}</p>
+                <UBadge
+                  :color="importStatusColor(item.status)"
+                  variant="subtle"
+                  size="sm"
+                  :label="importStatusLabel(item.status)" />
+              </div>
+              <p class="text-muted text-xs">
+                {{ shortDate(item.created_at.slice(0, 10)) }} · {{ item.row_count }} {{ t("import.rows") }} ·
+                {{ item.account_name ?? t("common.emptyValue") }}
+              </p>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <UProgress v-if="item.status === 'parsing'" size="xs" class="w-20" />
+                <UButton
+                  v-if="item.status === 'failed'"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :icon="icons.refresh"
+                  :label="t('import.retry')"
+                  @click="openRetry(item)" />
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :icon="icons.next"
+                  :label="t('import.open')"
+                  @click="open(item)" />
+              </div>
+            </div>
+          </SwipeRow>
+        </div>
+      </div>
 
       <div class="flex items-center justify-between">
         <p class="text-muted text-sm">{{ imports.data.value?.page.total ?? 0 }} {{ t("import.count") }}</p>

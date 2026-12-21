@@ -2,6 +2,7 @@
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, onUnmounted, ref } from "vue";
 
+import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import type { Device, Pairing } from "@/lib/contracts/settings";
 import { relativeTime } from "@/lib/dates";
@@ -190,7 +191,7 @@ function cancel(pairing: Pairing): void {
       </div>
     </template>
 
-    <div class="overflow-x-auto">
+    <div class="hidden overflow-x-auto lg:block">
       <UTable
         :data="activeDevices"
         :columns="columns"
@@ -231,6 +232,44 @@ function cancel(pairing: Pairing): void {
           </div>
         </template>
       </UTable>
+    </div>
+
+    <div class="lg:hidden">
+      <UEmpty v-if="activeDevices.length === 0" :title="t('common.empty')" :icon="icons.empty" variant="naked" />
+      <ul v-else class="divide-default divide-y">
+        <li v-for="device in activeDevices" :key="device.public_id">
+          <SwipeRow
+            :leading-label="t('settings.rotate')"
+            :leading-icon="icons.refresh"
+            leading-color="neutral"
+            :trailing-label="t('settings.revoke')"
+            :trailing-icon="icons.delete"
+            trailing-color="error"
+            @leading="openRotate(device)"
+            @trailing="openRevoke(device)">
+            <div class="space-y-1.5 px-4 py-3">
+              <div class="flex items-start justify-between gap-3">
+                <p class="text-highlighted min-w-0 truncate text-sm font-semibold">
+                  {{ device.label || device.name }}
+                </p>
+                <UBadge color="neutral" variant="subtle" :label="platformLabel(device.platform)" />
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <UBadge
+                  v-for="scope in device.scopes"
+                  :key="scope"
+                  color="primary"
+                  variant="subtle"
+                  size="sm"
+                  :label="scopeLabel(scope)" />
+              </div>
+              <p class="text-muted text-xs">
+                {{ lastUsed(device.last_used_at) }}
+              </p>
+            </div>
+          </SwipeRow>
+        </li>
+      </ul>
     </div>
 
     <div v-if="(pairings.data.value?.items.length ?? 0) > 0" class="mt-4 space-y-2">

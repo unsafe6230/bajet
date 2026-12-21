@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import { icons } from "@/lib/icons";
 import { formatAmountInput, formatMoney, minorFromWire, parseAmountInput } from "@/lib/money";
@@ -99,45 +100,82 @@ function behaviorLabel(value: string): string {
       </div>
     </template>
 
-    <UTable :data="targetsQuery.data.value?.items ?? []" :columns="columns" :empty="t('common.empty')">
-      <template #category-cell="{ row }">
-        <span class="text-highlighted">{{ categoryName(row.original.category_id) }}</span>
-      </template>
-      <template #cadence-cell="{ row }">
-        <span class="text-muted text-xs">{{ cadenceLabel(row.original.cadence) }}</span>
-      </template>
-      <template #behavior-cell="{ row }">
-        <span class="text-muted text-xs">{{ behaviorLabel(row.original.behavior) }}</span>
-      </template>
-      <template #amount-cell="{ row }">
-        <span class="tabular-nums">{{ formatMoney(row.original.amount_minor) }}</span>
-      </template>
-      <template #actions-cell="{ row }">
-        <div class="flex justify-end gap-1">
-          <UButton
-            :icon="icons.edit"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            :aria-label="t('common.edit')"
-            @click="
-              openTarget(
-                row.original.category_id,
-                row.original.cadence,
-                row.original.behavior,
-                row.original.amount_minor,
-              )
-            " />
-          <UButton
-            :icon="icons.delete"
-            color="error"
-            variant="ghost"
-            size="xs"
-            :aria-label="t('settings.targetDelete')"
-            @click="removeTarget.mutate({ budgetId, categoryId: row.original.category_id })" />
-        </div>
-      </template>
-    </UTable>
+    <div class="hidden lg:block">
+      <UTable :data="targetsQuery.data.value?.items ?? []" :columns="columns" :empty="t('common.empty')">
+        <template #category-cell="{ row }">
+          <span class="text-highlighted">{{ categoryName(row.original.category_id) }}</span>
+        </template>
+        <template #cadence-cell="{ row }">
+          <span class="text-muted text-xs">{{ cadenceLabel(row.original.cadence) }}</span>
+        </template>
+        <template #behavior-cell="{ row }">
+          <span class="text-muted text-xs">{{ behaviorLabel(row.original.behavior) }}</span>
+        </template>
+        <template #amount-cell="{ row }">
+          <span class="tabular-nums">{{ formatMoney(row.original.amount_minor) }}</span>
+        </template>
+        <template #actions-cell="{ row }">
+          <div class="flex justify-end gap-1">
+            <UButton
+              :icon="icons.edit"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              :aria-label="t('common.edit')"
+              @click="
+                openTarget(
+                  row.original.category_id,
+                  row.original.cadence,
+                  row.original.behavior,
+                  row.original.amount_minor,
+                )
+              " />
+            <UButton
+              :icon="icons.delete"
+              color="error"
+              variant="ghost"
+              size="xs"
+              :aria-label="t('settings.targetDelete')"
+              @click="removeTarget.mutate({ budgetId, categoryId: row.original.category_id })" />
+          </div>
+        </template>
+      </UTable>
+    </div>
+    <div class="lg:hidden">
+      <UEmpty
+        v-if="(targetsQuery.data.value?.items ?? []).length === 0"
+        :title="t('common.empty')"
+        :icon="icons.empty"
+        variant="naked" />
+      <ul v-else class="divide-default divide-y">
+        <li v-for="target in targetsQuery.data.value?.items ?? []" :key="target.category_id">
+          <SwipeRow
+            :leading-label="t('common.edit')"
+            :leading-icon="icons.edit"
+            leading-color="neutral"
+            :trailing-label="t('common.delete')"
+            :trailing-icon="icons.delete"
+            trailing-color="error"
+            @leading="openTarget(target.category_id, target.cadence, target.behavior, target.amount_minor)"
+            @trailing="removeTarget.mutate({ budgetId, categoryId: target.category_id })">
+            <div class="space-y-1 px-4 py-3">
+              <div class="flex items-start justify-between gap-3">
+                <p class="text-highlighted min-w-0 truncate text-sm font-semibold">
+                  {{ categoryName(target.category_id) }}
+                </p>
+                <span class="shrink-0 text-sm font-semibold tabular-nums">
+                  {{ formatMoney(target.amount_minor) }}
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <UBadge color="neutral" variant="subtle" size="sm" :label="cadenceLabel(target.cadence)" />
+                <UBadge color="neutral" variant="subtle" size="sm" :label="behaviorLabel(target.behavior)" />
+              </div>
+            </div>
+          </SwipeRow>
+        </li>
+      </ul>
+    </div>
   </UCard>
 
   <UModal v-model:open="open" :title="t('settings.targets')" :dismissible="false">

@@ -43,6 +43,16 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   dalam bulan.
 - Tombol Alokasikan menjadi dropdown auto-assign (isi yang kurang, salinan
   bulan lalu, pengeluaran bulan lalu, rata-rata 3 bulan, nolkan sisa/alokasi).
+- Web mobile memakai bottom navigation tetap lima tab (Anggaran, Transaksi,
+  Rekening, Impor, Pengaturan); sidebar gelap dan hamburger disembunyikan di
+  bawah `lg`, topbar mobile menampilkan merek anggaran + cari, dan area konten
+  diberi ruang bawah `pb-20` agar baris terakhir tidak tertutup navigasi.
+- Semua tabel di web mobile berubah menjadi list kartu dengan komponen
+  `SwipeRow`: geser kanan/kiri membuka aksi baris (transaksi: cocok/batalkan &
+  hapus; pos anggaran: detail & sembunyikan/tampilkan; impor: buka/hapus dan
+  setujui/lewati; pengaturan: ubah/hapus, putar/cabut perangkat, unduh/hapus
+  cadangan, hapus lampiran). Tabel desktop tetap `UTable`; modal ubah transaksi
+  terbuka dengan tap kartu.
 - Register transaksi diedit dengan double-click sel: tanggal, penerima, pos,
   rekening, catatan, nominal, uang keluar/masuk (Enter/blur/select simpan, Esc
   batal); sel kosong tetap bisa diisi. Penerima bisa diketik nama baru (opsi

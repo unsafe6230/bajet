@@ -75,6 +75,21 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
   dalam `UCard` (`CategoryPanel`, `AccountsView`, `MembersSection`) memakai
   `variant="naked"`. Sumber komponen Nuxt UI dicatat di `docs/UI.md` termasuk
   `https://ui.nuxt.com/llms.txt`.
+- Web mobile memakai bottom navigation tetap lima tab (`Anggaran`, `Transaksi`,
+  `Rekening`, `Impor`, `Pengaturan`) di `AppLayout`: ikon + label, state aktif
+  `aria-current="page"`, safe-area bawah, konten `#body` diberi
+  `pb-20 lg:pb-0`. Sidebar gelap dan hamburger tidak tampil di bawah `lg`;
+  topbar mobile menampilkan merek anggaran + tombol cari, termasuk di
+  Pengaturan (UDashboardNavbar desktop `hidden lg:flex`).
+- Semua `UTable` di bawah `lg` diganti list kartu dengan komponen baru
+  `SwipeRow` (aksi kiri/kanan 112px, `touch-pan-y`, drag mouse/pointer, klik
+  setelah geser diredam, aksi menutup baris): `BudgetView` (kanan `Detail`, kiri
+  `Sembunyikan`/`Tampilkan`), `TransactionsView` (kanan `Cocok`/`Batalkan`,
+  kiri `Hapus`, tap kartu membuka modal ubah), `ImportView` (`Buka`/`Hapus`),
+  `ImportDetailView` (`Setujui`/`Lewati`), serta pengaturan
+  (`CategoriesSection`, `TargetsSection`, `DevicesSection`,
+  `AttachmentsSection`, `BackupSection`, `ActivitySection`). Tabel desktop
+  tetap `hidden lg:block`; tidak ada tabel terlihat di mobile.
 
 ### Bukti
 
@@ -94,6 +109,11 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
 | Simpan target tahunan 19/12/2026 | DB `cadence=yearly due_month=12 due_date=2026-12-19` |
 | Simpan target khusus 19/12/2026 + Ulangi 3 bulan | DB `cadence=custom due_date=2026-12-19 repeat_months=3 start_month=2026-12 end_month=NULL` |
 | Kembalikan target ke bulanan | DB `cadence=monthly due_day=NULL due_month=NULL due_date=NULL repeat_months=NULL start_month=NULL end_month=NULL` |
+| Bottom nav mobile 390×844 | 5 item tampil di `y=787..844`, klik tiap tab mengubah route + `aria-current`, `scrollWidth 390`; konten `padding-bottom 80px` |
+| Tabel mobile → list | `/transactions` tidak punya `<table>` terlihat; audit `/settings/{categories,targets,activity,devices,attachments,backup}` + `/import`: `visibleTables 0`, `bottomNav true`, tanpa overflow |
+| Swipe list transaksi | tarik kiri membuka `Hapus` (`translateX(-112px)`); tarik kanan membuka `Batalkan` (`translateX(112px)`); klik kartu `Kopi Kenangan` membuka modal `Ubah transaksi` |
+| Swipe list anggaran | tarik kiri `Listrik` → `Sembunyikan` menyembunyikan (badge `Tersembunyi`), lalu `Tampilkan` mengembalikan; DB `is_hidden=false` |
+| Swipe list pengaturan | `CategoriesSection` mobile menampilkan list kelompok/pos; `Ubah`/`Hapus` tersedia lewat geser; topbar mobile merek + cari tanpa hamburger |
 | Console | 0 errors |
 
 Screenshot: `docs/screenshots/budget-inline-add.png`,
@@ -103,7 +123,12 @@ Screenshot: `docs/screenshots/budget-inline-add.png`,
 `docs/screenshots/budget-target-custom.png`,
 `docs/screenshots/budget-assign-menu.png`,
 `docs/screenshots/transactions-inline.png`,
-`docs/screenshots/transactions-payee-new.png`.
+`docs/screenshots/transactions-payee-new.png`,
+`docs/screenshots/budget-mobile.png`,
+`docs/screenshots/budget-mobile-swipe.png`,
+`docs/screenshots/transactions-mobile.png`,
+`docs/screenshots/transactions-mobile-swipe.png`,
+`docs/screenshots/settings-mobile.png`.
 
 ## P12 — edit transaksi inline di sel register (2026-12-21)
 

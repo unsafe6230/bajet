@@ -3,6 +3,7 @@ import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, h, ref, resolveComponent, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { importRowListSchema, type ImportRow } from "@/lib/contracts/imports";
@@ -434,7 +435,7 @@ function back(): void {
         </UDropdownMenu>
       </div>
 
-      <div class="overflow-x-auto">
+      <div class="hidden overflow-x-auto lg:block">
         <UTable
           v-model:row-selection="selection"
           :get-row-id="getRowId"
@@ -522,7 +523,109 @@ function back(): void {
         </UTable>
       </div>
 
-      <div class="flex items-center justify-between">
+      <div class="lg:hidden">
+        <UEmpty
+          v-if="rows.length === 0 && !rowsQuery.isPending.value"
+          :title="t('import.rowsEmpty')"
+          :icon="icons.empty" />
+        <div v-else class="border-default divide-default divide-y border-y">
+          <SwipeRow
+            v-for="row in rows"
+            :key="row.line_no"
+            :leading-label="readOnly ? undefined : t('import.actionAccept')"
+            :leading-icon="icons.check"
+            leading-color="success"
+            :trailing-label="readOnly ? undefined : t('import.actionSkip')"
+            :trailing-icon="icons.close"
+            trailing-color="neutral"
+            :disabled="readOnly"
+            @leading="patchRows([row], 'accepted')"
+            @trailing="patchRows([row], 'skipped')">
+            <div class="space-y-2 px-4 py-3">
+              <div class="flex items-start gap-3">
+                <UCheckbox
+                  :model-value="isSelected(row)"
+                  :disabled="readOnly"
+                  :aria-label="t('import.selectRow')"
+                  @update:model-value="(value: boolean | 'indeterminate') => toggleRow(row, value === true)" />
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="text-highlighted truncate text-sm font-semibold">
+                        {{ row.payee || t("common.emptyValue") }}
+                      </p>
+                      <p class="text-muted truncate text-xs">{{ row.description }}</p>
+                    </div>
+                    <span
+                      class="shrink-0 text-sm font-semibold tabular-nums"
+                      :class="row.amount.startsWith('-') ? 'text-highlighted' : 'text-success'">
+                      {{ formatMoney(row.amount) }}
+                    </span>
+                  </div>
+                  <div class="text-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    <time :datetime="row.posted_at">{{ shortDate(row.posted_at) }}</time>
+                    <span v-if="row.balance_after" aria-hidden="true">·</span>
+                    <span v-if="row.balance_after" class="tabular-nums">{{ formatMoney(row.balance_after) }}</span>
+                    <UBadge
+                      :color="statusColor(row.status)"
+                      variant="subtle"
+                      size="sm"
+                      :label="statusLabel(row.status)" />
+                    <UTooltip v-if="row.duplicate_of_transaction_id" :text="duplicateTooltip(row)">
+                      <UBadge color="warning" variant="subtle" size="sm" :label="t('import.duplicate')" />
+                    </UTooltip>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-end justify-between gap-2 pl-7">
+                <div class="min-w-0 flex-1">
+                  <USelectMenu
+                    :model-value="row.category_id ?? NO_CATEGORY"
+                    :items="categoryOptions"
+                    label-key="label"
+                    value-key="value"
+                    search-input
+                    :disabled="readOnly"
+                    size="sm"
+                    class="w-full max-w-56"
+                    @update:model-value="(value: string) => setCategory(row, value)" />
+                  <p v-if="row.suggested_category_id && !row.category_id" class="text-muted mt-1 text-xs">
+                    {{ t("import.suggested") }}
+                  </p>
+                </div>
+                <div class="flex shrink-0 items-center gap-1">
+                  <UButton
+                    :icon="icons.check"
+                    color="success"
+                    variant="ghost"
+                    size="sm"
+                    :disabled="readOnly"
+                    :aria-label="t('import.rowAccepted')"
+                    @click="patchRows([row], 'accepted')" />
+                  <UButton
+                    :icon="icons.close"
+                    color="neutral"
+                    variant="ghost"
+                    size="sm"
+                    :disabled="readOnly"
+                    :aria-label="t('import.rowSkipped')"
+                    @click="patchRows([row], 'skipped')" />
+                  <UButton
+                    :icon="icons.undo"
+                    color="neutral"
+                    variant="ghost"
+                    size="sm"
+                    :disabled="readOnly"
+                    :aria-label="t('import.rowPending')"
+                    @click="patchRows([row], 'pending')" />
+                </div>
+              </div>
+            </div>
+          </SwipeRow>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between px-4">
         <p class="text-muted text-sm">{{ selectedLines.length }} {{ t("import.selected") }}</p>
         <UPagination v-model:page="page" :total="totalPages * 100" :items-per-page="100" />
       </div>

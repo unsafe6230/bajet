@@ -77,8 +77,22 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
 - **Register transaksi/rekening** punya header nama rekening + saldo, kolom
   `Uang keluar` dan `Uang masuk` terpisah di desktop (di mobile digabung jadi
   `Nominal`), ikon status cocok/belum/kunci yang bisa diklik, dan catatan.
-- **Mobile**: tabel anggaran berubah menjadi kartu per kelompok dengan pill Sisa
-  di kanan; kolom sekunder disembunyikan lewat breakpoint, bukan dihapus.
+- **Mobile**: navigasi web memakai **bottom navigation** tetap berisi lima tab
+  (`Anggaran`, `Transaksi`, `Rekening`, `Impor`, `Pengaturan`) dengan
+  `aria-current`, safe-area bawah, dan `#body` diberi `pb-20 lg:pb-0`; sidebar
+  gelap + hamburger disembunyikan di bawah `lg`, topbar mobile berisi merek
+  anggaran + cari. Semua tabel data berubah menjadi **list kartu** (`lg:hidden`)
+  dan tabel desktop memakai `hidden lg:block`. Setiap baris list memakai
+  `SwipeRow`: geser kanan membuka aksi kiri, geser kiri membuka aksi kanan
+  (lebar 112px, `touch-pan-y`, klik setelah geser diredam, klik aksi menutup
+  baris). Peta aksi: transaksi kanan = tandai/ batalkan cocok, kiri = `Hapus`,
+  tap kartu = ubah lengkap; pos anggaran kanan = `Detail` (buka panel), kiri =
+  `Sembunyikan`/`Tampilkan`; impor kanan = `Buka`, kiri = `Hapus`; detail impor
+  kanan = `Setujui`, kiri = `Lewati`; pengaturan kanan = `Ubah`, kiri = `Hapus`;
+  perangkat kanan = `Putar`, kiri = `Cabut`; lampiran kiri = `Hapus`; cadangan
+  kanan = `Unduh`, kiri = `Hapus`; aktivitas hanya list baca. Swipe tidak
+  menggantikan tombol menu baris, modal konfirmasi tetap dipakai untuk hapus
+  rekening/impor/lampiran/cadangan.
 - **Klik kanan baris anggaran** membuka popover edit di posisi kursor: `UInput`
   nama + `Sembunyikan/Tampilkan`, `Hapus`, `Batal`, `Simpan` (pola sama untuk
   kelompok dan pos). Tombol `Tambah kelompok` di header membuka input inline
@@ -128,6 +142,8 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Progres target | `UProgress` + label `terkumpul/butuh` |
 | Edit cepat baris anggaran (klik kanan) | popover absolut dengan `UInput` + `UButton` |
 | Menu klik kanan transaksi | `UContextMenu` |
+| List mobile dengan geser aksi | `SwipeRow` (`components/SwipeRow.vue`) |
+| Navigasi bottom mobile | `nav` tetap di `AppLayout` + `UButton` (5 tab) |
 | Edit transaksi inline | `InlineTextCell`, `InlineSelectCell` |
 | Pill sisa pos | `AvailablePill` (`components/budget/AvailablePill.vue`) |
 | Daftar rekening sidebar | `ul` + `UButton` block di `AppLayout` |

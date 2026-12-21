@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import type { Attachment } from "@/lib/contracts/imports";
 import { shortDate } from "@/lib/dates";
@@ -106,22 +107,52 @@ function fileSize(bytes: number): string {
       </div>
     </template>
 
-    <UTable
-      v-model:row-selection="selection"
-      :get-row-id="getRowId"
-      :data="items"
-      :columns="columns"
-      :empty="t('settings.attachmentsEmpty')">
-      <template #filename-cell="{ row }">
-        <span class="text-highlighted">{{ row.original.filename }}</span>
-      </template>
-      <template #byte_size-cell="{ row }">
-        <span>{{ fileSize(row.original.byte_size) }}</span>
-      </template>
-      <template #created_at-cell="{ row }">
-        <time :datetime="row.original.created_at">{{ shortDate(row.original.created_at.slice(0, 10)) }}</time>
-      </template>
-    </UTable>
+    <div class="hidden lg:block">
+      <UTable
+        v-model:row-selection="selection"
+        :get-row-id="getRowId"
+        :data="items"
+        :columns="columns"
+        :empty="t('settings.attachmentsEmpty')">
+        <template #filename-cell="{ row }">
+          <span class="text-highlighted">{{ row.original.filename }}</span>
+        </template>
+        <template #byte_size-cell="{ row }">
+          <span>{{ fileSize(row.original.byte_size) }}</span>
+        </template>
+        <template #created_at-cell="{ row }">
+          <time :datetime="row.original.created_at">{{ shortDate(row.original.created_at.slice(0, 10)) }}</time>
+        </template>
+      </UTable>
+    </div>
+
+    <div class="lg:hidden">
+      <UEmpty v-if="items.length === 0" :title="t('settings.attachmentsEmpty')" :icon="icons.empty" variant="naked" />
+      <ul v-else class="divide-default divide-y">
+        <li v-for="item in items" :key="item.public_id">
+          <SwipeRow
+            :trailing-label="t('common.delete')"
+            :trailing-icon="icons.delete"
+            trailing-color="error"
+            @trailing="openDelete([item.public_id], false)">
+            <div class="flex items-start gap-3 px-4 py-3">
+              <UCheckbox
+                :model-value="selection[item.public_id] === true"
+                :aria-label="t('settings.attachmentName')"
+                @update:model-value="
+                  (value: boolean | 'indeterminate') => (selection = { ...selection, [item.public_id]: value === true })
+                " />
+              <div class="min-w-0 flex-1">
+                <p class="text-highlighted truncate text-sm font-medium">{{ item.filename }}</p>
+                <p class="text-muted text-xs">
+                  {{ fileSize(item.byte_size) }} · {{ shortDate(item.created_at.slice(0, 10)) }}
+                </p>
+              </div>
+            </div>
+          </SwipeRow>
+        </li>
+      </ul>
+    </div>
 
     <div class="mt-4 flex items-center justify-between">
       <p class="text-muted text-sm">{{ t("settings.attachmentsTotal") }} · {{ fileSize(allSize) }}</p>

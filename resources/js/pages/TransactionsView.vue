@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { ContextMenuItem } from "@nuxt/ui";
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import InlineSelectCell from "@/components/ledger/InlineSelectCell.vue";
 import InlineTextCell from "@/components/ledger/InlineTextCell.vue";
+import SwipeRow from "@/components/SwipeRow.vue";
 import TransactionModal from "@/components/transactions/TransactionModal.vue";
 import TransferModal from "@/components/transactions/TransferModal.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
@@ -43,6 +44,22 @@ const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
 const accounts = useAccountsQuery(budgetId);
 const categories = useCategoriesQuery(budgetId);
 const payees = usePayeesQuery(budgetId);
+
+const isWide = ref(true);
+const wideQuery = window.matchMedia("(min-width: 1024px)");
+
+function syncWide(): void {
+  isWide.value = wideQuery.matches;
+}
+
+onMounted(() => {
+  syncWide();
+  wideQuery.addEventListener("change", syncWide);
+});
+
+onUnmounted(() => {
+  wideQuery.removeEventListener("change", syncWide);
+});
 
 const ALL = "__all";
 
@@ -542,7 +559,7 @@ useShortcuts({
           class="w-40" />
       </div>
 
-      <UContextMenu :items="contextMenuItems" :ui="{ content: 'w-52' }">
+      <UContextMenu v-if="isWide" :items="contextMenuItems" :ui="{ content: 'w-52' }">
         <div
           class="border-default bg-default overflow-x-auto border-y"
           @contextmenu.capture="captureTransactionContext">
@@ -685,7 +702,79 @@ useShortcuts({
         </div>
       </UContextMenu>
 
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div v-else class="border-default divide-default divide-y border-y">
+        <UEmpty
+          v-if="items.length === 0 && !transactions.isPending.value"
+          :title="t('transaction.none')"
+          :icon="icons.empty" />
+        <SwipeRow
+          v-for="transaction in items"
+          :key="transaction.public_id"
+          :leading-label="
+            transaction.state === 'reconciled'
+              ? undefined
+              : transaction.state === 'uncleared'
+                ? t('transaction.actionClear')
+                : t('transaction.actionUnclear')
+          "
+          :leading-icon="transaction.state === 'reconciled' ? undefined : stateIcon(transaction.state)"
+          :leading-color="transaction.state === 'uncleared' ? 'success' : 'neutral'"
+          :trailing-label="t('common.delete')"
+          :trailing-icon="icons.delete"
+          trailing-color="error"
+          @leading="toggleCleared(transaction)"
+          @trailing="destroy(transaction)">
+          <div class="flex items-start gap-2 px-4 py-3">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              block
+              class="h-auto min-w-0 flex-1 flex-col items-stretch justify-start gap-0 p-0 text-left whitespace-normal"
+              @click="openEdit(transaction)">
+              <div class="flex w-full items-baseline justify-between gap-3">
+                <span class="text-highlighted min-w-0 truncate text-sm font-semibold">
+                  {{ payeeDisplay(transaction) }}
+                </span>
+                <span
+                  class="shrink-0 text-sm font-semibold tabular-nums"
+                  :class="isOutflow(transaction) ? 'text-highlighted' : 'text-success'">
+                  {{ formatMoney(transaction.amount) }}
+                </span>
+              </div>
+              <div class="text-muted mt-1 flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                <span class="shrink-0">{{ shortDate(transaction.occurred_on) }}</span>
+                <span aria-hidden="true">·</span>
+                <span class="truncate">{{ categoryDisplay(transaction) }}</span>
+                <span aria-hidden="true">·</span>
+                <span class="truncate">{{ accountName(transaction) }}</span>
+              </div>
+              <p v-if="transaction.memo" class="text-muted mt-0.5 w-full truncate text-xs">
+                {{ transaction.memo }}
+              </p>
+            </UButton>
+            <div class="flex shrink-0 items-center gap-1">
+              <UButton
+                :icon="stateIcon(transaction.state)"
+                :aria-label="stateToggleLabel(transaction)"
+                color="neutral"
+                :variant="transaction.state === 'uncleared' ? 'ghost' : 'soft'"
+                :disabled="transaction.state === 'reconciled'"
+                size="sm"
+                @click="toggleCleared(transaction)" />
+              <UDropdownMenu :items="rowMenu(transaction)" :content="{ align: 'end' }">
+                <UButton
+                  :icon="icons.more"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="t('common.actions')" />
+              </UDropdownMenu>
+            </div>
+          </div>
+        </SwipeRow>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <p class="text-muted text-sm">
           {{ t("transaction.page", { page: pageInfo?.page ?? 1 }) }} · {{ pageInfo?.total ?? 0 }}
         </p>

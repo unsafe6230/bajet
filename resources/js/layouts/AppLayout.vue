@@ -52,6 +52,29 @@ const navItems = computed(() => [
   { label: t("nav.import"), icon: icons.import, to: "/import", active: route.path.startsWith("/import") },
 ]);
 
+const mobileNavItems = computed(() => [
+  {
+    label: t("nav.budget"),
+    icon: icons.budget,
+    to: `/budget/${currentMonth()}`,
+    active: route.path.startsWith("/budget"),
+  },
+  {
+    label: t("nav.transactions"),
+    icon: icons.transactions,
+    to: "/transactions",
+    active: route.path === "/transactions",
+  },
+  { label: t("nav.accounts"), icon: icons.accounts, to: "/accounts", active: route.path === "/accounts" },
+  { label: t("nav.import"), icon: icons.import, to: "/import", active: route.path.startsWith("/import") },
+  {
+    label: t("nav.settings"),
+    icon: icons.settings,
+    to: "/settings/categories",
+    active: route.path.startsWith("/settings"),
+  },
+]);
+
 const userMenu = computed(() => [
   [
     { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
@@ -166,9 +189,11 @@ useShortcuts({ palette: openPalette, search: openPalette });
       </template>
     </UDashboardSidebar>
 
-    <UDashboardPanel id="main" :ui="{ body: 'flex flex-col flex-1 min-h-0 overflow-y-auto gap-0 p-0 sm:p-0' }">
+    <UDashboardPanel
+      id="main"
+      :ui="{ body: 'flex flex-col flex-1 min-h-0 overflow-y-auto gap-0 p-0 pb-20 sm:p-0 sm:pb-20 lg:pb-0' }">
       <template #header>
-        <UDashboardNavbar v-if="!hideNavbar" :title="title ?? budgetName">
+        <UDashboardNavbar v-if="!hideNavbar" :title="title ?? budgetName" class="hidden lg:flex">
           <template #right>
             <UButton
               :icon="icons.search"
@@ -178,9 +203,11 @@ useShortcuts({ palette: openPalette, search: openPalette });
               @click="openPalette" />
           </template>
         </UDashboardNavbar>
-        <div v-else class="border-default flex items-center justify-between gap-2 border-b px-4 py-2 lg:hidden">
-          <UDashboardSidebarToggle />
-          <span class="text-highlighted min-w-0 truncate text-sm font-semibold">{{ title ?? budgetName }}</span>
+        <div class="border-default flex items-center justify-between gap-2 border-b px-4 py-2.5 lg:hidden">
+          <div class="flex min-w-0 items-center gap-2">
+            <BrandMark :size="24" class="text-primary shrink-0" />
+            <span class="text-highlighted min-w-0 truncate text-sm font-semibold">{{ budgetName }}</span>
+          </div>
           <UButton
             :icon="icons.search"
             color="neutral"
@@ -194,6 +221,26 @@ useShortcuts({ palette: openPalette, search: openPalette });
         <slot />
       </template>
     </UDashboardPanel>
+
+    <nav
+      class="border-default bg-default fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
+      :aria-label="t('nav.mobile')">
+      <div class="grid grid-cols-5">
+        <UButton
+          v-for="item in mobileNavItems"
+          :key="item.to"
+          color="neutral"
+          :variant="item.active ? 'soft' : 'ghost'"
+          block
+          class="h-14 flex-col gap-0.5 rounded-none px-1 py-1 text-[11px] font-medium"
+          :class="item.active ? 'text-primary' : 'text-muted'"
+          :aria-current="item.active ? 'page' : undefined"
+          @click="router.push(item.to)">
+          <UIcon :name="item.icon" class="size-5" />
+          <span class="max-w-full truncate">{{ item.label }}</span>
+        </UButton>
+      </div>
+    </nav>
 
     <UModal v-model:open="paletteOpen" :ui="{ content: 'sm:max-w-lg' }">
       <template #content>

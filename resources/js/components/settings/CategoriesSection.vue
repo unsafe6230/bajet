@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import SwipeRow from "@/components/SwipeRow.vue";
 import { t } from "@/i18n/id";
 import type { Category, CategoryGroup } from "@/lib/contracts/ledger";
 import { icons } from "@/lib/icons";
@@ -147,47 +148,85 @@ function groupName(groupId: string): string {
         </div>
       </template>
 
-      <UTable :data="groups" :columns="columns" :empty="t('common.empty')">
-        <template #name-cell="{ row }">
-          <span class="text-highlighted">{{ row.original.name }}</span>
-        </template>
-        <template #order-cell="{ row }">
-          <div class="flex gap-1">
-            <UButton
-              :icon="icons.up"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="t('settings.orderUp')"
-              @click="moveGroup(row.index, -1)" />
-            <UButton
-              :icon="icons.down"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="t('settings.orderDown')"
-              @click="moveGroup(row.index, 1)" />
-          </div>
-        </template>
-        <template #actions-cell="{ row }">
-          <div class="flex justify-end gap-1">
-            <UButton
-              :icon="icons.edit"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="t('common.edit')"
-              @click="openGroup(row.original)" />
-            <UButton
-              :icon="icons.delete"
-              color="error"
-              variant="ghost"
-              size="xs"
-              :aria-label="t('common.delete')"
-              @click="removeGroup.mutate({ budgetId, groupId: row.original.public_id })" />
-          </div>
-        </template>
-      </UTable>
+      <div class="hidden lg:block">
+        <UTable :data="groups" :columns="columns" :empty="t('common.empty')">
+          <template #name-cell="{ row }">
+            <span class="text-highlighted">{{ row.original.name }}</span>
+          </template>
+          <template #order-cell="{ row }">
+            <div class="flex gap-1">
+              <UButton
+                :icon="icons.up"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('settings.orderUp')"
+                @click="moveGroup(row.index, -1)" />
+              <UButton
+                :icon="icons.down"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('settings.orderDown')"
+                @click="moveGroup(row.index, 1)" />
+            </div>
+          </template>
+          <template #actions-cell="{ row }">
+            <div class="flex justify-end gap-1">
+              <UButton
+                :icon="icons.edit"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('common.edit')"
+                @click="openGroup(row.original)" />
+              <UButton
+                :icon="icons.delete"
+                color="error"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('common.delete')"
+                @click="removeGroup.mutate({ budgetId, groupId: row.original.public_id })" />
+            </div>
+          </template>
+        </UTable>
+      </div>
+      <div class="lg:hidden">
+        <UEmpty v-if="groups.length === 0" :title="t('common.empty')" :icon="icons.empty" variant="naked" />
+        <ul v-else class="divide-default divide-y">
+          <li v-for="(group, index) in groups" :key="group.public_id">
+            <SwipeRow
+              :leading-label="t('common.edit')"
+              :leading-icon="icons.edit"
+              leading-color="neutral"
+              :trailing-label="t('common.delete')"
+              :trailing-icon="icons.delete"
+              trailing-color="error"
+              @leading="openGroup(group)"
+              @trailing="removeGroup.mutate({ budgetId, groupId: group.public_id })">
+              <div class="flex items-center justify-between gap-3 px-4 py-3">
+                <span class="text-highlighted min-w-0 truncate text-sm font-medium">{{ group.name }}</span>
+                <div class="flex shrink-0 gap-1">
+                  <UButton
+                    :icon="icons.up"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="t('settings.orderUp')"
+                    @click="moveGroup(index, -1)" />
+                  <UButton
+                    :icon="icons.down"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="t('settings.orderDown')"
+                    @click="moveGroup(index, 1)" />
+                </div>
+              </div>
+            </SwipeRow>
+          </li>
+        </ul>
+      </div>
     </UCard>
 
     <UCard>
@@ -198,50 +237,91 @@ function groupName(groupId: string): string {
         </div>
       </template>
 
-      <UTable :data="categories" :columns="categoryColumns" :empty="t('common.empty')">
-        <template #name-cell="{ row }">
-          <span class="text-default">{{ row.original.name }}</span>
-        </template>
-        <template #group-cell="{ row }">
-          <span class="text-muted text-xs">{{ groupName(row.original.group_public_id) }}</span>
-        </template>
-        <template #order-cell="{ row }">
-          <div class="flex gap-1">
-            <UButton
-              :icon="icons.up"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="t('settings.orderUp')"
-              @click="moveCategory(row.original, -1)" />
-            <UButton
-              :icon="icons.down"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="t('settings.orderDown')"
-              @click="moveCategory(row.original, 1)" />
-          </div>
-        </template>
-        <template #actions-cell="{ row }">
-          <div class="flex justify-end gap-1">
-            <UButton
-              :icon="icons.edit"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="t('common.edit')"
-              @click="openCategory(row.original)" />
-            <UButton
-              :icon="icons.delete"
-              color="error"
-              variant="ghost"
-              size="xs"
-              :aria-label="t('common.delete')"
-              @click="removeCategory.mutate({ budgetId, categoryId: row.original.public_id })" />
-          </div>
-        </template>
-      </UTable>
+      <div class="hidden lg:block">
+        <UTable :data="categories" :columns="categoryColumns" :empty="t('common.empty')">
+          <template #name-cell="{ row }">
+            <span class="text-default">{{ row.original.name }}</span>
+          </template>
+          <template #group-cell="{ row }">
+            <span class="text-muted text-xs">{{ groupName(row.original.group_public_id) }}</span>
+          </template>
+          <template #order-cell="{ row }">
+            <div class="flex gap-1">
+              <UButton
+                :icon="icons.up"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('settings.orderUp')"
+                @click="moveCategory(row.original, -1)" />
+              <UButton
+                :icon="icons.down"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('settings.orderDown')"
+                @click="moveCategory(row.original, 1)" />
+            </div>
+          </template>
+          <template #actions-cell="{ row }">
+            <div class="flex justify-end gap-1">
+              <UButton
+                :icon="icons.edit"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('common.edit')"
+                @click="openCategory(row.original)" />
+              <UButton
+                :icon="icons.delete"
+                color="error"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('common.delete')"
+                @click="removeCategory.mutate({ budgetId, categoryId: row.original.public_id })" />
+            </div>
+          </template>
+        </UTable>
+      </div>
+      <div class="lg:hidden">
+        <UEmpty v-if="categories.length === 0" :title="t('common.empty')" :icon="icons.empty" variant="naked" />
+        <ul v-else class="divide-default divide-y">
+          <li v-for="item in categories" :key="item.public_id">
+            <SwipeRow
+              :leading-label="t('common.edit')"
+              :leading-icon="icons.edit"
+              leading-color="neutral"
+              :trailing-label="t('common.delete')"
+              :trailing-icon="icons.delete"
+              trailing-color="error"
+              @leading="openCategory(item)"
+              @trailing="removeCategory.mutate({ budgetId, categoryId: item.public_id })">
+              <div class="flex items-center justify-between gap-3 px-4 py-3">
+                <div class="min-w-0">
+                  <p class="text-default truncate text-sm font-medium">{{ item.name }}</p>
+                  <p class="text-muted truncate text-xs">{{ groupName(item.group_public_id) }}</p>
+                </div>
+                <div class="flex shrink-0 gap-1">
+                  <UButton
+                    :icon="icons.up"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="t('settings.orderUp')"
+                    @click="moveCategory(item, -1)" />
+                  <UButton
+                    :icon="icons.down"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="t('settings.orderDown')"
+                    @click="moveCategory(item, 1)" />
+                </div>
+              </div>
+            </SwipeRow>
+          </li>
+        </ul>
+      </div>
     </UCard>
 
     <UModal v-model:open="groupOpen" :title="t('settings.groupName')" :dismissible="false">
