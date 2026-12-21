@@ -23,6 +23,7 @@ import {
   useCreateTransactionMutation,
   useDeleteTransactionMutation,
   usePayeesQuery,
+  usePayeeMutation,
   useTransactionsQuery,
   useUpdateTransactionMutation,
 } from "@/queries/ledger";
@@ -149,6 +150,7 @@ const transactions = useTransactionsQuery(budgetId, filters);
 const create = useCreateTransactionMutation();
 const update = useUpdateTransactionMutation();
 const remove = useDeleteTransactionMutation();
+const createPayee = usePayeeMutation();
 
 const modalOpen = ref(false);
 const transferOpen = ref(false);
@@ -315,6 +317,19 @@ function patchDate(transaction: Transaction, value: string): void {
 function patchPayee(transaction: Transaction, value: string): void {
   if (value !== "" && value !== transaction.payee_public_id) {
     patchTransaction(transaction, { payee_public_id: value });
+  }
+}
+
+async function createInlinePayee(transaction: Transaction, name: string): Promise<void> {
+  const trimmed = name.trim();
+  if (trimmed === "") {
+    return;
+  }
+  try {
+    const payee = await createPayee.mutateAsync({ budgetId: budgetId.value, name: trimmed });
+    patchTransaction(transaction, { payee_public_id: payee.public_id });
+  } catch {
+    toast.add({ title: t("common.error"), color: "error", duration: 5000 });
   }
 }
 
@@ -557,8 +572,10 @@ useShortcuts({
                 :items="inlinePayeeItems"
                 :placeholder="t('transaction.payeePlaceholder')"
                 :disabled="isTransfer(row.original)"
+                :create-item="!isTransfer(row.original)"
                 double-click
-                @save="(value: string) => patchPayee(row.original, value)" />
+                @save="(value: string) => patchPayee(row.original, value)"
+                @create="(name: string) => createInlinePayee(row.original, name)" />
             </template>
 
             <template #category-cell="{ row }">

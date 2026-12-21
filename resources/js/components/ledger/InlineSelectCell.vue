@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+import { t } from "@/i18n/id";
+
 interface Option {
   label: string;
   value: string;
@@ -15,10 +17,11 @@ const props = withDefaults(
     placeholder?: string;
     disabled?: boolean;
     doubleClick?: boolean;
+    createItem?: boolean;
   }>(),
-  { placeholder: "", disabled: false, doubleClick: false },
+  { placeholder: "", disabled: false, doubleClick: false, createItem: false },
 );
-const emit = defineEmits<{ save: [value: string] }>();
+const emit = defineEmits<{ save: [value: string]; create: [name: string] }>();
 
 const editing = ref(false);
 const open = ref(false);
@@ -43,6 +46,13 @@ function onDblclick(): void {
   if (props.doubleClick) {
     start();
   }
+}
+
+function onCreate(name: string): void {
+  editing.value = false;
+  open.value = false;
+  draft.value = name;
+  emit("create", name);
 }
 
 function onSelect(value: string | null): void {
@@ -75,8 +85,14 @@ function onOpen(value: boolean): void {
     size="xs"
     class="w-full"
     :aria-label="label"
+    :create-item="createItem"
     @update:model-value="onSelect"
-    @update:open="onOpen" />
+    @update:open="onOpen"
+    @create="onCreate">
+    <template v-if="createItem" #create-item-label="{ item }">
+      {{ t("common.createOption", { value: item }) }}
+    </template>
+  </USelectMenu>
   <span v-else-if="disabled" class="text-muted block px-1 py-0.5 text-xs">
     {{ display || placeholder }}
   </span>

@@ -22,6 +22,7 @@ const messages = {
   "common.select": "Pilih",
   "common.none": "Tidak ada",
   "common.emptyValue": "—",
+  "common.createOption": 'Tambah "{value}"',
   "common.total": "Total",
   "common.date": "Tanggal",
   "common.amount": "Nominal",
