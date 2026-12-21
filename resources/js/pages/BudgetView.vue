@@ -1050,7 +1050,7 @@ function selectChild(row: BudgetRow): void {
 <template>
   <AppLayout :title="t('nav.budget')" hide-navbar>
     <template #toolbar>
-      <header class="bajet-page-header px-3 py-2 sm:px-4">
+      <header class="bajet-page-header px-4 py-3 sm:px-5">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex flex-wrap items-center gap-2">
             <UFieldGroup>
@@ -1099,7 +1099,7 @@ function selectChild(row: BudgetRow): void {
           </div>
         </div>
 
-        <div class="mt-2 flex flex-wrap items-center gap-2">
+        <div class="mt-3 flex flex-wrap items-center gap-2">
           <UTabs
             :items="filters"
             :model-value="filter"
@@ -1145,7 +1145,7 @@ function selectChild(row: BudgetRow): void {
       </header>
     </template>
 
-    <div class="grid gap-3 px-2 py-2 sm:px-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div class="grid gap-4 py-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div
         v-if="isWide"
         class="min-w-0 overflow-x-auto"
@@ -1330,7 +1330,7 @@ function selectChild(row: BudgetRow): void {
             <li
               v-for="row in group.children.filter((child) => !child.pendingGroupId)"
               :key="row.id"
-              class="flex items-start justify-between gap-3 px-3 py-2"
+              class="flex items-start justify-between gap-3 px-3 py-3"
               :class="row.category?.id === selectedId ? 'bajet-budget-row-selected' : ''">
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">

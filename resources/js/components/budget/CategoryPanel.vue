@@ -308,7 +308,7 @@ function recentLabel(entry: Transaction): string {
 </script>
 
 <template>
-  <UCard class="overflow-hidden" :ui="{ body: 'p-0', header: 'px-3 py-2', footer: 'px-3 py-2' }">
+  <UCard class="overflow-hidden" :ui="{ body: 'p-0', header: 'px-4 py-3', footer: 'px-4 py-3' }">
     <template #header>
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
@@ -319,7 +319,7 @@ function recentLabel(entry: Transaction): string {
       </div>
     </template>
 
-    <div class="space-y-3 p-3">
+    <div class="space-y-4 p-4">
       <div class="space-y-1">
         <div class="flex items-center justify-between gap-3">
           <span class="text-muted text-xs font-medium">{{ t("budget.columnAvailable") }}</span>
@@ -331,13 +331,13 @@ function recentLabel(entry: Transaction): string {
       </div>
 
       <dl class="divide-default divide-y text-sm">
-        <div class="flex items-center justify-between gap-3 py-2">
+        <div class="flex items-center justify-between gap-3 py-2.5">
           <dt class="text-muted">{{ t("budget.carry") }}</dt>
           <dd class="text-right tabular-nums" :class="carry < 0 ? 'text-error' : 'text-default'">
             {{ formatMinor(carry) }}
           </dd>
         </div>
-        <div class="flex items-center justify-between gap-3 py-2">
+        <div class="flex items-center justify-between gap-3 py-2.5">
           <dt class="text-muted">{{ t("budget.columnAssigned") }}</dt>
           <dd class="min-w-0">
             <InlineAmount
@@ -346,7 +346,7 @@ function recentLabel(entry: Transaction): string {
               @save="(minor: number) => emit('assign', minor)" />
           </dd>
         </div>
-        <div class="flex items-center justify-between gap-3 py-2">
+        <div class="flex items-center justify-between gap-3 py-2.5">
           <dt class="text-muted">{{ t("budget.columnActivity") }}</dt>
           <dd class="text-right tabular-nums" :class="activity < 0 ? 'text-default' : 'text-success'">
             {{ formatMinor(activity) }}
@@ -514,14 +514,14 @@ function recentLabel(entry: Transaction): string {
     </div>
 
     <template #footer>
-      <h3 class="text-muted mb-2 text-xs font-medium">{{ t("budget.recent") }}</h3>
+      <h3 class="text-muted mb-3 text-xs font-medium">{{ t("budget.recent") }}</h3>
       <UEmpty
         v-if="transactions.length === 0"
         :title="t('budget.recentEmpty')"
         :icon="icons.empty"
         size="sm"
         variant="naked" />
-      <ul v-else class="space-y-2">
+      <ul v-else class="space-y-2.5">
         <li v-for="entry in transactions" :key="entry.public_id" class="flex justify-between gap-3 text-sm">
           <span class="text-muted truncate">{{ shortDate(entry.occurred_on) }} · {{ recentLabel(entry) }}</span>
           <span class="shrink-0 text-right tabular-nums">{{ formatMoney(entry.amount) }}</span>

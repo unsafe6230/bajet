@@ -19,9 +19,16 @@ navbar/toolbar (termasuk `#toolbar` milik halaman seperti header anggaran) dan
 `#body` untuk konten halaman (`overflow-y-auto`). Header, toolbar, sidebar, dan
 panel tetap diam; hanya area konten di bawah header yang di-scroll. Jangan
 menaruh konten halaman di slot default karena tidak ikut bisa di-scroll.
-Padding utama dibuat rapat seperti register: `px-2 py-2 sm:px-3` untuk area
-konten, `px-3 py-2 sm:px-4` untuk header halaman, dan sel tabel `px-2 py-1.5`;
-jangan memakai `p-4 sm:p-6` di pembungkus halaman.
+Area konten utama dibuat full-bleed seperti YNAB: slot `#body`
+`UDashboardPanel` wajib memakai `p-0 sm:p-0` (default `sm:p-6` harus dikalahkan
+responsifnya), dan pembungkus halaman tidak memakai padding samping (cukup
+`py-2`). Tabel/kartu konten menempel ke tepi sidebar dan tepi kanan viewport;
+header halaman tetap `px-3 py-2 sm:px-4`. Padding hanya di dalam komponen: sel
+tabel `px-2 py-1.5`, panel detail `p-3`; jangan memakai `p-4 sm:p-6` atau
+`px-*` di pembungkus halaman. Ruang napas ditempatkan di bagian selain tepi
+konten: header halaman `px-4 py-3 sm:px-5`, bar filter `px-4 py-3`, panel kanan
+`p-4` dengan header/footer `px-4 py-3`, item rekening sidebar `px-2.5 py-2`, dan
+kartu mobile `px-3 py-3`.
 
 ## 1. Prinsip
 

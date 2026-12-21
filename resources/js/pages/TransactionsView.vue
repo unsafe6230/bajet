@@ -484,7 +484,7 @@ useShortcuts({
 <template>
   <AppLayout :title="t('transaction.title')" hide-navbar>
     <template #toolbar>
-      <header class="bajet-page-header px-3 py-2 sm:px-4">
+      <header class="bajet-page-header px-4 py-3 sm:px-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <h1 class="text-highlighted truncate text-xl font-semibold">
@@ -509,8 +509,8 @@ useShortcuts({
       </header>
     </template>
 
-    <div class="space-y-3 px-2 py-2 sm:px-3">
-      <div class="flex flex-wrap items-center gap-2">
+    <div class="space-y-0 py-0">
+      <div class="flex flex-wrap items-center gap-2.5 px-4 py-3">
         <UInput
           ref="searchInput"
           v-model="search"
@@ -544,7 +544,7 @@ useShortcuts({
 
       <UContextMenu :items="contextMenuItems" :ui="{ content: 'w-52' }">
         <div
-          class="border-default bg-default overflow-x-auto rounded-xl border"
+          class="border-default bg-default overflow-x-auto border-y"
           @contextmenu.capture="captureTransactionContext">
           <UTable
             :data="items"

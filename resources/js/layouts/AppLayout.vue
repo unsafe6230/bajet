@@ -92,7 +92,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
 
 <template>
   <UDashboardGroup>
-    <UDashboardSidebar collapsible :toggle="false" class="app-sidebar" :ui="{ body: 'gap-4' }">
+    <UDashboardSidebar collapsible :toggle="false" class="app-sidebar" :ui="{ body: 'gap-5 py-3' }">
       <template #header="{ collapsed }">
         <span class="text-highlighted flex min-w-0 items-center gap-2 text-sm font-semibold">
           <BrandMark :size="30" class="text-primary shrink-0" />
@@ -106,19 +106,19 @@ useShortcuts({ palette: openPalette, search: openPalette });
       <template #default>
         <UNavigationMenu :items="navItems" orientation="vertical" :collapsed="false" tooltip />
 
-        <div class="mt-1 space-y-1.5">
+        <div class="mt-2 space-y-2">
           <div class="flex items-center justify-between gap-2 px-2">
             <span class="sidebar-heading">{{ t("nav.accountsSection") }}</span>
             <span class="sidebar-total text-xs" :title="t('nav.budgetTotal')">{{ budgetTotal }}</span>
           </div>
 
-          <ul class="space-y-0.5">
+          <ul class="space-y-1">
             <li v-for="account in accountItems" :key="account.public_id">
               <UButton
                 color="neutral"
                 variant="ghost"
                 block
-                class="sidebar-account justify-between gap-2 px-2 py-1.5"
+                class="sidebar-account justify-between gap-2 px-2.5 py-2"
                 :class="{ 'sidebar-account-active': isActiveAccount(account.public_id) }"
                 :aria-label="t('account.openRegister', { name: account.name })"
                 @click="openAccount(account.public_id)">
@@ -137,7 +137,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
             variant="ghost"
             block
             size="xs"
-            class="justify-start px-2"
+            class="justify-start px-2.5"
             :icon="icons.accounts"
             :label="t('nav.manageAccounts')"
             @click="router.push('/accounts')" />
@@ -166,7 +166,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
       </template>
     </UDashboardSidebar>
 
-    <UDashboardPanel id="main" :ui="{ body: 'flex flex-col flex-1 min-h-0 overflow-y-auto gap-0 p-0' }">
+    <UDashboardPanel id="main" :ui="{ body: 'flex flex-col flex-1 min-h-0 overflow-y-auto gap-0 p-0 sm:p-0' }">
       <template #header>
         <UDashboardNavbar v-if="!hideNavbar" :title="title ?? budgetName">
           <template #right>

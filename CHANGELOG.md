@@ -23,9 +23,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 - Data `MonthGroup` API kini menyertakan `is_hidden`.
 - Halaman bisa di-scroll kembali tanpa menggeser header: header halaman pindah
   ke slot `#toolbar` `AppLayout`, konten ke slot `#body` `UDashboardPanel`
-  (`overflow-y-auto`); sidebar, header, dan toolbar tetap diam. Padding utama
-  dirapatkan ala register YNAB (`px-2 py-2 sm:px-3`, header `px-3 py-2 sm:px-4`,
-  sel tabel `px-2 py-1.5`, panel `p-3`).
+  (`overflow-y-auto`); sidebar, header, dan toolbar tetap diam.
+- Konten dibuat full-bleed seperti register YNAB: `#body` panel memakai
+  `p-0 sm:p-0` (menghapus sisa default `sm:p-6`), pembungkus halaman tanpa
+  padding samping sehingga tabel/kartu menempel ke sidebar dan tepi kanan;
+  padding hanya di dalam sel (`px-2 py-1.5`). Ruang napas ditambahkan di
+  bagian lain: header halaman `px-4 py-3 sm:px-5`, filter transaksi `px-4 py-3`,
+  panel kanan `p-4` dengan header/footer `px-4 py-3`, sidebar lebih lega, dan
+  kartu mobile `px-3 py-3`.
 - Tambah kelompok dan pos langsung inline (input di header dan baris bawah
   kelompok) tanpa modal; kelompok kosong tetap tampil agar bisa diisi.
 - Atur target pindah dari modal ke panel detail pos dengan form berbeda per

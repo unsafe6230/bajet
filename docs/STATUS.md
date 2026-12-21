@@ -54,10 +54,22 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
   `UDashboardPanel`; header halaman (anggaran/transaksi/rekening/impor) pindah
   ke slot `#toolbar`, sehingga header + sidebar tetap diam dan hanya area konten
   yang di-scroll (body `overflow-y-auto`, bukan slot default).
-- Padding dirapatkan mendekati register YNAB: pembungkus konten `px-2 py-2
-  sm:px-3` (sebelumnya `p-4 sm:p-6`), header halaman `px-3 py-2 sm:px-4`, sel
-  tabel `px-2 py-1.5`, panel detail `p-3` dan header/footer `px-3 py-2`, kartu
-  mobile `px-3 py-2`.
+- Padding luar dihapus agar konten full-bleed seperti register YNAB: slot
+  `#body` `UDashboardPanel` memakai `p-0 sm:p-0` (mengalahkan default `sm:p-6`
+  yang sebelumnya diam-diam menyisakan 24px kiri/kanan), pembungkus halaman
+  Budget/Transactions/Accounts/Import/ImportDetail/Settings hanya `py-2` tanpa
+  `px-*`, dan sel/panel tetap nyaman: sel tabel `px-2 py-1.5`, panel detail
+  `p-3`, header halaman `px-3 py-2 sm:px-4`.
+- Bukti Playwright 1440×900: `tableLeft 216 = sidebarRight 216` dan
+  `panelRight 1440` di anggaran; transaksi `wrapper 216..1440`; body utama tetap
+  satu-satunya area scroll (`overflow-y-auto`).
+- Ruang napas ditambahkan di luar tepi konten: header halaman `px-4 py-3
+  sm:px-5` (sebelumnya `px-3 py-2 sm:px-4`), toolbar filter transaksi `px-4
+  py-3`, panel kanan `p-4` + header/footer `px-4 py-3` + baris `py-2.5`,
+  sidebar `gap-5 py-3` dan akun `px-2.5 py-2`, kartu mobile `px-3 py-3`; tabel
+  tetap full-bleed (`tableLeft 216 = sidebarRight 216`, `wrapperRight 1440`).
+  Mobile 390×844: `scrollWidth 390` tidak melebar; screenshot budget-desktop,
+  budget-target, transactions-desktop, budget-mobile diperbarui.
 - Tidak ada `UCard` di dalam `UCard`; kartu-dalam-kartu visual dihapus: section
   target di `CategoryPanel` kini `USeparator` + section polos, dan `UEmpty` di
   dalam `UCard` (`CategoryPanel`, `AccountsView`, `MembersSection`) memakai
