@@ -23,9 +23,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 - Data `MonthGroup` API kini menyertakan `is_hidden`.
 - Tambah kelompok dan pos langsung inline (input di header dan baris bawah
   kelompok) tanpa modal; kelompok kosong tetap tampil agar bisa diisi.
-- Atur target pindah dari modal ke panel detail pos (jadwal, nominal, tanggal
-  jatuh tempo 1–31, perilaku) dan API `MonthTarget` kini mengembalikan
-  `due_day`.
+- Atur target pindah dari modal ke panel detail pos dengan form berbeda per
+  jadwal seperti video: tab `UTabs` 4 pilihan (mingguan, bulanan, tahunan,
+  khusus; `by_date` lama tidak tampil); mingguan pilih hari, bulanan pilih hari
+  terakhir/tanggal, tahunan pilih tanggal via `UInputDate`, khusus pilih tanggal
+  + `USwitch` Ulangi + `UInputNumber` interval bulan. API `MonthTarget` kini
+  mengembalikan `due_day`, `due_month`, `due_date`, `repeat_months`,
+  `start_month`, `end_month`; target mingguan menghitung jumlah hari tertentu
+  dalam bulan.
 - Tombol Alokasikan menjadi dropdown auto-assign (isi yang kurang, salinan
   bulan lalu, pengeluaran bulan lalu, rata-rata 3 bulan, nolkan sisa/alokasi).
 - Register transaksi diedit dengan double-click sel: tanggal, penerima, pos,

@@ -24,13 +24,19 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
   fokus otomatis ke input. Modal tambah kelompok/pos dihapus. Kelompok kosong
   tetap tampil di filter `Semua` agar bisa langsung diisi pos.
 - `CategoryPanel`: form Atur target pindah dari modal ke panel kanan (desktop)
-  dan slideover (mobile): Jadwal, Nominal target, Tanggal jatuh tempo (1–31 atau
-  tanpa tanggal), dan Saat ganti bulan, dengan tombol `Simpan target`/`Batal`.
-  Menu baris `Atur target` memilih pos lalu langsung membuka form.
-- Backend/API: `MonthTarget` menyertakan `due_day` (nullable) di
-  `month.go`, `dto.go`, `api/openapi.yaml`, kontrak zod, dan tipe mobile.
-  `useTargetMutation` mengirim `due_day` dan meng-invalidasi seluruh query
-  `["budget", budgetId]` supaya panel langsung memakai angka baru.
+  dan slideover (mobile), dengan field berbeda per jadwal seperti video:
+  tab `UTabs` empat pilihan (mingguan, bulanan, tahunan, khusus; `by_date`
+  lama tidak tampil); mingguan pilih hari Senin–Minggu via `USelect`, bulanan
+  pilih hari terakhir/tanggal 1–31 via `USelect`, tahunan pilih tanggal via
+  `UInputDate`, khusus pilih tanggal `UInputDate` + `USwitch` Ulangi +
+  `UInputNumber` interval bulan; perilaku memakai `USelect`. Menu baris `Atur
+  target` memilih pos lalu langsung membuka form.
+- Backend/API: `MonthTarget` menyertakan `due_day`, `due_month`, `due_date`,
+  `repeat_months`, `start_month`, `end_month` di `month.go`, `dto.go`,
+  `api/openapi.yaml`, kontrak zod, dan tipe mobile. `useTargetMutation` mengirim
+  semua field itu dan meng-invalidasi seluruh query `["budget", budgetId]`.
+  Target mingguan menghitung jumlah hari tertentu dalam bulan bila `due_day`
+  1–7.
 - Tombol `Alokasikan` menjadi dropdown Auto-Assign: `Isi yang kurang`, `Sama
   seperti bulan lalu`, `Seperti pengeluaran bulan lalu`, `Rata-rata
   dialokasikan`, `Rata-rata terpakai` (3 bulan sebelumnya), `Nolkan sisa`, dan
@@ -44,6 +50,11 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
   transfer tetap read-only inline. Penerima bisa dipilih dari daftar atau
   diketik nama baru (opsi `Tambah "..."`/Enter membuat penerima lalu langsung
   memakainya di transaksi).
+- Tidak ada `UCard` di dalam `UCard`; kartu-dalam-kartu visual dihapus: section
+  target di `CategoryPanel` kini `USeparator` + section polos, dan `UEmpty` di
+  dalam `UCard` (`CategoryPanel`, `AccountsView`, `MembersSection`) memakai
+  `variant="naked"`. Sumber komponen Nuxt UI dicatat di `docs/UI.md` termasuk
+  `https://ui.nuxt.com/llms.txt`.
 
 ### Bukti
 
@@ -58,10 +69,19 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
 | Double-click uang keluar `Rp110.000` → `111000` | label berubah `Rp111.000`, dikembalikan |
 | Double-click pos `Hiburan` → pilih `Makan di luar` | tersimpan, lalu dikembalikan ke `Hiburan` |
 | Double-click penerima → ketik `Warung Tes Inline` → Enter | penerima baru dibuat dan transaksi memakai `Warung Tes Inline`; lalu dikembalikan ke `Kopi Kenangan` dan data tes dihapus |
+| Form target per tab | 4 tab tampil; field berubah: mingguan `Setiap hari`, bulanan `Tanggal jatuh tempo`, tahunan `UInputDate`, khusus `Jatuh tempo` + `Ulangi` + input interval |
+| Simpan target mingguan Kamis | DB `cadence=weekly due_day=4` |
+| Simpan target tahunan 19/12/2026 | DB `cadence=yearly due_month=12 due_date=2026-12-19` |
+| Simpan target khusus 19/12/2026 + Ulangi 3 bulan | DB `cadence=custom due_date=2026-12-19 repeat_months=3 start_month=2026-12 end_month=NULL` |
+| Kembalikan target ke bulanan | DB `cadence=monthly due_day=NULL due_month=NULL due_date=NULL repeat_months=NULL start_month=NULL end_month=NULL` |
 | Console | 0 errors |
 
 Screenshot: `docs/screenshots/budget-inline-add.png`,
-`docs/screenshots/budget-target.png`, `docs/screenshots/budget-assign-menu.png`,
+`docs/screenshots/budget-target.png`,
+`docs/screenshots/budget-target-weekly.png`,
+`docs/screenshots/budget-target-yearly.png`,
+`docs/screenshots/budget-target-custom.png`,
+`docs/screenshots/budget-assign-menu.png`,
 `docs/screenshots/transactions-inline.png`,
 `docs/screenshots/transactions-payee-new.png`.
 

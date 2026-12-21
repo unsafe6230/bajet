@@ -3,9 +3,16 @@
 Berlaku untuk semua layar Bajet (web, Tauri, dan nanti Expo memakai dokumen ini
 sebagai acuan perilaku, bukan komponen).
 
-Sumber kebenaran komponen: Nuxt UI 4 (`U*`). Sebelum menulis markup, cari
-komponennya di MCP Nuxt UI (`search_components`, `get_component`,
+Sumber kebenaran komponen: Nuxt UI 4 (`U*`). Daftar lengkap 125+ komponen ada
+di <https://ui.nuxt.com/llms.txt> (atau sitemap Markdown
+<https://ui.nuxt.com/sitemap.md>). Sebelum menulis markup, cari komponennya di
+MCP Nuxt UI (`https://ui.nuxt.com/mcp`: `search_components`, `get_component`,
 `get_example`) atau di template resmi (`list_templates` → repo-nya).
+
+Jangan menumpuk kartu: `UCard` tidak boleh berisi `UCard` lain atau blok visual
+kartu (latar `bg-elevated` + sudut membulat) di dalamnya. Di dalam `UCard`, pakai
+`USeparator` dan section polos; `UEmpty` di dalam `UCard` wajib
+`variant="naked"` agar tidak menampilkan bingkai kartu kedua.
 
 ## 1. Prinsip
 
@@ -42,9 +49,15 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   merah = lewat; tanpa target = teks biasa).
 - **Panel detail pos** menempel di kanan pada desktop dan slideover di mobile:
   angka Sisa, rincian bulan lalu/dialokasikan/terpakai, kartu Target dengan
-  form inline (Jadwal, Nominal target, Tanggal jatuh tempo 1–31 atau tanpa
-  tanggal, Saat ganti bulan, `Simpan target`/`Batal`), aksi pindah dana/lewati/
-  atur target, dan transaksi terakhir.
+  form inline dengan field berbeda per jadwal seperti video: tab `UTabs` 4
+  pilihan (mingguan, bulanan, tahunan, khusus; `by_date` lama di backend tidak
+  ditampilkan), `Yang dibutuhkan`/`Nominal target`; mingguan memilih hari
+  (`USelect` Senin–Minggu), bulanan memilih tanggal (`USelect` hari terakhir
+  bulan atau 1–31), tahunan memilih tanggal via `UInputDate`, khusus memilih
+  tanggal `UInputDate`, `USwitch` Ulangi, dan `UInputNumber` interval bulan;
+  perilaku memakai `USelect` dengan label Bulan/Tahun depan/Saya ingin,
+  `Simpan target`/`Batal`. Lalu aksi pindah dana/lewati/atur target, dan
+  transaksi terakhir.
 - **Register transaksi/rekening** punya header nama rekening + saldo, kolom
   `Uang keluar` dan `Uang masuk` terpisah di desktop (di mobile digabung jadi
   `Nominal`), ikon status cocok/belum/kunci yang bisa diklik, dan catatan.
@@ -80,7 +93,8 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Sidebar/nav | `UNavigationMenu` di dalam `UDashboardSidebar`, `UDashboardSidebarToggle` |
 | Konten terpusat (auth, setup) | `UContainer` + `UCard` |
 | Tabel data | `UTable` (`v-model:row-selection`, `#<kolom>-cell` slot, `:loading`) |
-| Baris kosong | `UEmpty` (icon, title, action) |
+| Tab pilihan | `UTabs` (`variant="pill"`, `:content="false"`) |
+| Baris kosong | `UEmpty` (icon, title, action; `variant="naked"` bila di dalam `UCard`) |
 | Tombol | `UButton` (+ `UFieldGroup` untuk tombol bulan) |
 | Input teks/uang | `UInput` (`inputmode="decimal"`, model `string`) |
 | Input angka non-uang | `UInputNumber` |
