@@ -71,7 +71,10 @@ const commit = useCommitImportMutation(budgetId);
 const retry = useRetryImportMutation(budgetId);
 
 const selection = ref<Record<string, boolean>>({});
-const retryBank = ref("");
+const AUTO_BANK = "auto";
+const NO_CATEGORY = "__none";
+
+const retryBank = ref(AUTO_BANK);
 const retryPassword = ref("");
 
 const baseColumns: Column[] = [
@@ -172,7 +175,7 @@ const statusOptions = computed(() => [
 ]);
 
 const categoryOptions = computed(() => [
-  { label: t("import.categoryNone"), value: "" },
+  { label: t("import.categoryNone"), value: NO_CATEGORY },
   ...(categories.data.value?.items ?? []).map((category) => ({ label: category.name, value: category.public_id })),
 ]);
 
@@ -256,7 +259,7 @@ async function skipDuplicates(): Promise<void> {
 function setCategory(row: ImportRow, value: string): void {
   updateRows.mutate({
     id: importId.value,
-    rows: [{ line_no: row.line_no, status: row.status, category_id: value === "" ? null : value }],
+    rows: [{ line_no: row.line_no, status: row.status, category_id: value === NO_CATEGORY ? null : value }],
   });
 }
 
@@ -266,7 +269,7 @@ function submitCommit(): void {
 
 function submitRetry(): void {
   retry.mutate(
-    { id: importId.value, bank: retryBank.value, password: retryPassword.value },
+    { id: importId.value, bank: retryBank.value === AUTO_BANK ? "" : retryBank.value, password: retryPassword.value },
     { onSuccess: () => toast.add({ title: t("import.retryStarted"), duration: 4000 }) },
   );
 }
@@ -379,7 +382,7 @@ function back(): void {
             <USelectMenu
               v-model="retryBank"
               :items="[
-                { label: t('import.bankAuto'), value: '' },
+                { label: t('import.bankAuto'), value: AUTO_BANK },
                 { label: 'BCA', value: 'bca' },
                 { label: 'BNI', value: 'bni' },
                 { label: 'BRI', value: 'bri' },
@@ -462,7 +465,7 @@ function back(): void {
           </template>
           <template #category-cell="{ row }">
             <USelectMenu
-              :model-value="row.original.category_id ?? ''"
+              :model-value="row.original.category_id ?? NO_CATEGORY"
               :items="categoryOptions"
               label-key="label"
               value-key="value"

@@ -47,9 +47,11 @@ const accounts = useAccountsQuery(budgetId);
 const categories = useCategoriesQuery(budgetId);
 const payees = usePayeesQuery(budgetId);
 
-const accountFilter = ref(String(route.query.account ?? ""));
-const categoryFilter = ref("");
-const stateFilter = ref("");
+const ALL = "__all";
+
+const accountFilter = ref(String(route.query.account ?? ALL));
+const categoryFilter = ref(ALL);
+const stateFilter = ref(ALL);
 const search = ref("");
 const page = ref(1);
 const searchInput = ref<{ inputRef?: HTMLInputElement } | null>(null);
@@ -61,7 +63,7 @@ const selectedAccount = computed(
 watch(
   () => route.query.account,
   (value) => {
-    const next = String(value ?? "");
+    const next = String(value ?? ALL);
     if (next !== accountFilter.value) {
       accountFilter.value = next;
       page.value = 1;
@@ -71,8 +73,9 @@ watch(
 
 watch(accountFilter, (value) => {
   page.value = 1;
-  if (String(route.query.account ?? "") !== value) {
-    void router.replace({ query: { ...route.query, account: value === "" ? undefined : value } });
+  const queryAccount = String(route.query.account ?? ALL);
+  if (queryAccount !== value) {
+    void router.replace({ query: { ...route.query, account: value === ALL ? undefined : value } });
   }
 });
 
@@ -139,9 +142,9 @@ const kindLabels = computed<Record<string, string>>(() => ({
 }));
 
 const filters = computed(() => ({
-  account: accountFilter.value,
-  category: categoryFilter.value,
-  state: stateFilter.value,
+  account: accountFilter.value === ALL ? "" : accountFilter.value,
+  category: categoryFilter.value === ALL ? "" : categoryFilter.value,
+  state: stateFilter.value === ALL ? "" : stateFilter.value,
   q: search.value,
   page: page.value,
 }));
@@ -173,15 +176,15 @@ const totalPages = computed(() =>
 const activeMonth = computed(() => editing.value?.occurred_on.slice(0, 7) ?? currentMonth());
 
 const accountOptions = computed(() => [
-  { label: t("common.all"), value: "" },
+  { label: t("common.all"), value: ALL },
   ...(accounts.data.value?.items ?? []).map((account) => ({ label: account.name, value: account.public_id })),
 ]);
 const categoryOptions = computed(() => [
-  { label: t("common.all"), value: "" },
+  { label: t("common.all"), value: ALL },
   ...(categories.data.value?.items ?? []).map((category) => ({ label: category.name, value: category.public_id })),
 ]);
 const stateOptions = computed(() => [
-  { label: t("common.all"), value: "" },
+  { label: t("common.all"), value: ALL },
   { label: t("transaction.stateUncleared"), value: "uncleared" },
   { label: t("transaction.stateCleared"), value: "cleared" },
   { label: t("transaction.stateReconciled"), value: "reconciled" },

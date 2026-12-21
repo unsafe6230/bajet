@@ -72,14 +72,15 @@ const uploadError = ref("");
 
 const retryOpen = ref(false);
 const retryTarget = ref<ImportRecord | null>(null);
-const retryBank = ref("");
+const AUTO_BANK = "auto";
+const retryBank = ref(AUTO_BANK);
 const retryPassword = ref("");
 
 const deleteOpen = ref(false);
 const deleteTarget = ref<ImportRecord | null>(null);
 
 const bankOptions = computed(() => [
-  { label: t("import.bankAuto"), value: "" },
+  { label: t("import.bankAuto"), value: AUTO_BANK },
   { label: "BCA", value: "bca" },
   { label: "BNI", value: "bni" },
   { label: "BRI", value: "bri" },
@@ -141,7 +142,7 @@ function submitUpload(): void {
 
 function openRetry(item: ImportRecord): void {
   retryTarget.value = item;
-  retryBank.value = item.bank ?? "";
+  retryBank.value = item.bank ?? AUTO_BANK;
   retryPassword.value = "";
   retryOpen.value = true;
 }
@@ -151,7 +152,11 @@ function submitRetry(): void {
     return;
   }
   retry.mutate(
-    { id: retryTarget.value.public_id, bank: retryBank.value, password: retryPassword.value },
+    {
+      id: retryTarget.value.public_id,
+      bank: retryBank.value === AUTO_BANK ? "" : retryBank.value,
+      password: retryPassword.value,
+    },
     { onSuccess: () => (retryOpen.value = false) },
   );
 }

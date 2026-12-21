@@ -19,12 +19,17 @@ const columns: Column[] = [
   { id: "ip", header: t("settings.activityIp") },
 ];
 
-const action = ref("");
+const ALL_ACTIONS = "__all";
+
+const action = ref(ALL_ACTIONS);
 const page = ref(1);
-const audit = useAuditQuery(action, page);
+const audit = useAuditQuery(
+  computed(() => (action.value === ALL_ACTIONS ? "" : action.value)),
+  page,
+);
 
 const actionOptions = computed(() => [
-  { label: t("common.all"), value: "" },
+  { label: t("common.all"), value: ALL_ACTIONS },
   { label: t("settings.actionAuthLogin"), value: "auth.login" },
   { label: t("settings.actionAuthLoginFailed"), value: "auth.login_failed" },
   { label: t("settings.actionDevicePaired"), value: "device.paired" },
@@ -43,7 +48,7 @@ function actionLabel(value: string): string {
 }
 
 function changed(value: string): void {
-  action.value = value;
+  action.value = value || ALL_ACTIONS;
   page.value = 1;
 }
 

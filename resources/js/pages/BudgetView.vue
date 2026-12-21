@@ -548,7 +548,7 @@ function selectChild(row: BudgetRow): void {
     <header class="bajet-page-header px-4 py-3 sm:px-6">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="flex flex-wrap items-center gap-2">
-          <UButtonGroup>
+          <UFieldGroup>
             <UButton
               :icon="icons.previous"
               color="neutral"
@@ -569,7 +569,7 @@ function selectChild(row: BudgetRow): void {
               variant="outline"
               :aria-label="t('budget.monthNext')"
               @click="goMonth(1)" />
-          </UButtonGroup>
+          </UFieldGroup>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">

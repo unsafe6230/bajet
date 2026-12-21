@@ -62,7 +62,7 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Konten terpusat (auth, setup) | `UContainer` + `UCard` |
 | Tabel data | `UTable` (`v-model:row-selection`, `#<kolom>-cell` slot, `:loading`) |
 | Baris kosong | `UEmpty` (icon, title, action) |
-| Tombol | `UButton` (+ `UButtonGroup`, `UButtonGroup` untuk tombol bulan) |
+| Tombol | `UButton` (+ `UFieldGroup` untuk tombol bulan) |
 | Input teks/uang | `UInput` (`inputmode="decimal"`, model `string`) |
 | Input angka non-uang | `UInputNumber` |
 | Tanggal | `UInputDate` |
