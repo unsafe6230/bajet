@@ -584,6 +584,7 @@ const messages = {
   "undo.action.schedulePost": "Jadwal diposting",
 
   "nav.budgets": "Daftar anggaran",
+  "nav.switchBudget": "Ganti anggaran",
   "nav.admin": "Administrasi",
   "budgets.title": "Anggaran",
   "budgets.subtitle": "Pilih anggaran yang ingin dibuka atau buat anggaran baru.",
@@ -635,6 +636,17 @@ const messages = {
   "admin.passwordInvalid": "Kata sandi minimal 12 karakter.",
   "admin.userCreated": "Pengguna dibuat.",
   "admin.passwordChanged": "Kata sandi diganti.",
+  "budgets.layout": "Tampilan daftar anggaran",
+  "budgets.layoutGrid": "Tampilan kisi",
+  "budgets.layoutList": "Tampilan daftar",
+  "budgets.layoutTable": "Tampilan tabel",
+  "budgets.columnName": "Nama anggaran",
+  "budgets.columnRole": "Peran",
+  "budgets.columnCurrency": "Mata uang",
+  "budgets.columnTimezone": "Zona waktu",
+  "budgets.columnFirstMonth": "Bulan pertama",
+  "budgets.columnStatus": "Status",
+  "budgets.openAction": "Buka",
 } as const;
 
 export type MessageKey = keyof typeof messages;

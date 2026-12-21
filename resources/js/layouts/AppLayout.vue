@@ -56,6 +56,24 @@ watch(
   { immediate: true },
 );
 
+const budgetMenuItems = computed(() => [
+  (budgets.data.value?.items ?? []).map((budget) => ({
+    label: budget.name,
+    icon: budget.public_id === budgetId.value ? icons.check : icons.budget,
+    onSelect: () => switchBudget(budget.public_id),
+  })),
+  [{ label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/budgets") }],
+]);
+
+function switchBudget(publicID: string): void {
+  if (publicID === budgetId.value) {
+    return;
+  }
+  setActiveBudget(publicID);
+  const month = typeof route.params.month === "string" ? route.params.month : currentMonth();
+  void router.push(`/budget/${month}`);
+}
+
 const accountItems = computed(() => (accounts.data.value?.items ?? []).filter((account) => !account.is_closed));
 
 const budgetTotal = computed(() =>
@@ -260,16 +278,24 @@ useShortcuts({ palette: openPalette, search: openPalette });
     <UDashboardSidebar id="sidebar" collapsible :toggle="false" class="app-sidebar" :ui="{ body: 'gap-5 py-3' }">
       <template #header="{ collapsed }">
         <div v-if="!collapsed" class="flex min-w-0 flex-1 items-center justify-between gap-2">
-          <span class="text-highlighted flex min-w-0 items-center gap-2 text-sm font-semibold">
-            <BrandMark :size="30" class="text-primary shrink-0" />
-            <span class="min-w-0">
-              <span class="block truncate">{{ budgetName }}</span>
-              <span class="text-muted block truncate text-xs font-normal">{{ t("app.name") }}</span>
-            </span>
-          </span>
+          <UDropdownMenu :items="budgetMenuItems" :content="{ align: 'start' }" class="min-w-0 flex-1">
+            <UButton color="neutral" variant="ghost" block class="min-w-0 justify-between gap-2 px-2 py-1.5">
+              <span class="text-highlighted flex min-w-0 items-center gap-2 text-sm font-semibold">
+                <BrandMark :size="30" class="text-primary shrink-0" />
+                <span class="min-w-0 text-left">
+                  <span class="block truncate">{{ budgetName }}</span>
+                  <span class="text-muted block truncate text-xs font-normal">{{ t("app.name") }}</span>
+                </span>
+              </span>
+              <UIcon :name="icons.chevronDown" class="text-muted size-4 shrink-0" />
+            </UButton>
+          </UDropdownMenu>
           <UDashboardSidebarCollapse :icon="icons.collapse" size="sm" :aria-label="t('nav.collapseSidebar')" />
         </div>
-        <div v-else class="flex w-full justify-center">
+        <div v-else class="flex w-full flex-col items-center gap-1">
+          <UDropdownMenu :items="budgetMenuItems" :content="{ align: 'start', side: 'right' }">
+            <UButton square color="neutral" variant="ghost" :icon="icons.budget" :aria-label="t('nav.switchBudget')" />
+          </UDropdownMenu>
           <UDashboardSidebarCollapse :icon="icons.expand" size="sm" :aria-label="t('nav.expandSidebar')" />
         </div>
       </template>

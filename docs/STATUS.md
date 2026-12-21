@@ -38,6 +38,16 @@ Tanggal: 2026-12-22. Fase terakhir: **P17 (admin CRUD + multi-anggaran + daftar 
   langsung (`Cari anggaran`), badge `Aktif`, modal `Anggaran baru` (nama +
   bulan pertama), dan klik baris memilih anggaran lalu membuka
   `/budget/<bulan>`.
+- Halaman `/budgets` kini **tanpa sidebar** (header tipis berisi logo, user menu,
+  dan logout) serta punya pemilih tampilan **kisi (default) / daftar / tabel**
+  yang tersimpan di `localStorage` `bajet.budgetsLayout`; tampilan tabel memakai
+  `UTable`, kisi memakai grid kartu, daftar memakai baris `UButton`.
+- Di halaman anggaran, header sidebar menampilkan **selector anggaran** di
+  sebelah tombol ciut sidebar (pola pemilih tim Nuxt UI Dashboard): tombol
+  menampilkan nama anggaran aktif + chevron, dropdown berisi semua anggaran
+  dengan tanda centang pada yang aktif dan item `Daftar anggaran`; saat sidebar
+  diciutkan selector tetap tersedia sebagai tombol ikon. Memilih anggaran
+  mengganti anggaran aktif dan membuka bulan yang sama.
 
 ### Bukti
 
@@ -47,6 +57,8 @@ Tanggal: 2026-12-22. Fase terakhir: **P17 (admin CRUD + multi-anggaran + daftar 
 | Cari anggaran | isi `zzz` menampilkan `Tidak ada yang cocok`; isi `Uji` menyaring daftar |
 | Buat anggaran | buat `Uji Multi` → otomatis aktif → `/budget/2026-12`; kembali ke `/budgets` tampil dua anggaran; klik `Rumah Demo` mengembalikan data `Sewa` |
 | Admin CRUD | buat `ujiadm`, ganti kata sandi, ubah nama, jadikan admin, nonaktifkan; 0 error konsol |
+| Layout daftar anggaran | default kisi (`aria-pressed=true`), tanpa sidebar (`sidebarCount=0`), ganti ke tabel memunculkan `table`, ganti ke daftar memunculkan `ul`, pilihan bertahan setelah reload |
+| Selector anggaran sidebar | dropdown di header sidebar berisi `Rumah Demo`, `Uji Selector`, `Daftar anggaran`; memilih `Rumah Demo` mengganti anggaran aktif dan menampilkan data `Sewa` tanpa error konsol |
 | Data uji | user dan anggaran uji dihapus lagi dari DB demo |
 
 ## P16 — undo tree bercabang per anggaran (2026-12-22)

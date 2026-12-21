@@ -23,6 +23,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   pemilihan anggaran aktif tersimpan di perangkat, dan header `X-Budget-Id`
   untuk rute impor/lampiran/ekspor. Setelah login/passkey/setup/pairing pengguna
   diarahkan ke `/budgets`, bukan langsung ke halaman anggaran.
+- Halaman daftar anggaran tidak lagi memakai sidebar dan menyediakan pilihan
+  tampilan **kisi (default)**, **daftar**, atau **tabel** yang tersimpan di
+  perangkat.
+- Header sidebar anggaran memiliki selector anggaran di sebelah tombol ciut
+  (dropdown semua anggaran + `Daftar anggaran`, tetap tersedia saat sidebar
+  diciutkan sebagai tombol ikon).
 
 ### Diubah
 
