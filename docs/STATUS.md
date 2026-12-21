@@ -25,7 +25,8 @@ Tanggal: 2026-12-22. Fase terakhir: **P15 (menu Refleksi + chart pengeluaran)**.
   kartu statistik `Pemasukan`, `Pengeluaran`, `Arus kas bersih`, `Tingkat
   menabung`; chart `donut` rincian pengeluaran bulan terpilih dengan total di
   tengah, sakelar `UTabs` `Kelompok`/`Kategori`, dan daftar rincian di kanan
-  (nama, nominal, bar proporsional, persentase); serta chart `bar` **Arus kas
+  (nama, nominal, bar proporsional, persentase) di kartu tinggi tetap 456px
+  dengan daftar `overflow-y-auto`; serta chart `bar` **Arus kas
   bulanan** dengan sumbu 12 bulan terakhir (bulan tanpa data tetap nol,
   `Pemasukan` vs `Pengeluaran`) beserta rata-rata pengeluaran per bulan.
 - Pemilih bulan memakai pola halaman Anggaran: tombol sebelumnya/berikutnya,
@@ -51,6 +52,7 @@ Tanggal: 2026-12-22. Fase terakhir: **P15 (menu Refleksi + chart pengeluaran)**.
 | Buka `/reflect?month=2026-01` desktop | halaman `Refleksi`, bulan `Januari 2026`; kartu Pemasukan `Rp6.200.000`, Pengeluaran `Rp5.605.000`, Arus kas bersih `Rp595.000`, Tingkat menabung `10%`; chart donat tampil; daftar kelompok Rumah 58%, Makan 19%, Tabungan 13%, Transport 5%, Pribadi 4% |
 | Chart arus kas | `Arus kas bulanan` menampilkan sumbu 12 bulan `Feb 25`–`Jan 26`; bulan kosong tetap tampil di sumbu; bar hanya di `Des 25` dan `Jan 26`; `Rata-rata pengeluaran Rp5.462.500/bulan` |
 | Pemilih bulan | tombol `Pilih bulan` membuka dropdown 12 bulan + `2025`, `2027`, `Bulan ini`; klik bulan/tahun/`Bulan ini` mengubah `?month=` |
+| Scroll daftar kanan | tinggi kartu tetap 456px; mode `Kelompok` 5 baris, mode `Kategori` 11 baris dengan `scrollHeight` 622 > `clientHeight` 376 dan `overflow-y: auto`; tinggi kartu tidak berubah |
 | Klik tab `Kategori` | chart dan daftar berubah ke pos: Sewa 45%, Belanja dapur 16%, dst.; total tetap `Rp5.605.000` |
 | Mobile 390px | kartu statistik 2 kolom, bottom nav enam tab tidak terpotong, halaman Refleksi + chart responsif tanpa error konsol |
 | Tes unit | `reflect.test.ts` 3 lulus: kelompok, kategori, total/sort; `just verify` hijau |

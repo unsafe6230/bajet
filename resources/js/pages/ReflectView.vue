@@ -232,13 +232,13 @@ function formatChartValue(value: number): string {
             variant="naked" />
         </UCard>
 
-        <UCard>
-          <div class="flex items-center justify-between gap-2">
+        <UCard class="flex h-[456px] flex-col" :ui="{ body: 'flex min-h-0 flex-1 flex-col p-4 sm:p-6' }">
+          <div class="flex shrink-0 items-center justify-between gap-2">
             <p class="text-muted text-xs font-semibold uppercase">{{ modeLabel }}</p>
             <p class="text-muted text-xs font-semibold uppercase">{{ t("reflect.totalSpending") }}</p>
           </div>
 
-          <ul v-if="rows.length > 0" class="mt-4 space-y-4">
+          <ul v-if="rows.length > 0" class="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
             <li v-for="row in rows" :key="row.id" class="space-y-1.5">
               <div class="flex items-baseline justify-between gap-3">
                 <span class="text-default min-w-0 truncate text-sm font-medium">{{ row.name }}</span>

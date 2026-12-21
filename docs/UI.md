@@ -61,9 +61,11 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   menabung`; chart `donut` rincian pengeluaran bulan terpilih dengan navigasi
   bulan sebelumnya/berikutnya, sakelar `Kelompok`/`Kategori`, total di tengah
   chart, dan daftar rincian di kanan berisi nama, nominal, bar proporsional,
-  serta persentase; chart `bar` **Arus kas bulanan** dengan sumbu 12 bulan
-  terakhir (bulan tanpa data tetap tampil nol; `Pemasukan` vs `Pengeluaran`)
-  beserta rata-rata pengeluaran per bulan. Pemilih bulan memakai pola yang
+  serta persentase; kartu daftar kanan tinggi tetap (456px) dengan isi
+  `overflow-y-auto` sehingga tinggi tidak berubah saat kelompok/pos banyak;
+  chart `bar` **Arus kas bulanan** dengan sumbu 12 bulan terakhir (bulan tanpa
+  data tetap tampil nol; `Pemasukan` vs `Pengeluaran`) beserta rata-rata
+  pengeluaran per bulan. Pemilih bulan memakai pola yang
   sama dengan halaman Anggaran: tombol sebelumnya/berikutnya, dropdown 12 bulan
   + tahun sebelumnya/berikutnya + `Bulan ini`, dan `?month=YYYY-MM`.
   Data dihitung dari `activity_minor` negatif pada `monthView` (kelompok/pos
