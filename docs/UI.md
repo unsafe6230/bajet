@@ -62,9 +62,11 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
 - **Sidebar ciut** memakai `UDashboardSidebarCollapse` di header: lebar penuh
   menampilkan merek + tombol ciut, terciut menjadi rail ikon 64px dengan tombol
   tampilkan; `UNavigationMenu` `collapsed` menampilkan ikon + tooltip dan avatar
-  footer sejajar tengah dengan ikon. Saat terciut, ikon Akun membuka `UPopover`
-  hover berisi daftar akun + saldo, tombol `Kelola akun`, atau aksi
-  `Tambah akun pertama` bila kosong.
+  footer sejajar tengah dengan ikon. Status ciut disimpan di
+  `localStorage` (`UDashboardGroup storage="local"`, id sidebar tetap)
+  sehingga bertahan saat pindah halaman dan reload. Saat terciut, ikon Akun
+  membuka `UPopover` hover berisi daftar akun + saldo, tombol `Kelola akun`,
+  atau aksi `Tambah akun pertama` bila kosong.
 - **Akun**: tombol `Kelola akun` di sidebar dihapus; klik header `Akun` atau ikon
   Akun saat terciut membuka `/accounts`. Halaman akun kosong menampilkan
   `UEmpty` dengan aksi `Tambah akun pertama` yang membuka modal tambah akun;

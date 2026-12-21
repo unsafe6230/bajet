@@ -53,7 +53,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 - Sidebar bisa diciutkan lewat `UDashboardSidebarCollapse` menjadi rail ikon
   64px; saat terciut, ikon Akun menampilkan `UPopover` hover berisi daftar akun,
   saldo, dan tombol `Kelola akun`, avatar footer sejajar tengah, dan tombol
-  `Kelola akun` di sidebar dihapus (klik header `Akun` membuka `/accounts`). Saat belum ada akun, halaman akun
+  `Kelola akun` di sidebar dihapus (klik header `Akun` membuka `/accounts`).
+  Status ciut disimpan di `localStorage` sehingga bertahan saat pindah halaman
+  dan reload. Saat belum ada akun, halaman akun
   dan sidebar menampilkan aksi `Tambah akun pertama`.
 - Halaman Pengaturan > `Kategori` dan `Target` dihapus beserta komponennya;
   `/settings` diarahkan ke `/settings/preferences` dan tautan pengaturan

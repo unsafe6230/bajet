@@ -126,8 +126,8 @@ useShortcuts({ palette: openPalette, search: openPalette });
 </script>
 
 <template>
-  <UDashboardGroup>
-    <UDashboardSidebar collapsible :toggle="false" class="app-sidebar" :ui="{ body: 'gap-5 py-3' }">
+  <UDashboardGroup storage="local" storage-key="bajet-dashboard">
+    <UDashboardSidebar id="sidebar" collapsible :toggle="false" class="app-sidebar" :ui="{ body: 'gap-5 py-3' }">
       <template #header="{ collapsed }">
         <div v-if="!collapsed" class="flex min-w-0 flex-1 items-center justify-between gap-2">
           <span class="text-highlighted flex min-w-0 items-center gap-2 text-sm font-semibold">
