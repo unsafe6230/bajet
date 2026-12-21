@@ -33,6 +33,7 @@ export const monthGroupSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
   sort_order: z.number(),
+  is_hidden: z.boolean(),
   categories: z.array(monthCategorySchema),
 });
 

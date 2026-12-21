@@ -2,6 +2,8 @@ const registry = {
   add: "i-material-symbols:add-rounded",
   accounts: "i-material-symbols:account-balance-rounded",
   cleared: "i-material-symbols:check-circle-rounded",
+  hide: "i-material-symbols:visibility-off-outline-rounded",
+  show: "i-material-symbols:visibility-outline-rounded",
   uncleared: "i-material-symbols:radio-button-unchecked-rounded",
   backup: "i-material-symbols:database",
   budget: "i-material-symbols:account-balance-wallet",

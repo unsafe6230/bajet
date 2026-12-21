@@ -4279,7 +4279,7 @@ components:
     MonthGroup:
       type: object
       additionalProperties: false
-      required: [id, name, sort_order, categories]
+      required: [id, name, sort_order, is_hidden, categories]
       properties:
         id:
           type: string
@@ -4287,6 +4287,8 @@ components:
           type: string
         sort_order:
           type: integer
+        is_hidden:
+          type: boolean
         categories:
           type: array
           items:

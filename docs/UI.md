@@ -47,6 +47,12 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   `Nominal`), ikon status cocok/belum/kunci yang bisa diklik, dan catatan.
 - **Mobile**: tabel anggaran berubah menjadi kartu per kelompok dengan pill Sisa
   di kanan; kolom sekunder disembunyikan lewat breakpoint, bukan dihapus.
+- **Klik kanan baris anggaran** membuka popover edit di posisi kursor: `UInput`
+  nama + `Sembunyikan/Tampilkan`, `Hapus`, `Batal`, `Simpan` (pola sama untuk
+  kelompok dan pos). Tombol `Tambah kelompok` ada di header dan tombol `+` di
+  baris kelompok untuk menambah pos. Baris tersembunyi tetap tampil redup dengan
+  badge `Tersembunyi` agar bisa ditampilkan lagi. Klik kanan baris transaksi
+  membuka `UContextMenu` (`Ubah`, `Duplikat`, `Tandai cocok/belum cocok`, `Hapus`).
 
 Token warna sidebar/pill ada di `resources/css/global.css` (`--bajet-sidebar-*`,
 `.bajet-pill-*`, `.bajet-rta-*`, `.bajet-budget-row-selected`). Warna tetap
@@ -77,6 +83,8 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Error halaman | `UAlert` (inline) / `UError` (404, 500) |
 | Badge status | `UBadge` (color + variant `subtle`) |
 | Progres target | `UProgress` + label `terkumpul/butuh` |
+| Edit cepat baris anggaran (klik kanan) | popover absolut dengan `UInput` + `UButton` |
+| Menu klik kanan transaksi | `UContextMenu` |
 | Pill sisa pos | `AvailablePill` (`components/budget/AvailablePill.vue`) |
 | Daftar rekening sidebar | `ul` + `UButton` block di `AppLayout` |
 | Tab pengaturan | `UTabs` / `UNavigationMenu orientation="vertical"` |

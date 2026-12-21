@@ -117,6 +117,7 @@ type MonthGroup struct {
 	PublicID   string
 	Name       string
 	SortOrder  int
+	IsHidden   bool
 	Categories []MonthCategory
 }
 
@@ -229,7 +230,12 @@ func groupsFor(
 ) []MonthGroup {
 	result := make([]MonthGroup, 0, len(input.Groups))
 	for _, group := range input.Groups {
-		entry := MonthGroup{PublicID: group.PublicID, Name: group.Name, SortOrder: group.SortOrder}
+		entry := MonthGroup{
+			PublicID:  group.PublicID,
+			Name:      group.Name,
+			SortOrder: group.SortOrder,
+			IsHidden:  group.IsHidden,
+		}
 		for _, category := range input.Categories {
 			if category.GroupID != group.ID {
 				continue

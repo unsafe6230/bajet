@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ContextMenuItem } from "@nuxt/ui";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -28,14 +29,6 @@ interface TransactionColumn {
   header: string;
   accessorKey?: string;
   meta?: { class?: { th?: string; td?: string } };
-}
-
-interface MenuItem {
-  label: string;
-  icon: string;
-  color?: "error";
-  disabled?: boolean;
-  onSelect: () => void;
 }
 
 const route = useRoute();
@@ -271,7 +264,7 @@ function stateLabel(state: Transaction["state"]): string {
   return state === "cleared" ? t("transaction.stateCleared") : t("transaction.stateUncleared");
 }
 
-function rowMenu(transaction: Transaction): MenuItem[][] {
+function rowMenu(transaction: Transaction): ContextMenuItem[][] {
   return [
     [
       { label: t("common.edit"), icon: icons.edit, onSelect: () => openEdit(transaction) },
@@ -288,6 +281,24 @@ function rowMenu(transaction: Transaction): MenuItem[][] {
     ],
     [{ label: t("common.delete"), icon: icons.delete, color: "error", onSelect: () => destroy(transaction) }],
   ];
+}
+
+const contextTransaction = ref<Transaction | null>(null);
+const contextMenuItems = computed<ContextMenuItem[][]>(() =>
+  contextTransaction.value ? rowMenu(contextTransaction.value) : [],
+);
+
+function captureTransactionContext(event: MouseEvent): void {
+  const rowElement = (event.target as HTMLElement | null)?.closest("tbody tr");
+  if (!rowElement) {
+    return;
+  }
+  const body = rowElement.parentElement;
+  if (!body) {
+    return;
+  }
+  const index = Array.from(body.children).indexOf(rowElement);
+  contextTransaction.value = items.value[index] ?? null;
 }
 
 function payeeName(transaction: Transaction): string {
@@ -413,86 +424,97 @@ useShortcuts({
           class="w-40" />
       </div>
 
-      <div class="border-default bg-default overflow-x-auto rounded-xl border">
-        <UTable
-          :data="items"
-          :columns="columns"
-          :loading="transactions.isPending.value"
-          :empty="t('transaction.none')"
-          :ui="{
-            th: 'px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted',
-            td: 'px-3 py-2 align-middle',
-          }">
-          <template #occurred_on-cell="{ row }">
-            <time :datetime="row.original.occurred_on" class="text-muted text-sm">
-              {{ shortDate(row.original.occurred_on) }}
-            </time>
-          </template>
+      <UContextMenu :items="contextMenuItems" :ui="{ content: 'w-52' }">
+        <div
+          class="border-default bg-default overflow-x-auto rounded-xl border"
+          @contextmenu.capture="captureTransactionContext">
+          <UTable
+            :data="items"
+            :columns="columns"
+            :loading="transactions.isPending.value"
+            :empty="t('transaction.none')"
+            :ui="{
+              th: 'px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted',
+              td: 'px-3 py-2 align-middle',
+            }">
+            <template #occurred_on-cell="{ row }">
+              <time :datetime="row.original.occurred_on" class="text-muted text-sm">
+                {{ shortDate(row.original.occurred_on) }}
+              </time>
+            </template>
 
-          <template #payee-cell="{ row }">
-            <span class="text-highlighted text-sm font-medium">{{ payeeName(row.original) }}</span>
-          </template>
+            <template #payee-cell="{ row }">
+              <span class="text-highlighted text-sm font-medium">{{ payeeName(row.original) }}</span>
+            </template>
 
-          <template #category-cell="{ row }">
-            <div class="flex flex-wrap items-center gap-1">
-              <span class="text-muted text-sm">{{ categoryName(row.original) }}</span>
-              <UBadge
-                v-if="isInflow(row.original) && !hasCategory(row.original)"
-                color="success"
-                variant="subtle"
-                size="sm"
-                :label="t('transaction.inflow')" />
-            </div>
-          </template>
+            <template #category-cell="{ row }">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="text-muted text-sm">{{ categoryName(row.original) }}</span>
+                <UBadge
+                  v-if="isInflow(row.original) && !hasCategory(row.original)"
+                  color="success"
+                  variant="subtle"
+                  size="sm"
+                  :label="t('transaction.inflow')" />
+              </div>
+            </template>
 
-          <template #account-cell="{ row }">
-            <span class="text-muted text-sm">{{ accountName(row.original) }}</span>
-          </template>
+            <template #account-cell="{ row }">
+              <span class="text-muted text-sm">{{ accountName(row.original) }}</span>
+            </template>
 
-          <template #memo-cell="{ row }">
-            <span class="text-muted max-w-56 truncate text-sm">{{ row.original.memo || t("common.emptyValue") }}</span>
-          </template>
+            <template #memo-cell="{ row }">
+              <span class="text-muted max-w-56 truncate text-sm">{{
+                row.original.memo || t("common.emptyValue")
+              }}</span>
+            </template>
 
-          <template #amount-cell="{ row }">
-            <span
-              class="text-sm font-medium tabular-nums"
-              :class="isOutflow(row.original) ? 'text-highlighted' : 'text-success'">
-              {{ formatMoney(row.original.amount) }}
-            </span>
-          </template>
+            <template #amount-cell="{ row }">
+              <span
+                class="text-sm font-medium tabular-nums"
+                :class="isOutflow(row.original) ? 'text-highlighted' : 'text-success'">
+                {{ formatMoney(row.original.amount) }}
+              </span>
+            </template>
 
-          <template #outflow-cell="{ row }">
-            <span v-if="isOutflow(row.original)" class="text-highlighted text-sm font-medium tabular-nums">
-              {{ absoluteAmount(row.original.amount) }}
-            </span>
-          </template>
+            <template #outflow-cell="{ row }">
+              <span v-if="isOutflow(row.original)" class="text-highlighted text-sm font-medium tabular-nums">
+                {{ absoluteAmount(row.original.amount) }}
+              </span>
+            </template>
 
-          <template #inflow-cell="{ row }">
-            <span v-if="!isOutflow(row.original)" class="text-success text-sm font-medium tabular-nums">
-              {{ absoluteAmount(row.original.amount) }}
-            </span>
-          </template>
+            <template #inflow-cell="{ row }">
+              <span v-if="!isOutflow(row.original)" class="text-success text-sm font-medium tabular-nums">
+                {{ absoluteAmount(row.original.amount) }}
+              </span>
+            </template>
 
-          <template #state-cell="{ row }">
-            <UTooltip :text="stateLabel(row.original.state)">
-              <UButton
-                :icon="stateIcon(row.original.state)"
-                :aria-label="stateToggleLabel(row.original)"
-                color="neutral"
-                :variant="row.original.state === 'uncleared' ? 'ghost' : 'soft'"
-                :disabled="row.original.state === 'reconciled'"
-                size="xs"
-                @click="toggleCleared(row.original)" />
-            </UTooltip>
-          </template>
+            <template #state-cell="{ row }">
+              <UTooltip :text="stateLabel(row.original.state)">
+                <UButton
+                  :icon="stateIcon(row.original.state)"
+                  :aria-label="stateToggleLabel(row.original)"
+                  color="neutral"
+                  :variant="row.original.state === 'uncleared' ? 'ghost' : 'soft'"
+                  :disabled="row.original.state === 'reconciled'"
+                  size="xs"
+                  @click="toggleCleared(row.original)" />
+              </UTooltip>
+            </template>
 
-          <template #actions-cell="{ row }">
-            <UDropdownMenu :items="rowMenu(row.original)" :content="{ align: 'end' }">
-              <UButton :icon="icons.more" color="neutral" variant="ghost" size="xs" :aria-label="t('common.actions')" />
-            </UDropdownMenu>
-          </template>
-        </UTable>
-      </div>
+            <template #actions-cell="{ row }">
+              <UDropdownMenu :items="rowMenu(row.original)" :content="{ align: 'end' }">
+                <UButton
+                  :icon="icons.more"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="t('common.actions')" />
+              </UDropdownMenu>
+            </template>
+          </UTable>
+        </div>
+      </UContextMenu>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-muted text-sm">

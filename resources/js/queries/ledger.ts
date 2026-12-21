@@ -232,7 +232,10 @@ export function useCreateGroupMutation() {
         method: "POST",
         body: variables.body,
       }),
-    onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) }),
+    onSuccess: (_data, variables) => {
+      void client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) });
+      void client.invalidateQueries({ queryKey: ["budget", variables.budgetId] });
+    },
   });
 }
 
@@ -245,7 +248,10 @@ export function useUpdateGroupMutation() {
         categoryListSchema.shape.groups.element,
         { method: "PATCH", body: variables.body },
       ),
-    onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) }),
+    onSuccess: (_data, variables) => {
+      void client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) });
+      void client.invalidateQueries({ queryKey: ["budget", variables.budgetId] });
+    },
   });
 }
 
@@ -257,7 +263,10 @@ export function useCreateCategoryMutation() {
         method: "POST",
         body: variables.body,
       }),
-    onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) }),
+    onSuccess: (_data, variables) => {
+      void client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) });
+      void client.invalidateQueries({ queryKey: ["budget", variables.budgetId] });
+    },
   });
 }
 
@@ -270,7 +279,10 @@ export function useUpdateCategoryMutation() {
         categoryListSchema.shape.items.element,
         { method: "PATCH", body: variables.body },
       ),
-    onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) }),
+    onSuccess: (_data, variables) => {
+      void client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) });
+      void client.invalidateQueries({ queryKey: ["budget", variables.budgetId] });
+    },
   });
 }
 
@@ -383,7 +395,10 @@ export function useDeleteGroupMutation() {
       requestJson(`/api/v1/budgets/${variables.budgetId}/category-groups/${variables.groupId}`, categoryListSchema, {
         method: "DELETE",
       }),
-    onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) }),
+    onSuccess: (_data, variables) => {
+      void client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) });
+      void client.invalidateQueries({ queryKey: ["budget", variables.budgetId] });
+    },
   });
 }
 
@@ -394,6 +409,9 @@ export function useDeleteCategoryMutation() {
       requestJson(`/api/v1/budgets/${variables.budgetId}/categories/${variables.categoryId}`, categoryListSchema, {
         method: "DELETE",
       }),
-    onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) }),
+    onSuccess: (_data, variables) => {
+      void client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) });
+      void client.invalidateQueries({ queryKey: ["budget", variables.budgetId] });
+    },
   });
 }

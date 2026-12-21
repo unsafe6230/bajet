@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-21. Fase terakhir: **P10 (UI/UX register anggaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-21. Fase terakhir: **P11 (context menu anggaran & transaksi)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,38 @@ Tanggal: 2026-12-21. Fase terakhir: **P10 (UI/UX register anggaran)**. Rilis ter
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P11 — context menu anggaran & transaksi (2026-12-21)
+
+### Selesai
+
+- Video tutorial diperiksa ulang (diunduh via `pipe-viewer` ke `artifacts/`
+  yang gitignored): pada menit 12:57 coach klik kanan grup "Bills" lalu muncul
+  popover inline berisi input nama + `Hide`, `Delete`, `Cancel`, `OK`.
+- `BudgetView`: klik kanan baris kelompok/pos membuka popover edit di posisi
+  pointer (input nama, `Sembunyikan`/`Tampilkan`, `Hapus`, `Batal`, `Simpan`);
+  tombol `Tambah kelompok` di header; tombol `+` di baris kelompok untuk tambah
+  pos; menu `⋯` kini juga tersedia untuk kelompok dan memuat tambah/ubah/
+  sembunyikan/urutkan/hapus; baris tersembunyi redup + badge `Tersembunyi`;
+  modal tambah kelompok/pos baru.
+- `TransactionsView`: klik kanan baris membuka `UContextMenu` (`Ubah`,
+  `Duplikat`, `Tandai cocok/belum cocok`, `Hapus`).
+- Backend/API: `MonthGroup` menyertakan `is_hidden` (`month.go`, `dto.go`,
+  `api/openapi.yaml`, kontrak zod); mutasi kelompok/pos meng-invalidasi cache
+  bulan aktif sehingga perubahan langsung terlihat tanpa reload.
+- Screenshot: `docs/screenshots/budget-desktop.png` diperbarui,
+  `docs/screenshots/budget-context.png` baru.
+
+### Bukti
+
+| Perintah / skenario | Hasil |
+| --- | --- |
+| `just verify` | exit 0 |
+| Playwright klik kanan pos `Listrik` | popover muncul dengan input `Listrik` + tombol `Sembunyikan/Hapus/Batal/Simpan`; 0 error console |
+| Playwright `Sembunyikan` pos | baris redup + badge `Tersembunyi`; `Tampilkan` mengembalikan |
+| Playwright klik kanan grup `Rumah` | input bernilai `Rumah`; hide/unhide grup berhasil |
+| Playwright `Tambah kelompok` | modal tambah kelompok terbuka; batal menutup |
+| Playwright klik kanan baris transaksi | menu `Ubah/Duplikat/Tandai belum cocok/Hapus` muncul |
 
 ## P10 — UI/UX register anggaran (2026-12-21)
 

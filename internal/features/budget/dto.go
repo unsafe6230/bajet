@@ -100,6 +100,7 @@ type MonthGroupResponse struct {
 	ID         string                  `json:"id"`
 	Name       string                  `json:"name"`
 	SortOrder  int                     `json:"sort_order"`
+	IsHidden   bool                    `json:"is_hidden"`
 	Categories []MonthCategoryResponse `json:"categories"`
 }
 
@@ -202,7 +203,10 @@ func monthResponse(result MonthResult) MonthResponse {
 			categories = append(categories, entry)
 		}
 		groups = append(groups, MonthGroupResponse{
-			ID: group.PublicID, Name: group.Name, SortOrder: group.SortOrder,
+			ID:         group.PublicID,
+			Name:       group.Name,
+			SortOrder:  group.SortOrder,
+			IsHidden:   group.IsHidden,
 			Categories: categories,
 		})
 	}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { z } from "zod";
 
@@ -23,7 +23,16 @@ import {
   useSnoozeMutation,
   useTargetMutation,
 } from "@/queries/budget";
-import { useTransactionsQuery } from "@/queries/ledger";
+import {
+  useCategoriesQuery,
+  useCreateCategoryMutation,
+  useCreateGroupMutation,
+  useDeleteCategoryMutation,
+  useDeleteGroupMutation,
+  useTransactionsQuery,
+  useUpdateCategoryMutation,
+  useUpdateGroupMutation,
+} from "@/queries/ledger";
 
 type Filter = "all" | "under" | "left" | "over" | "skipped";
 
@@ -35,6 +44,7 @@ interface BudgetRow {
   available: string;
   target: MonthView["groups"][number]["categories"][number]["target"];
   snoozed: boolean;
+  hidden: boolean;
   category: MonthCategory | null;
   children: BudgetRow[];
 }
@@ -137,6 +147,7 @@ const rows = computed<BudgetRow[]>(() => {
       available: sumOf(entry.categories, "available_minor"),
       target: null,
       snoozed: false,
+      hidden: entry.group.is_hidden,
       category: null,
       children: entry.categories.map((category) => ({
         id: category.id,
@@ -146,6 +157,7 @@ const rows = computed<BudgetRow[]>(() => {
         available: category.available_minor,
         target: category.target,
         snoozed: category.target?.snoozed ?? false,
+        hidden: category.is_hidden,
         category,
         children: [],
       })),
@@ -179,6 +191,297 @@ const recentItems = computed(() => (recent.data.value?.items ?? []).slice(0, 5))
 const rtaMinor = computed(() => minorFromWire(view.data.value?.rta_minor ?? "0.00"));
 const rta = computed(() => formatMoney(view.data.value?.rta_minor ?? "0.00"));
 const hasBudget = computed(() => budgetId.value.length > 0);
+
+const categoriesQuery = useCategoriesQuery(budgetId);
+const allGroups = computed(() => categoriesQuery.data.value?.groups ?? []);
+const allCategories = computed(() => categoriesQuery.data.value?.items ?? []);
+
+const createGroup = useCreateGroupMutation();
+const updateGroup = useUpdateGroupMutation();
+const removeGroup = useDeleteGroupMutation();
+const createCategory = useCreateCategoryMutation();
+const updateCategory = useUpdateCategoryMutation();
+const removeCategory = useDeleteCategoryMutation();
+
+const groupOpen = ref(false);
+const groupState = ref({ name: "" });
+
+function openGroupCreate(): void {
+  groupState.value = { name: "" };
+  groupOpen.value = true;
+}
+
+function submitGroupCreate(): void {
+  const name = groupState.value.name.trim();
+  if (name === "") {
+    return;
+  }
+  createGroup.mutate(
+    { budgetId: budgetId.value, body: { name, sort_order: allGroups.value.length, is_hidden: false } },
+    { onSuccess: () => (groupOpen.value = false) },
+  );
+}
+
+const categoryOpen = ref(false);
+const categoryState = ref({ groupId: "", name: "" });
+const groupOptions = computed(() => allGroups.value.map((group) => ({ label: group.name, value: group.public_id })));
+
+function openCategoryCreate(groupId?: string): void {
+  categoryState.value = { groupId: groupId ?? allGroups.value[0]?.public_id ?? "", name: "" };
+  categoryOpen.value = true;
+}
+
+function submitCategoryCreate(): void {
+  const name = categoryState.value.name.trim();
+  if (name === "" || categoryState.value.groupId === "") {
+    return;
+  }
+  const siblings = allCategories.value.filter((entry) => entry.group_public_id === categoryState.value.groupId);
+  createCategory.mutate(
+    {
+      budgetId: budgetId.value,
+      body: { group_public_id: categoryState.value.groupId, name, sort_order: siblings.length, is_hidden: false },
+    },
+    { onSuccess: () => (categoryOpen.value = false) },
+  );
+}
+
+interface ContextEdit {
+  kind: "group" | "category";
+  id: string;
+  groupId: string;
+  name: string;
+  hidden: boolean;
+  x: number;
+  y: number;
+}
+
+const contextEdit = ref<ContextEdit | null>(null);
+const contextInput = ref<{ inputRef?: HTMLInputElement } | null>(null);
+const contextLeft = computed(() => Math.max(8, Math.min((contextEdit.value?.x ?? 0) + 4, window.innerWidth - 340)));
+const contextTop = computed(() => Math.max(8, Math.min((contextEdit.value?.y ?? 0) + 4, window.innerHeight - 150)));
+
+function openContext(edit: ContextEdit): void {
+  contextEdit.value = edit;
+  void nextTick(() => contextInput.value?.inputRef?.focus());
+}
+
+function closeContext(): void {
+  contextEdit.value = null;
+}
+
+function openGroupContext(row: BudgetRow, x: number, y: number): void {
+  if (row.category) {
+    return;
+  }
+  openContext({ kind: "group", id: row.id, groupId: row.id, name: row.name, hidden: row.hidden, x, y });
+}
+
+function openCategoryContext(row: BudgetRow, x: number, y: number): void {
+  if (!row.category) {
+    return;
+  }
+  selectedId.value = row.category.id;
+  const source = allCategories.value.find((entry) => entry.public_id === row.category?.id);
+  openContext({
+    kind: "category",
+    id: row.category.id,
+    groupId: source?.group_public_id ?? "",
+    name: row.category.name,
+    hidden: row.category.is_hidden,
+    x,
+    y,
+  });
+}
+
+function openEditorFromMenu(row: BudgetRow): void {
+  const x = Math.max(16, Math.round(window.innerWidth / 2 - 160));
+  if (row.category) {
+    openCategoryContext(row, x, 140);
+    return;
+  }
+  openGroupContext(row, x, 140);
+}
+
+function saveContext(): void {
+  const edit = contextEdit.value;
+  if (!edit) {
+    return;
+  }
+  const name = edit.name.trim();
+  if (name === "") {
+    return;
+  }
+  if (edit.kind === "group") {
+    const source = allGroups.value.find((entry) => entry.public_id === edit.id);
+    updateGroup.mutate(
+      {
+        budgetId: budgetId.value,
+        groupId: edit.id,
+        body: { name, sort_order: source?.sort_order ?? 0, is_hidden: edit.hidden },
+      },
+      { onSuccess: () => closeContext() },
+    );
+    return;
+  }
+  const source = allCategories.value.find((entry) => entry.public_id === edit.id);
+  updateCategory.mutate(
+    {
+      budgetId: budgetId.value,
+      categoryId: edit.id,
+      body: {
+        group_public_id: edit.groupId || source?.group_public_id || "",
+        name,
+        sort_order: source?.sort_order ?? 0,
+        is_hidden: edit.hidden,
+      },
+    },
+    { onSuccess: () => closeContext() },
+  );
+}
+
+function toggleContextHidden(): void {
+  const edit = contextEdit.value;
+  if (!edit) {
+    return;
+  }
+  if (edit.kind === "group") {
+    const source = allGroups.value.find((entry) => entry.public_id === edit.id);
+    updateGroup.mutate(
+      {
+        budgetId: budgetId.value,
+        groupId: edit.id,
+        body: { name: edit.name.trim() || edit.name, sort_order: source?.sort_order ?? 0, is_hidden: !edit.hidden },
+      },
+      { onSuccess: () => closeContext() },
+    );
+    return;
+  }
+  const source = allCategories.value.find((entry) => entry.public_id === edit.id);
+  updateCategory.mutate(
+    {
+      budgetId: budgetId.value,
+      categoryId: edit.id,
+      body: {
+        group_public_id: edit.groupId || source?.group_public_id || "",
+        name: edit.name.trim() || edit.name,
+        sort_order: source?.sort_order ?? 0,
+        is_hidden: !edit.hidden,
+      },
+    },
+    { onSuccess: () => closeContext() },
+  );
+}
+
+function deleteContext(): void {
+  const edit = contextEdit.value;
+  if (!edit) {
+    return;
+  }
+  if (edit.kind === "group") {
+    removeGroup.mutate({ budgetId: budgetId.value, groupId: edit.id }, { onSuccess: () => closeContext() });
+    return;
+  }
+  removeCategory.mutate({ budgetId: budgetId.value, categoryId: edit.id }, { onSuccess: () => closeContext() });
+}
+
+function setHidden(kind: "group" | "category", id: string, hidden: boolean): void {
+  if (kind === "group") {
+    const source = allGroups.value.find((entry) => entry.public_id === id);
+    if (source) {
+      updateGroup.mutate({
+        budgetId: budgetId.value,
+        groupId: id,
+        body: { name: source.name, sort_order: source.sort_order, is_hidden: hidden },
+      });
+    }
+    return;
+  }
+  const source = allCategories.value.find((entry) => entry.public_id === id);
+  if (source) {
+    updateCategory.mutate({
+      budgetId: budgetId.value,
+      categoryId: id,
+      body: {
+        group_public_id: source.group_public_id,
+        name: source.name,
+        sort_order: source.sort_order,
+        is_hidden: hidden,
+      },
+    });
+  }
+}
+
+function moveGroup(id: string, delta: number): void {
+  const sorted = [...allGroups.value].sort((left, right) => left.sort_order - right.sort_order);
+  const index = sorted.findIndex((entry) => entry.public_id === id);
+  const current = sorted[index];
+  const target = sorted[index + delta];
+  if (!current || !target) {
+    return;
+  }
+  updateGroup.mutate({
+    budgetId: budgetId.value,
+    groupId: current.public_id,
+    body: { name: current.name, sort_order: target.sort_order, is_hidden: current.is_hidden },
+  });
+  updateGroup.mutate({
+    budgetId: budgetId.value,
+    groupId: target.public_id,
+    body: { name: target.name, sort_order: current.sort_order, is_hidden: target.is_hidden },
+  });
+}
+
+function moveCategory(id: string, delta: number): void {
+  const source = allCategories.value.find((entry) => entry.public_id === id);
+  if (!source) {
+    return;
+  }
+  const siblings = allCategories.value
+    .filter((entry) => entry.group_public_id === source.group_public_id)
+    .sort((left, right) => left.sort_order - right.sort_order);
+  const index = siblings.findIndex((entry) => entry.public_id === id);
+  const current = siblings[index];
+  const target = siblings[index + delta];
+  if (!current || !target) {
+    return;
+  }
+  for (const [entry, order] of [
+    [current, target.sort_order],
+    [target, current.sort_order],
+  ] as const) {
+    updateCategory.mutate({
+      budgetId: budgetId.value,
+      categoryId: entry.public_id,
+      body: { group_public_id: entry.group_public_id, name: entry.name, sort_order: order, is_hidden: entry.is_hidden },
+    });
+  }
+}
+
+function captureBudgetContext(event: MouseEvent): void {
+  const element = event.target as HTMLElement | null;
+  const rowElement = element?.closest("tbody tr");
+  if (!rowElement) {
+    return;
+  }
+  const body = rowElement.parentElement;
+  if (!body) {
+    return;
+  }
+  const index = Array.from(body.children).indexOf(rowElement);
+  const flat = rows.value.flatMap((group) => [group, ...(expanded.value[group.id] === false ? [] : group.children)]);
+  const name = rowElement.querySelector("td")?.innerText.trim().split("\n")[0] ?? "";
+  const row = flat.find((entry) => entry.name === name) ?? flat[index];
+  if (!row) {
+    return;
+  }
+  event.preventDefault();
+  if (row.category) {
+    openCategoryContext(row, event.clientX, event.clientY);
+  } else {
+    openGroupContext(row, event.clientX, event.clientY);
+  }
+}
 
 function rowId(row: BudgetRow): string {
   return row.id;
@@ -458,19 +761,62 @@ useShortcuts({
 });
 
 function rowMenuFor(row: BudgetRow) {
+  if (!row.category) {
+    return [
+      [
+        { label: t("budget.addCategory"), icon: icons.add, onSelect: () => openCategoryCreate(row.id) },
+        { label: t("budget.editGroup"), icon: icons.edit, onSelect: () => openEditorFromMenu(row) },
+      ],
+      [
+        {
+          label: row.hidden ? t("budget.unhide") : t("budget.hide"),
+          icon: row.hidden ? icons.show : icons.hide,
+          onSelect: () => setHidden("group", row.id, !row.hidden),
+        },
+        { label: t("settings.orderUp"), icon: icons.up, onSelect: () => moveGroup(row.id, -1) },
+        { label: t("settings.orderDown"), icon: icons.down, onSelect: () => moveGroup(row.id, 1) },
+      ],
+      [
+        {
+          label: t("budget.deleteGroup"),
+          icon: icons.delete,
+          color: "error",
+          onSelect: () => removeGroup.mutate({ budgetId: budgetId.value, groupId: row.id }),
+        },
+      ],
+    ];
+  }
+  const category = row.category;
   return [
-    { label: t("budget.move"), icon: icons.move, onSelect: () => openMove(row.id) },
-    {
-      label: t("budget.plan"),
-      icon: icons.preferences,
-      onSelect: () => (row.category ? openTarget(row.category) : undefined),
-    },
-    {
-      label: t("budget.snooze"),
-      icon: icons.snooze,
-      onSelect: () => (row.category ? toggleSnooze(row.category) : undefined),
-    },
+    [
+      { label: t("budget.move"), icon: icons.move, onSelect: () => openMove(row.id) },
+      { label: t("budget.plan"), icon: icons.preferences, onSelect: () => openTarget(category) },
+      { label: t("budget.snooze"), icon: icons.snooze, onSelect: () => toggleSnooze(category) },
+    ],
+    [
+      { label: t("budget.editCategory"), icon: icons.edit, onSelect: () => openEditorFromMenu(row) },
+      { label: t("budget.addCategory"), icon: icons.add, onSelect: () => openCategoryCreate(contextGroupFor(row)) },
+      {
+        label: row.hidden ? t("budget.unhide") : t("budget.hide"),
+        icon: row.hidden ? icons.show : icons.hide,
+        onSelect: () => setHidden("category", row.id, !row.hidden),
+      },
+    ],
+    [
+      { label: t("settings.orderUp"), icon: icons.up, onSelect: () => moveCategory(row.id, -1) },
+      { label: t("settings.orderDown"), icon: icons.down, onSelect: () => moveCategory(row.id, 1) },
+      {
+        label: t("budget.deleteCategory"),
+        icon: icons.delete,
+        color: "error",
+        onSelect: () => removeCategory.mutate({ budgetId: budgetId.value, categoryId: row.id }),
+      },
+    ],
   ];
+}
+
+function contextGroupFor(row: BudgetRow): string {
+  return allCategories.value.find((entry) => entry.public_id === row.id)?.group_public_id ?? "";
 }
 
 function cadenceLabel(category: MonthCategory): string {
@@ -530,10 +876,14 @@ function fundedColor(category: MonthCategory): "success" | "warning" | "error" {
 }
 
 function rowClass(row: { original: BudgetRow }): string {
-  if (row.original.category?.id === selectedId.value) {
-    return "bajet-budget-row-selected";
+  const classes = row.original.category ? [] : ["bg-elevated/40"];
+  if (row.original.hidden) {
+    classes.push("opacity-60");
   }
-  return row.original.category ? "" : "bg-elevated/40";
+  if (row.original.category?.id === selectedId.value) {
+    classes.push("bajet-budget-row-selected");
+  }
+  return classes.join(" ");
 }
 
 function selectChild(row: BudgetRow): void {
@@ -600,11 +950,23 @@ function selectChild(row: BudgetRow): void {
           size="sm"
           :aria-label="t('budget.filterAria')"
           @update:model-value="(value: string | number) => (filter = String(value) as Filter)" />
+        <UButton
+          class="ml-auto"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          :icon="icons.add"
+          :label="t('budget.addGroup')"
+          @click="openGroupCreate" />
       </div>
     </header>
 
     <div class="grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div v-if="isWide" class="min-w-0 overflow-x-auto" @keydown.capture="openActiveRowMenu">
+      <div
+        v-if="isWide"
+        class="min-w-0 overflow-x-auto"
+        @keydown.capture="openActiveRowMenu"
+        @contextmenu.capture="captureBudgetContext">
         <UTable
           v-model:expanded="expanded"
           :data="rows"
@@ -631,10 +993,29 @@ function selectChild(row: BudgetRow): void {
                 :class="row.getIsExpanded() ? 'rotate-90' : ''"
                 @click="row.toggleExpanded()" />
               <span class="text-highlighted text-sm font-semibold">{{ row.original.name }}</span>
+              <UBadge
+                v-if="row.original.hidden"
+                color="neutral"
+                variant="subtle"
+                size="sm"
+                :label="t('budget.hidden')" />
+              <UButton
+                :icon="icons.add"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="`${t('budget.addCategory')} ${row.original.name}`"
+                @click.stop="openCategoryCreate(row.original.id)" />
             </div>
             <div v-else class="flex min-w-0 flex-col gap-1 md:pl-5">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-highlighted text-sm font-medium">{{ row.original.name }}</span>
+                <UBadge
+                  v-if="row.original.hidden"
+                  color="neutral"
+                  variant="subtle"
+                  size="sm"
+                  :label="t('budget.hidden')" />
                 <UBadge
                   v-if="row.original.snoozed"
                   color="warning"
@@ -687,7 +1068,7 @@ function selectChild(row: BudgetRow): void {
           </template>
 
           <template #actions-cell="{ row }">
-            <UDropdownMenu v-if="row.original.category" :items="rowMenuFor(row.original)" :content="{ align: 'end' }">
+            <UDropdownMenu :items="rowMenuFor(row.original)" :content="{ align: 'end' }">
               <UButton
                 :icon="icons.more"
                 color="neutral"
@@ -701,10 +1082,24 @@ function selectChild(row: BudgetRow): void {
       </div>
 
       <div v-else class="min-w-0 space-y-3">
-        <UCard v-for="group in rows" :key="group.id" :ui="{ body: 'p-0 sm:p-0' }">
+        <UCard
+          v-for="group in rows"
+          :key="group.id"
+          :class="group.hidden ? 'opacity-60' : ''"
+          :ui="{ body: 'p-0 sm:p-0' }">
           <template #header>
-            <div class="flex items-baseline justify-between gap-2">
-              <h2 class="text-highlighted text-sm font-semibold">{{ group.name }}</h2>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <h2 class="text-highlighted text-sm font-semibold">{{ group.name }}</h2>
+                <UBadge v-if="group.hidden" color="neutral" variant="subtle" size="sm" :label="t('budget.hidden')" />
+                <UButton
+                  :icon="icons.add"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="`${t('budget.addCategory')} ${group.name}`"
+                  @click="openCategoryCreate(group.id)" />
+              </div>
               <span
                 class="text-sm font-semibold tabular-nums"
                 :class="minorFromWire(group.available) < 0 ? 'text-error' : 'text-highlighted'">
@@ -720,13 +1115,16 @@ function selectChild(row: BudgetRow): void {
               class="flex items-start justify-between gap-3 px-4 py-3"
               :class="row.category?.id === selectedId ? 'bajet-budget-row-selected' : ''">
               <div class="min-w-0">
-                <UButton
-                  color="neutral"
-                  variant="ghost"
-                  size="sm"
-                  class="max-w-full justify-start px-0 font-medium"
-                  :label="row.name"
-                  @click="selectChild(row)" />
+                <div class="flex flex-wrap items-center gap-2">
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    size="sm"
+                    class="max-w-full justify-start px-0 font-medium"
+                    :label="row.name"
+                    @click="selectChild(row)" />
+                  <UBadge v-if="row.hidden" color="neutral" variant="subtle" size="sm" :label="t('budget.hidden')" />
+                </div>
                 <p
                   v-if="row.category && categoryHint(row.category)"
                   class="mt-0.5 text-xs"
@@ -888,5 +1286,72 @@ function selectChild(row: BudgetRow): void {
         </div>
       </template>
     </UModal>
+
+    <UModal v-model:open="groupOpen" :title="t('budget.addGroup')" :dismissible="false">
+      <template #body>
+        <UFormField :label="t('settings.groupName')" required>
+          <UInput v-model="groupState.name" autofocus class="w-full" @keydown.enter="submitGroupCreate" />
+        </UFormField>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="groupOpen = false" />
+          <UButton :label="t('common.save')" :loading="createGroup.isPending.value" @click="submitGroupCreate" />
+        </div>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="categoryOpen" :title="t('budget.addCategory')" :dismissible="false">
+      <template #body>
+        <div class="space-y-4">
+          <UFormField :label="t('budget.group')" required>
+            <USelectMenu
+              v-model="categoryState.groupId"
+              :items="groupOptions"
+              label-key="label"
+              value-key="value"
+              class="w-full" />
+          </UFormField>
+          <UFormField :label="t('settings.categoryName')" required>
+            <UInput v-model="categoryState.name" autofocus class="w-full" @keydown.enter="submitCategoryCreate" />
+          </UFormField>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="ghost" :label="t('common.cancel')" @click="categoryOpen = false" />
+          <UButton :label="t('common.save')" :loading="createCategory.isPending.value" @click="submitCategoryCreate" />
+        </div>
+      </template>
+    </UModal>
+
+    <div v-if="contextEdit" class="fixed inset-0 z-50" role="presentation" @mousedown.self="closeContext">
+      <UCard
+        class="absolute w-80 shadow-xl"
+        :style="{ left: `${contextLeft}px`, top: `${contextTop}px` }"
+        :ui="{ body: 'space-y-3 p-3' }">
+        <UInput
+          ref="contextInput"
+          v-model="contextEdit.name"
+          autofocus
+          class="w-full"
+          :aria-label="contextEdit.kind === 'group' ? t('budget.contextEditGroup') : t('budget.contextEditCategory')"
+          @keydown.enter="saveContext"
+          @keydown.esc="closeContext" />
+        <div class="flex flex-wrap items-center gap-2">
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            :label="contextEdit.hidden ? t('budget.unhide') : t('budget.hide')"
+            @click="toggleContextHidden" />
+          <UButton color="error" variant="subtle" size="sm" :label="t('common.delete')" @click="deleteContext" />
+          <div class="ml-auto flex items-center gap-2">
+            <UButton color="neutral" variant="outline" size="sm" :label="t('common.cancel')" @click="closeContext" />
+            <UButton size="sm" :label="t('common.save')" @click="saveContext" />
+          </div>
+        </div>
+      </UCard>
+    </div>
   </AppLayout>
 </template>

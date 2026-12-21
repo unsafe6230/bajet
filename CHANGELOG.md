@@ -15,6 +15,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 - Label pengaturan target memakai istilah sehari-hari ("Jadwal", "Saat ganti
   bulan"); menu dan modal tetap Bahasa Indonesia.
 - Lembar panduan UI (`docs/UI.md`) diperbarui dengan pola tata letak baru.
+- Klik kanan baris anggaran membuka editor cepat (ubah nama, sembunyikan,
+  hapus) untuk kelompok maupun pos; tambah kelompok lewat tombol header, tambah
+  pos lewat `+` di baris kelompok. Klik kanan baris transaksi membuka menu
+  ubah/duplikat/tandai cocok/hapus. Baris tersembunyi tampil redup dengan badge
+  "Tersembunyi" dan bisa ditampilkan kembali.
+- Data `MonthGroup` API kini menyertakan `is_hidden`.
 
 ## [1.0.1] - 2026-12-13
 
