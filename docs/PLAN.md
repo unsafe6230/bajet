@@ -157,7 +157,7 @@ budgets            id, public_id, name, currency, timezone, first_month,
 budget_members     budget_id, user_id, role CHECK('owner','member'), created_at
                    PRIMARY KEY (budget_id, user_id)
 
-accounts           id, public_id, budget_id, name, kind CHECK('checking','savings','cash',
+accounts           id, public_id, budget_id, name, kind CHECK('checking','savings','cash','e_wallet',
                    'credit_card','line_of_credit','mortgage','auto_loan','student_loan',
                    'personal_loan','medical_debt','other_debt','asset','liability',
                    'loan','tracking'), opening_balance_minor, payment_category_id,

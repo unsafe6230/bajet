@@ -48,19 +48,24 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 - Daftar akun disatukan dalam satu list (bukan dua kartu terpisah) dengan
   subjudul `Akun anggaran` dan `Akun pelacak` beserta keterangan singkat;
   `Luar anggaran` dihapus.
+- Halaman Pengaturan > `Kategori` dan `Target` dihapus beserta komponennya;
+  `/settings` diarahkan ke `/settings/preferences` dan tautan pengaturan
+  memakai preferences. Rute lama `/settings/categories` dan `/settings/targets`
+  menjadi 404. Jenis akun `E-wallet` (`e_wallet`) ditambahkan ke grup Akun
+  anggaran lewat migrasi `202601010019`.
 - `Tambah akun` langsung membuka modal form tunggal akun manual (unlinked)
   tanpa langkah linked dan tanpa modal/tombol kembali: isi nama, pilih jenis
   akun lewat `USelectMenu` searchable dengan 3 label grup (Akun anggaran: Giro,
-  Tabungan, Tunai, Kartu kredit, Limit kredit; KPR dan utang: KPR, Kredit
+  Tabungan, Tunai, E-wallet, Kartu kredit, Limit kredit; KPR dan utang: KPR, Kredit
   kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain; Akun
   pelacak: Aset, Kewajiban), lalu isi saldo saat ini. Petunjuk grup dan tanda
   saldo utang tampil di bawah field; error validasi baru muncul setelah Simpan
   dan hilang saat diperbaiki. Utang dimasukkan positif dan disimpan negatif; akun anggaran
   otomatis on-budget, KPR/utang/pelacak di luar anggaran. Enum jenis akun di
-  backend/OpenAPI/kontrak diperluas dan migrasi `202601010018` memperbarui CHECK
-  `accounts.kind` tanpa menyentuh data.
+  backend/OpenAPI/kontrak diperluas dan migrasi `202601010018` + `202601010019` memperbarui CHECK
+  `accounts.kind` (termasuk `e_wallet`) tanpa menyentuh data.
 - Web mobile memakai bottom navigation tetap lima tab (Anggaran, Transaksi,
-  Rekening, Impor, Pengaturan); sidebar gelap dan hamburger disembunyikan di
+  Akun, Impor, Pengaturan); sidebar gelap dan hamburger disembunyikan di
   bawah `lg`, topbar mobile menampilkan merek anggaran + cari, dan area konten
   diberi ruang bawah `pb-20` agar baris terakhir tidak tertutup navigasi.
 - Semua tabel di web mobile berubah menjadi list kartu dengan komponen

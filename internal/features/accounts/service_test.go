@@ -55,6 +55,7 @@ func TestCreateAcceptsYnabKindsAndBudgetDefaults(t *testing.T) {
 		kind     string
 		onBudget bool
 	}{
+		{"e_wallet", true},
 		{"line_of_credit", true},
 		{"mortgage", false},
 		{"auto_loan", false},

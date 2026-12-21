@@ -82,11 +82,16 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   amplop anggaran) dan `Akun pelacak` (KPR/utang, aset, kewajiban; tidak ikut
   amplop anggaran). Istilah `Luar anggaran` sebagai judul kolom dihapus agar
   tidak ambigu.
+- **Pengaturan** hanya memuat `Anggota`, `Perangkat`, `Lampiran`, `Aktivitas`,
+  `Cadangan`, dan `Preferensi`; halaman `Kategori` dan `Target` sudah dihapus
+  (rute `/settings/categories` dan `/settings/targets` → 404). `/settings`
+  diarahkan ke `/settings/preferences`; tautan pengaturan di sidebar, palette,
+  dan bottom nav mobile memakai `/settings/preferences`.
 - **Tambah akun manual (unlinked)**: tombol `Tambah akun` langsung membuka
   modal form tunggal `AddAccountModal` (tanpa langkah linked/unlinked, tanpa
   modal bertumpuk, dan tanpa tombol Kembali). Isinya `Nama akun`, `Jenis akun`
   berupa `USelectMenu` searchable dengan label grup + opsi (`Akun anggaran`:
-  Giro, Tabungan, Tunai, Kartu kredit, Limit kredit; `KPR dan utang`: KPR,
+  Giro, Tabungan, Tunai, E-wallet, Kartu kredit, Limit kredit; `KPR dan utang`: KPR,
   Kredit kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain;
   `Akun pelacak`: Aset (mis. investasi), Kewajiban), dan `Saldo akun saat ini`.
   Petunjuk grup terpilih dan peringatan tanda saldo utang tampil sebagai teks

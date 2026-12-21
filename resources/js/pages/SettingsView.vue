@@ -4,11 +4,9 @@ import { computed } from "vue";
 import ActivitySection from "@/components/settings/ActivitySection.vue";
 import AttachmentsSection from "@/components/settings/AttachmentsSection.vue";
 import BackupSection from "@/components/settings/BackupSection.vue";
-import CategoriesSection from "@/components/settings/CategoriesSection.vue";
 import DesktopSection from "@/components/settings/DesktopSection.vue";
 import DevicesSection from "@/components/settings/DevicesSection.vue";
 import MembersSection from "@/components/settings/MembersSection.vue";
-import TargetsSection from "@/components/settings/TargetsSection.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
 import { icons } from "@/lib/icons";
@@ -20,8 +18,6 @@ const props = defineProps<{ tab: string }>();
 const desktop = isDesktop();
 
 const tabItems = computed(() => [
-  { label: t("settings.categories"), icon: icons.budget, to: "/settings/categories" },
-  { label: t("settings.targets"), icon: icons.target, to: "/settings/targets" },
   { label: t("settings.members"), icon: icons.user, to: "/settings/members" },
   { label: t("settings.devices"), icon: icons.device, to: "/settings/devices" },
   { label: t("settings.attachments"), icon: icons.import, to: "/settings/attachments" },
@@ -53,9 +49,7 @@ const theme = computed({
       <UNavigationMenu :items="tabItems" orientation="vertical" class="w-full" />
 
       <div class="min-w-0">
-        <CategoriesSection v-if="props.tab === 'categories'" />
-        <TargetsSection v-else-if="props.tab === 'targets'" />
-        <MembersSection v-else-if="props.tab === 'members'" />
+        <MembersSection v-if="props.tab === 'members'" />
         <DevicesSection v-else-if="props.tab === 'devices'" />
         <AttachmentsSection v-else-if="props.tab === 'attachments'" />
         <ActivitySection v-else-if="props.tab === 'activity'" />

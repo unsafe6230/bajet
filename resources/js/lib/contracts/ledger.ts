@@ -14,6 +14,7 @@ export const accountSchema = z.object({
     "checking",
     "savings",
     "cash",
+    "e_wallet",
     "credit_card",
     "line_of_credit",
     "mortgage",

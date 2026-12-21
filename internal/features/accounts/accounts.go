@@ -17,6 +17,7 @@ var kinds = map[string]struct{}{
 	"checking":       {},
 	"savings":        {},
 	"cash":           {},
+	"e_wallet":       {},
 	"credit_card":    {},
 	"line_of_credit": {},
 	"mortgage":       {},
@@ -35,6 +36,7 @@ var budgetKinds = map[string]struct{}{
 	"checking":       {},
 	"savings":        {},
 	"cash":           {},
+	"e_wallet":       {},
 	"credit_card":    {},
 	"line_of_credit": {},
 }

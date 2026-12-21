@@ -11,6 +11,7 @@ export const ACCOUNT_KINDS: readonly AccountKindDefinition[] = [
   { value: "checking", labelKey: "account.kindChecking", group: "budget", liability: false },
   { value: "savings", labelKey: "account.kindSavings", group: "budget", liability: false },
   { value: "cash", labelKey: "account.kindCash", group: "budget", liability: false },
+  { value: "e_wallet", labelKey: "account.kindEWallet", group: "budget", liability: false },
   { value: "credit_card", labelKey: "account.kindCreditCard", group: "budget", liability: true },
   { value: "line_of_credit", labelKey: "account.kindLineOfCredit", group: "budget", liability: true },
   { value: "mortgage", labelKey: "account.kindMortgage", group: "debt", liability: true },

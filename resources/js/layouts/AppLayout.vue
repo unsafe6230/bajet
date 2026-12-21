@@ -70,7 +70,7 @@ const mobileNavItems = computed(() => [
   {
     label: t("nav.settings"),
     icon: icons.settings,
-    to: "/settings/categories",
+    to: "/settings/preferences",
     active: route.path.startsWith("/settings"),
   },
 ]);
@@ -93,7 +93,7 @@ const paletteGroups = computed(() => [
       { label: t("nav.budget"), icon: icons.budget, onSelect: () => void router.push(`/budget/${currentMonth()}`) },
       { label: t("nav.transactions"), icon: icons.transactions, onSelect: () => void router.push("/transactions") },
       { label: t("nav.accounts"), icon: icons.accounts, onSelect: () => void router.push("/accounts") },
-      { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/categories") },
+      { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
     ],
   },
 ]);
@@ -184,7 +184,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
             variant="ghost"
             size="sm"
             :aria-label="t('nav.settings')"
-            @click="router.push('/settings/categories')" />
+            @click="router.push('/settings/preferences')" />
         </div>
       </template>
     </UDashboardSidebar>

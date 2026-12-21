@@ -24,12 +24,12 @@ Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB
   transaksi. Kata rekening tersisa hanya untuk konteks mutasi bank.
 - `Tambah akun` langsung membuka modal form tunggal `AddAccountModal` (tanpa
   langkah linked/unlinked, tanpa modal bertumpuk, tanpa tombol kembali):
-  `Nama akun`, `Jenis akun` berupa `USelectMenu` searchable berlabel grup + 13
+  `Nama akun`, `Jenis akun` berupa `USelectMenu` searchable berlabel grup + 14
   opsi, dan `Saldo akun saat ini`. Petunjuk grup dan peringatan tanda saldo
   utang tampil redup di bawah field; error validasi hanya muncul setelah `Simpan`
   dan langsung hilang saat diperbaiki. Batal/Simpan tersedia.
-- 13 jenis unlinked dalam tiga grup: **Akun anggaran** (Giro, Tabungan, Tunai,
-  Kartu kredit, Limit kredit), **KPR dan utang** (KPR, Kredit kendaraan, Kredit
+- 14 jenis unlinked dalam tiga grup: **Akun anggaran** (Giro, Tabungan, Tunai,
+  E-wallet, Kartu kredit, Limit kredit), **KPR dan utang** (KPR, Kredit kendaraan, Kredit
   pendidikan, Kredit pribadi, Utang medis, Utang lain), **Akun pelacak** (Aset
   (mis. investasi), Kewajiban). Nilai lama `loan`/`tracking` dipertahankan agar
   data lama tetap terbaca.
@@ -45,18 +45,30 @@ Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB
   diperbarui, label jenis dipusatkan di `resources/js/lib/accounts.ts` dan
   dipakai `AccountsView`/`TransactionsView`/`AddAccountModal`. Tes
   `TestCreateAcceptsYnabKindsAndBudgetDefaults` ditambahkan.
-- Migrasi `202601010018_expand_account_kinds.sql` (sealed) memperbarui CHECK
-  `accounts.kind` lewat `writable_schema` + `schema_version` tanpa membongkar
-  baris/foreign key; `db/schema.sql` dan sqlc digenerate ulang.
+- **E-wallet**: jenis `e_wallet` (label `E-wallet`) ditambahkan ke grup **Akun
+  anggaran**; migrasi `202601010019_add_ewallet_account_kind.sql` memperluas
+  CHECK `accounts.kind`, backend/OpenAPI/kontrak zod/helper ikut diperbarui.
+  Akun E-wallet tersimpan on-budget dan bukan liabilitas.
+- **Pengaturan** > `Kategori` (`/settings/categories`) dan `Target`
+  (`/settings/targets`) dihapus beserta komponen `CategoriesSection.vue` dan
+  `TargetsSection.vue`; tab tersisa Anggota, Perangkat, Lampiran, Aktivitas,
+  Cadangan, Preferensi. `/settings` redirect ke `/settings/preferences`, tautan
+  sidebar/palette/bottom nav memakai preferences, rute lama jatuh ke 404.
+- Migrasi `202601010018_expand_account_kinds.sql` memperbarui CHECK `accounts.kind`
+  lewat `writable_schema` + `schema_version` tanpa membongkar baris/foreign key,
+  lalu `202601010019_add_ewallet_account_kind.sql` menambah `e_wallet`; kedua
+  migrasi sealed dan `db/schema.sql` + sqlc digenerate ulang.
 
 ### Bukti
 
 | Skenario Playwright | Hasil |
 | --- | --- |
 | Klik `Tambah akun` | langsung modal form tunggal: `Tambah akun manual`, `Nama akun`, `Jenis akun`, `Saldo akun saat ini`, Batal/Simpan; tanpa langkah linked/unlinked atau tombol Kembali |
-| Pilih jenis akun | `USelectMenu` muncul dengan 3 label grup (`Akun anggaran`, `KPR dan utang`, `Akun pelacak`) dan 13 opsi: Giro, Tabungan, Tunai, Kartu kredit, Limit kredit, KPR, Kredit kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain, Aset (mis. investasi), Kewajiban; pilihan KPR menampilkan petunjuk grup + peringatan saldo utang di bawah field |
+| Pilih jenis akun | `USelectMenu` muncul dengan 3 label grup (`Akun anggaran`, `KPR dan utang`, `Akun pelacak`) dan 14 opsi: Giro, Tabungan, Tunai, E-wallet, Kartu kredit, Limit kredit, KPR, Kredit kendaraan, Kredit pendidikan, Kredit pribadi, Utang medis, Utang lain, Aset (mis. investasi), Kewajiban; pilihan KPR menampilkan petunjuk grup + peringatan saldo utang di bawah field |
 | Validasi form | Simpan kosong menampilkan 3 error; setelah field diisi error hilang tanpa menutup modal; Simpan valid menutup modal |
 | Simpan `Tes KPR 4` (KPR, 4850) | DB `kind=mortgage`, `opening_balance_minor=-485000`, `is_on_budget=0`; baris tes dihapus kembali |
+| Simpan `Tes E-wallet` jenis E-wallet saldo `250000` | DB `kind=e_wallet`, `opening_balance_minor=25000000`, `is_on_budget=1`; baris tes dihapus kembali |
+| Hapus halaman pengaturan | `/settings` → `/settings/preferences`; `/settings/categories` dan `/settings/targets` → `/404`; tab Pengaturan tinggal Anggota, Perangkat, Lampiran, Aktivitas, Cadangan, Preferensi |
 | Simpan `Tes KPR` jenis KPR saldo `4850` | modal tertutup; DB `kind=mortgage`, `opening_balance_minor=-485000`, `is_on_budget=0`; daftar menampilkan `KPR` dan `-Rp4.850`; baris tes dihapus kembali |
 | Istilah akun | sidebar `Kelola akun`, tab bawah `Akun`, tombol `Tambah akun`, judul `Akun`; `just verify` hijau |
 | Migrasi pada salinan DB | `202601010018_expand_account_kinds.sql` OK, `status` versi terbaru; migrasi live saat backend restart OK |
