@@ -22,6 +22,7 @@ import (
 	"bajet/internal/features/schedules"
 	"bajet/internal/features/setup"
 	"bajet/internal/features/transactions"
+	"bajet/internal/features/undo"
 	"bajet/internal/features/users"
 	"bajet/internal/pkg/log"
 	"bajet/internal/platform/clock"
@@ -111,6 +112,8 @@ type application struct {
 	categories   *categories.Handler
 	payees       *payees.Handler
 	transactions *transactions.Handler
+	undo         *undo.Handler
+	undoSvc      *undo.Service
 	schedules    *schedules.Handler
 	imports      *imports.Handler
 	importRunner *imports.Service

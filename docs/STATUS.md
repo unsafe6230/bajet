@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P15 (menu Refleksi + chart pengeluaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P16 (undo tree per anggaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,49 @@ Tanggal: 2026-12-22. Fase terakhir: **P15 (menu Refleksi + chart pengeluaran)**.
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P16 — undo tree bercabang per anggaran (2026-12-22)
+
+### Selesai
+
+- Riwayat undo/redo disimpan di server per anggaran (dipakai bersama semua
+  anggota) pada tabel `undo_nodes` dan `undo_heads`
+  (`202601010020_create_undo_tree.sql`): node menyimpan `parent_id`,
+  `action`, `label_key`, `label_params`, `target`, `inverse_patch`,
+  `forward_patch`, `schema_version`, `depth`, `created_at`; setiap patch berupa
+  JSON baris `upsert`/`delete` dengan nominal tetap integer minor. Maksimal
+  **500 node** per anggaran; node tertua dipangkas dengan reparent anak agar
+  pohon tetap utuh.
+- Pencatatan otomatis lewat middleware `trackUndo` untuk mutasi data anggaran:
+  alokasi/pindah/snooze/target, akun CRUD + rekonsiliasi, kelompok/pos CRUD,
+  pihak CRUD, transaksi CRUD + transfer + split, dan jadwal CRUD + posting.
+  **Impor e-statement, lampiran, backup, auth, perangkat, dan anggota tidak
+  masuk pohon undo.** Snapshot sebelum/sesudah memakai transaksi SQLite dengan
+  `defer_foreign_keys`.
+- API: `GET /api/v1/budgets/{id}/undo` (pohon), `POST .../undo` (batalkan satu
+  langkah), `POST .../undo/redo` (ulangi), `POST .../undo/checkout` dengan
+  `node_id` atau `null` untuk kondisi awal; perpindahan cabang lewat LCA
+  (undo ke LCA lalu forward ke target) dalam satu transaksi; konflik mengembalikan
+  `409 undo_conflict`.
+- UI: tombol Batalkan/Ulangi/Riwayat di navbar desktop (halaman ber-header
+  sendiri) dan topbar mobile, item Riwayat/Batalkan/Ulangi di user menu,
+  slideover **Riwayat perubahan** berisi pohon bercabang (node aktif bertanda
+  `Saat ini`, node jalur aktif disorot, klik node untuk checkout), toast dengan
+  aksi `Ulangi`/`Batalkan`, dan shortcut `Cmd/Ctrl+Z` (undo) serta
+  `Shift+Cmd/Ctrl+Z` (redo) yang tidak aktif saat fokus di input/textarea/select
+  atau contenteditable. Semua query anggaran, transaksi, akun, kategori, target,
+  impor, lampiran, dan audit di-invalidate setelah undo/redo/checkout.
+
+### Bukti
+
+| Skenario | Hasil |
+| --- | --- |
+| API buat kelompok → undo → redo | kelompok hilang saat undo, kembali saat redo; `head_id` dan `redo_id` berpindah sesuai pohon |
+| API buat transaksi → undo → redo | transaksi hilang/kembali; checkout `null` mengembalikan kondisi awal |
+| API hapus transaksi → undo | transaksi terhapus kembali muncul dari patch `upsert` |
+| Checkout cabang | checkout node transaksi memulihkan kelompok+transaksi; checkout node kelompok menghapus transaksi; checkout `null` menghapus keduanya |
+| Playwright desktop | user menu → Riwayat membuka slideover pohon; klik `Transaksi ditambahkan` memindahkan node aktif; `Ctrl+Z` dua kali memundurkan ke awal; toast `Dibatalkan: …` dengan aksi `Ulangi`; 0 error konsol |
+| Gate | `just verify` exit 0 (termasuk `check-api`, `check-sqlc`, `check-migrations-sealed`, `check-complexity`, `check-ui`) |
 
 ## P15 — menu Refleksi dengan chart pengeluaran (2026-12-22)
 

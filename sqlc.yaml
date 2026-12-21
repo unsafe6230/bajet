@@ -184,6 +184,17 @@ sql:
 
   - engine: sqlite
     schema: db/schema.sql
+    queries: internal/features/undo/queries.sql
+    gen:
+      go:
+        package: undosqlc
+        out: internal/features/undo/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+
+  - engine: sqlite
+    schema: db/schema.sql
     queries: internal/features/audit/queries.sql
     gen:
       go:

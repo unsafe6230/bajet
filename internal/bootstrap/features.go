@@ -18,6 +18,7 @@ import (
 	"bajet/internal/features/schedules"
 	"bajet/internal/features/setup"
 	"bajet/internal/features/transactions"
+	"bajet/internal/features/undo"
 	"bajet/internal/features/users"
 
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -41,6 +42,7 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	categoryService := categories.NewService(categories.NewSQLRepository(a.db), a.now)
 	payeeService := payees.NewService(payees.NewSQLRepository(a.db), a.now)
 	transactionService := transactions.NewService(transactions.NewSQLRepository(a.db), a.now)
+	undoService := undo.NewService(undo.NewSQLRepository(a.db), a.now)
 	scheduleService := schedules.NewService(schedules.NewSQLRepository(a.db), a.now)
 	importService := imports.NewService(
 		imports.NewSQLRepository(a.db),
@@ -94,6 +96,8 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	a.categories = categories.NewHandler(categoryService, a.log)
 	a.payees = payees.NewHandler(payeeService, a.log)
 	a.transactions = transactions.NewHandler(transactionService, a.log)
+	a.undoSvc = undoService
+	a.undo = undo.NewHandler(undoService, a.log)
 	a.schedules = schedules.NewHandler(scheduleService, a.log)
 	a.imports = imports.NewHandler(importService, a.log)
 	a.importRunner = importService

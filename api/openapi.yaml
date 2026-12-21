@@ -1024,6 +1024,103 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/undo:
+    get:
+      tags: [budgets]
+      operationId: getBudgetUndoTree
+      summary: Pohon riwayat undo dan redo per anggaran
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Pohon riwayat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UndoTree"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [budgets]
+      operationId: postBudgetUndo
+      summary: Batalkan satu langkah riwayat
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Pohon riwayat setelah dibatalkan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UndoTree"
+        "409":
+          description: Tidak ada langkah untuk dibatalkan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/undo/redo:
+    post:
+      tags: [budgets]
+      operationId: postBudgetRedo
+      summary: Ulangi satu langkah riwayat yang dibatalkan
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Pohon riwayat setelah diulang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UndoTree"
+        "409":
+          description: Tidak ada langkah untuk diulang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/undo/checkout:
+    post:
+      tags: [budgets]
+      operationId: postBudgetUndoCheckout
+      summary: Kembali ke satu node atau kondisi awal
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UndoCheckoutRequest"
+      responses:
+        "200":
+          description: Pohon riwayat setelah checkout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UndoTree"
+        "409":
+          description: Node riwayat tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/budgets/{id}/members:
     get:
       tags: [members]
@@ -4471,6 +4568,54 @@ components:
         end_month:
           type: [string, "null"]
 
+    UndoNode:
+      type: object
+      additionalProperties: false
+      required:
+        [id, parent_id, action, label_key, label_params, target, created_at, depth, active, on_head_path]
+      properties:
+        id:
+          type: string
+        parent_id:
+          type: [string, "null"]
+        action:
+          type: string
+        label_key:
+          type: string
+        label_params:
+          type: object
+          additionalProperties: true
+        target:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        depth:
+          type: integer
+        active:
+          type: boolean
+        on_head_path:
+          type: boolean
+    UndoTree:
+      type: object
+      additionalProperties: false
+      required: [head_id, redo_id, nodes]
+      properties:
+        head_id:
+          type: [string, "null"]
+        redo_id:
+          type: [string, "null"]
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/UndoNode"
+    UndoCheckoutRequest:
+      type: object
+      additionalProperties: false
+      required: [node_id]
+      properties:
+        node_id:
+          type: [string, "null"]
     BackupFile:
       type: object
       additionalProperties: false

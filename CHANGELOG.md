@@ -5,6 +5,16 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ## [Unreleased]
 
+### Ditambahkan
+
+- Riwayat undo/redo bercabang per anggaran (dipakai bersama anggota): API pohon
+  undo (`GET/POST /api/v1/budgets/{id}/undo`, `/redo`, `/checkout`), patch baris
+  JSON per langkah, batas 500 node, `409 undo_conflict`, dan pengecualian impor.
+- UI **Riwayat perubahan** berupa slideover pohon bercabang dengan node aktif dan
+  checkout klik; tombol Batalkan/Ulangi/Riwayat di header dan user menu, shortcut
+  `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z` (tidak mengganggu input), serta toast dengan
+  aksi `Ulangi`/`Batalkan`.
+
 ### Diubah
 
 - Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap

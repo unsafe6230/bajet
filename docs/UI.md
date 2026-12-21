@@ -216,6 +216,7 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Anggota | `UUser` / `UAvatarGroup` |
 | Import PDF (P5) | `UFileUpload` + `UProgress` |
 | Skeleton saat memuat | `USkeleton` (bukan teks "Memuat…") |
+| Pohon riwayat undo | `USlideover` + `UndoTree` (`components/undo/UndoTree.vue`, `UndoTreeBranch.vue`) |
 
 ## 3. Pola wajib
 
@@ -267,6 +268,15 @@ menyorot baris terpilih dan latar baris grup; sel Sisa memakai `AvailablePill`.
 </UModal>
 ```
 
+### Riwayat perubahan (undo tree)
+
+- Pohon riwayat dibuka dari ikon `Riwayat` di navbar/topbar atau item Riwayat di
+  user menu; `UndoTree` merender cabang dari `parent_id` dengan node aktif
+  bertanda `Saat ini`, dan klik node memanggil checkout (termasuk `Kondisi awal`).
+- Shortcut `Cmd/Ctrl+Z` dan `Shift+Cmd/Ctrl+Z` tidak aktif saat fokus di input,
+  textarea, select, atau contenteditable. Toast hasil undo/redo menyediakan aksi
+  `Ulangi`/`Batalkan`.
+
 ### Umpan balik
 
 - Mutasi sukses yang tidak mengubah fokus: tidak ada toast (angka sudah berubah).
@@ -297,7 +307,7 @@ menyorot baris terpilih dan latar baris grup; sel Sisa memakai `AvailablePill`.
 
 - Ikon dari `resources/js/lib/icons.ts`; nama ikon tidak muncul di komponen.
 - Shortcut: `/` cari, `n` baru, `j`/`k` baris, `Esc` tutup, `Cmd+K` palette,
-  `Cmd+Z` urungkan. Semua bisa dimatikan di Preferensi (localStorage
+  `Cmd+Z` batalkan perubahan terakhir, `Shift+Cmd+Z` ulangi. Semua bisa dimatikan di Preferensi (localStorage
   `bajet.shortcuts`), dan tidak aktif saat fokus di input.
 - Satu `<main id="main-content">`; skip link di `BaseLayout`; fokus kembali ke
   pemicu setelah modal/slideover ditutup; `aria-live="polite"` pada angka RTA.

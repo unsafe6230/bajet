@@ -170,6 +170,10 @@ category_targets   id, category_id, cadence CHECK('weekly','monthly','yearly','c
                    due_day, due_month, due_date, repeat_months, start_month, end_month,
                    created_at, updated_at        -- satu target aktif per kategori
 target_snoozes     category_id, month, created_at   PRIMARY KEY (category_id, month)
+undo_nodes         id, public_id, budget_id, parent_id, actor_user_id, action, label_key,
+                   label_params, target, inverse_patch, forward_patch, schema_version,
+                   depth, created_at
+undo_heads         budget_id PRIMARY KEY, head_node_id, redo_child_id, updated_at, updated_by
 
 payees             id, public_id, budget_id, name UNIQUE(budget_id, lower), last_category_id,
                    ignored, created_at, updated_at
@@ -223,6 +227,7 @@ repository_sql.go · repository_mem.go · dto.go · errors.go · queries.sql`):
 | `payees` | CRUD, auto-kategori dari riwayat |
 | `statement` | upload → parse → review → commit, profil bank, dedupe |
 | `devices` | device token untuk desktop/mobile |
+| `undo` | pohon undo/redo per anggaran: snapshot patch, checkout cabang, batas 500 node; impor dikecualikan |
 | `export` | CSV/JSON seluruh budget (portabilitas, wajib untuk self-host) |
 
 Slice chassis yang dipertahankan: `auth`, `passkeys`, `users`, `profile`, `audit`, `system`.
@@ -250,6 +255,8 @@ POST   /api/v1/imports                 multipart: file, account_id, password?
 GET    /api/v1/imports/:id             status + rows (poll 202)
 PATCH  /api/v1/imports/:id/rows        terima/skip/ubah kategori
 POST   /api/v1/imports/:id/commit
+GET    /api/v1/budgets/:id/undo
+POST   /api/v1/budgets/:id/undo | /undo/redo | /undo/checkout
 GET    /api/v1/sync?since=<cursor>     (P7, untuk delta)
 ```
 
