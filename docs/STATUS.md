@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-21. Fase terakhir: **P10 (UI/UX ala register)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-21. Fase terakhir: **P10 (UI/UX register anggaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -14,11 +14,11 @@ Tanggal: 2026-12-21. Fase terakhir: **P10 (UI/UX ala register)**. Rilis terakhir
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/mrrizkin/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
 
-## P10 — UI/UX ala register (2026-12-21)
+## P10 — UI/UX register anggaran (2026-12-21)
 
 ### Selesai
 
-- Shell `AppLayout`: sidebar navy seperti register, header anggaran + nama
+- Shell `AppLayout`: sidebar navy, header anggaran + nama
   anggaran, navigasi Anggaran/Transaksi/Impor, daftar rekening on-budget dengan
   total saldo dan pill merah untuk saldo negatif, klik rekening membuka
   register `/transactions?account=<id>`, footer pengguna + ikon pengaturan.

@@ -13,13 +13,12 @@ Referensi yang dibaca untuk dokumen ini:
 - `../../dak/omniscan` — sumber parsing e-statement: `internal/platform/pdfx` (pdf_oxide),
   `internal/features/estatements/{bca,bri,bni,mandiri,permata,cimb,ocbc,danamon,maybank,bjb,kanti,bpddiy}`,
   corpus `testdata/corpus/*`, pola upload 202 + polling di `internal/platform/scanpipe`.
-- `artifacts/` (lokal, tidak di-commit) — catatan dan ringkasan register (metode), screenshot UI register.
 
 ---
 
 ## 1. Produk
 
-Aplikasi budgeting **zero-based / envelope** bergaya register untuk satu rumah tangga
+Aplikasi budgeting **zero-based / envelope** untuk satu rumah tangga
 (2+ akun pengguna yang berbagi budget), self-hosted, satu container, data di SQLite.
 
 Satu server, empat target klien (iOS ditahan, arsitekturnya tetap disiapkan):
@@ -37,7 +36,7 @@ notifikasi push/email.
 
 ## 2. Metode budgeting yang diimplementasikan
 
-Diambil dari catatan + ringkasan (`artifacts/`, lokal). Ini yang menentukan skema.
+Metode inilah yang menentukan skema.
 
 - **Ready to Assign (RTA)**: semua pemasukan masuk ke satu kolam, lalu dibagikan ke
   kategori sampai nol. RTA boleh negatif bila assignment melebihi uang.
@@ -104,7 +103,7 @@ Bulan mengikuti `budget.timezone` (`Asia/Jakarta` default), bukan jam server.
 | A20 | Split transaksi dan transaksi terjadwal masuk v1 | keduanya murah sekarang, mahal sebagai migrasi data nanti | `transactions.parent_id` + tabel `schedules`, satu tabel `transaction_splits` |
 | A21 | PDF statement disimpan selamanya; UI menyediakan hapus satu / beberapa / semua | self-hosted, arsip = fitur, bukan beban | `attachments/` masuk `bajet backup`; hapus = hapus file + metadata |
 | A22 | Bahasa Indonesia default dengan istilah sehari-hari (§13) | metode ini gagal dipakai kalau istilahnya harus dipelajari dulu | katalog `en` dipertahankan di `resources/js/i18n/en`, tapi tidak diprioritaskan |
-| A23 | Repo privat di Forgejo (`ssh://git@forgejo:2222/mrrizkin/bajet`); artefak besar di `artifacts/` dan di-`.gitignore` | berkas 763 MB tidak boleh masuk git | catatan & screenshot tetap di `artifacts/` (lokal) |
+| A23 | Repo privat di Forgejo (`ssh://git@forgejo:2222/mrrizkin/bajet`); artefak besar di `artifacts/` dan di-`.gitignore` | berkas besar tidak boleh masuk git | tetap lokal di `artifacts/` |
 | A24 | Mesin bulan adalah fungsi murni `budget.Month(MonthInput)`; repository mengumpulkan data mentah, handler tidak menghitung | satu tempat untuk RTA, rollover, target, snooze, dan kartu; properti bisa diuji tanpa DB | query hanya membaca baris, tidak ada saldo tersimpan yang bisa melenceng |
 | A25 | Overspending uniform: kelebihan belanja tunai dan kartu sama-sama menjadi `deficit` bulan itu dan mengurangi RTA bulan berikutnya; tidak ada auto-move ke pos kartu. Pembayaran kartu = transfer berkategori dari bank ke kartu | metode tetap konsisten untuk kedua jenis uang tanpa tabel pos tersembunyi | `deficit` dihitung ulang dari ledger; pos pembayaran hanya turun lewat `activity` baris keluar |
 
@@ -315,7 +314,7 @@ Vue 3 + Vue Router + TanStack Query + Nuxt UI. Tidak ada Inertia.
   sudah dibuka tetap terbaca offline.
 - **Offline tulis**: mutasi optimistik + antrean (`persistQueryClient`), dikirim ulang
   saat online; konflik diselesaikan server-wins dengan toast, bukan dialog.
-- Layar utama `/budget/:month` meniru tabel register: kiri grup + pos, kanan panel detail
+- Layar utama `/budget/:month` berupa tabel register: kiri grup + pos, kanan panel detail
   pos. Tiga kolom `dialokasikan · terpakai · sisa`. Edit nominal inline (klik angka),
   `Enter` simpan, `Esc` batal, `Cmd+Z` batalkan lewat toast.
 - Kontrak zod di `resources/js/lib/contracts/*` dibangkitkan dari `api/openapi.yaml`
@@ -394,7 +393,7 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
 | **P0** | Fork kinstack → `bajet`; chassis bonkos; hapus Postgres/Valkey/RustFS/Gotenberg/SMTP/OAuth/SAML/2FA/Inertia/templ; SQLite + goose + sqlc sqlite; session store SQLite; `/api/v1` + OpenAPI + device token + `check-api`; shell SPA; Dockerfile cgo | image jalan, `docker run` → `/setup`, `just verify` hijau, `check-money` + `check-api` ada |
 | **P1** | `users`, `auth`, `passkeys`, `profile`, `audit`, `system` diadaptasi; `platform/access`; budget + membership; wizard setup; tanpa signup publik; CLI `bajet user add/passwd` | 2 akun berbagi 1 budget; passkey login; tidak ada rute yang bocor lintas budget (test) |
 | **P2** | akun, kategori, grup, payee, transaksi, transfer, saldo, rekonsiliasi | input manual lengkap; saldo akun = opening + Σ transaksi (test) |
-| **P3** | mesin bulan: assignment, RTA, target (semua cadence), snooze, rollover, kartu kredit | invariant §2 lulus properti + simulasi; paritas terhadap contoh register di ringkasan |
+| **P3** | mesin bulan: assignment, RTA, target (semua cadence), snooze, rollover, kartu kredit | invariant §2 lulus properti + simulasi |
 | **P4** | UI budget (tabel 3 kolom, panel kategori), transaksi, akun, rekonsiliasi; i18n id/en | alur harian: catat transaksi < 10 detik; axe bersih untuk halaman utama |
 | **P5** | import: porting `pdfx` + **12 parser bank** + corpus; upload/poll/review/commit; deteksi bank; dedupe; hapus lampiran (satu/beberapa/semua) | seluruh corpus lulus; commit idempoten; statement bersaldo tidak cocok ditolak |
 | **P6** | pairing perangkat lewat browser, scopes, rotasi token; audit akses | desktop bisa login tanpa mengetik password berulang |
@@ -448,7 +447,7 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
 4. **Web = SPA + PWA**, Inertia dibuang, TanStack Query untuk server state (A11).
 5. **PDF disimpan selamanya**, dengan hapus satu / beberapa / semua (A21).
 6. **Bahasa Indonesia** sebagai default, istilah sehari-hari (§13); katalog `en` tetap ada.
-7. Artefak besar di `artifacts/`, di-`.gitignore`; catatan & screenshot di `artifacts/` (A23).
+7. Artefak besar di `artifacts/`, di-`.gitignore` (A23).
 
 Sisa yang perlu dipastikan (tidak menghambat P0):
 
@@ -460,29 +459,6 @@ Sisa yang perlu dipastikan (tidak menghambat P0):
 Aturan: UI tidak menjelaskan metode. Istilah yang dipakai adalah kata yang sudah
 dipakai orang di rumah. Tidak ada tooltip yang mengulang label — kalau sebuah
 angka butuh penjelasan, layoutnya yang salah.
-
-| Konsep | register | Bajet |
-| --- | --- | --- |
-| Ready to Assign | Ready to Assign | **Belum dialokasikan** |
-| Budget | Budget | **Anggaran** |
-| Category | Category | **Pos** |
-| Category group | Group | **Kelompok** |
-| Assigned / Budgeted | Assigned | **Dialokasikan** |
-| Activity | Activity | **Terpakai** |
-| Available | Available | **Sisa** |
-| Target | Target | **Target** (dengan kalimat: "sisihkan RpX tiap bulan") |
-| Set aside another | Set aside another | **Tambah lagi** |
-| Refill up to | Refill up to | **Isi sampai** |
-| Snooze | Snooze | **Lewati bulan ini** |
-| Rollover | Rollover | **Sisa bulan lalu** |
-| Account | Account | **Rekening** |
-| Payee | Payee | **Penerima** |
-| Transfer | Transfer | **Pindah dana** |
-| Cleared / Reconciled | Cleared/Reconciled | **Cocok** / **Sudah dicek** |
-| Overspent | Overspent | **Lewat RpX** |
-| Credit card payment | CC Payment | **Pembayaran kartu** |
-| Inflow / Outflow | Inflow/Outflow | **Uang masuk** / **Uang keluar** |
-| Debt snowball | Debt Snowball | **Lunasi utang** |
 
 Standar UI yang mengikat:
 

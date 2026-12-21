@@ -7,7 +7,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Diubah
 
-- Tampilan web dan desktop mengikuti tata letak register register: sidebar gelap
+- Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap
   berisi daftar rekening dan saldonya, header anggaran dengan kartu "Belum
   dialokasikan" + tombol Alokasikan, baris pos dengan petunjuk target dan pill
   sisa berwarna, panel detail pos yang lebih lengkap, serta register transaksi

@@ -37,8 +37,8 @@
   --ui-border-inverted: var(--ui-color-neutral-50);
 }
 
-/* Bajet design tokens layered on Nuxt UI. The shell sidebar borrows the
-   register-style navy surface so accounts and balances read as the budget spine. */
+/* Bajet design tokens layered on Nuxt UI. The shell sidebar uses a navy
+   surface so accounts and balances read as the budget spine. */
 :root {
   --bajet-sidebar-bg: #1f2b4d;
   --bajet-sidebar-bg-muted: #283760;

@@ -21,10 +21,11 @@ komponennya di MCP Nuxt UI (`search_components`, `get_component`,
 5. **Edit di tempat.** Nominal dan kategori diubah di baris tabel, bukan di
    halaman form terpisah.
 
-## 2. Tata letak ala register
+## 2. Tata letak register anggaran
 
-Acuan visual diambil dari panduan register di `artifacts/` (lokal, tidak di-commit).
-Bahasa tetap Bahasa Indonesia sehari-hari (lihat `docs/PLAN.md` §13).
+Acuan visual adalah tabel register anggaran: sidebar rekening, header bulan + RTA,
+tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
+(lihat `docs/PLAN.md` §13).
 
 - **Sidebar gelap** (`AppLayout`) memuat nama anggaran, navigasi utama
   (Anggaran, Transaksi, Impor), lalu daftar rekening on-budget dengan total

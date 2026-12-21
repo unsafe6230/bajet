@@ -8,7 +8,6 @@ data
 storage
 tmp
 artifacts
-artifacts
 docs/screenshots
 *.db
 *.db-wal
