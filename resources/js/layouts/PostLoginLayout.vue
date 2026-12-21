@@ -25,12 +25,11 @@ const avatarUrl = computed(() => {
   return `https://api.dicebear.com/11.x/jonna/svg?seed=${encodeURIComponent(seed)}`;
 });
 
-const navItems = computed(() => [
-  { label: t("nav.budgets"), icon: icons.budget, to: "/", active: route.path === "/" },
-  ...(isAdmin.value
+const navItems = computed(() =>
+  isAdmin.value
     ? [{ label: t("nav.admin"), icon: icons.admin, to: "/admin", active: route.path.startsWith("/admin") }]
-    : []),
-]);
+    : [],
+);
 
 const userMenu = computed(() => [
   [
@@ -53,12 +52,17 @@ const userMenu = computed(() => [
   <div class="bg-default flex min-h-dvh flex-col">
     <header class="border-default bg-default border-b">
       <div class="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <span class="text-highlighted flex shrink-0 items-center gap-2 text-sm font-semibold">
+        <UButton
+          to="/"
+          color="neutral"
+          variant="ghost"
+          class="text-highlighted shrink-0 gap-2 px-2 text-sm font-semibold"
+          :aria-label="t('nav.home')">
           <BrandMark :size="30" class="text-primary shrink-0" />
           <span class="hidden sm:inline">{{ t("app.name") }}</span>
-        </span>
+        </UButton>
         <div class="flex min-w-0 items-center gap-2">
-          <UNavigationMenu :items="navItems" orientation="horizontal" class="min-w-0" />
+          <UNavigationMenu v-if="navItems.length > 0" :items="navItems" orientation="horizontal" class="min-w-0" />
           <UDropdownMenu :items="userMenu" :content="{ align: 'end' }">
             <UButton color="neutral" variant="ghost" size="sm">
               <UAvatar :src="avatarUrl" :alt="displayName || t('app.name')" size="xs" />
