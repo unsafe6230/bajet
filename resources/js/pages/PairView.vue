@@ -84,7 +84,7 @@ async function submit(): Promise<void> {
     });
     await storeToken(claimed.token, server);
     resetSession();
-    await router.replace("/budgets");
+    await router.replace("/");
   } catch (cause) {
     error.value = pairErrorMessage(cause);
   } finally {

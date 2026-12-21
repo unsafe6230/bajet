@@ -11,12 +11,12 @@ export { currentMonth };
 
 function legacyBudgetPath(suffix: string): string {
   const id = activeBudgetId();
-  return id === "" ? "/budgets" : `/budgets/${id}${suffix}`;
+  return id === "" ? "/" : `/budgets/${id}${suffix}`;
 }
 
 export const routes: RouteRecordRaw[] = [
-  { path: "/", redirect: "/budgets" },
-  { path: "/budgets", name: "budgets", component: () => import("@/pages/BudgetsView.vue") },
+  { path: "/", name: "budgets", component: () => import("@/pages/BudgetsView.vue") },
+  { path: "/budgets", redirect: "/" },
   { path: "/admin", name: "admin", component: () => import("@/pages/AdminView.vue") },
   { path: "/admin/users", name: "admin-users", component: () => import("@/pages/AdminUsersView.vue") },
   { path: "/admin/site", name: "admin-site", component: () => import("@/pages/AdminSiteView.vue") },
@@ -93,12 +93,12 @@ router.beforeEach(async (to) => {
   }
   if (to.name === "login") {
     if (isDesktop()) {
-      return "/budgets";
+      return "/";
     }
     if (await setupRequired()) {
       return { name: "setup" };
     }
-    return (await session()) ? "/budgets" : true;
+    return (await session()) ? "/" : true;
   }
   if (to.name === "not-found") {
     return true;
@@ -109,7 +109,7 @@ router.beforeEach(async (to) => {
   const me = await session();
   if (me) {
     if (to.path.startsWith("/admin") && !me.user.is_admin) {
-      return "/budgets";
+      return "/";
     }
     return true;
   }

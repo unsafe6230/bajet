@@ -232,7 +232,7 @@ repository_sql.go · repository_mem.go · dto.go · errors.go · queries.sql`):
 
 Slice chassis yang dipertahankan: `auth`, `passkeys`, `users`, `profile`, `audit`, `system`.
 
-Rute SPA (`vue-router`, history mode): `/setup`, `/login`, `/budgets`, `/admin`, `/admin/users`, `/admin/site`, `/budgets/:budgetId/budget/:month`,
+Rute SPA (`vue-router`, history mode): `/setup`, `/login`, `/`, `/admin`, `/admin/users`, `/admin/site`, `/budgets/:budgetId/budget/:month`,
 `/accounts`, `/accounts/:id`, `/transactions`, `/import`, `/import/:id`,
 `/settings/{budget,categories,targets,members,devices,backup}`. Guard rute
 memakai `GET /api/v1/me`; tidak ada halaman yang dirender server.

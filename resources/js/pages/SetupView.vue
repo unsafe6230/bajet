@@ -26,7 +26,7 @@ async function submit(): Promise<void> {
   error.value = "";
   try {
     await setup.mutateAsync(state.value);
-    await router.push("/budgets");
+    await router.push("/");
   } catch (cause) {
     error.value = cause instanceof RequestError ? (cause.problem?.message ?? cause.message) : t("setup.failed");
   }

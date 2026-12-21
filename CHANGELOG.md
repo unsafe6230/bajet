@@ -44,6 +44,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   `/import`, `/settings/:tab`); selector anggaran mengganti parameter path dan
   rute lama diarahkan ke anggaran aktif.
 
+- Daftar anggaran kini berada langsung di root `/` (tanpa redirect ke
+  `/budgets`); rute `/budgets` lama dialihkan ke `/`.
+
 ### Diubah
 
 - Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap

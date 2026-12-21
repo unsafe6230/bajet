@@ -217,7 +217,7 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Import PDF (P5) | `UFileUpload` + `UProgress` |
 | Skeleton saat memuat | `USkeleton` (bukan teks "Memuat…") |
 | Pohon riwayat undo | `USlideover` + `UndoTree` (`components/undo/UndoTree.vue`, `UndoTreeBranch.vue`) |
-| Daftar anggaran setelah login | `BudgetsView` (`/budgets`) tanpa sidebar; `UInput` cari + pilihan tampilan kisi (default)/daftar/tabel (`UTable`) yang tersimpan di localStorage |
+| Daftar anggaran setelah login | `BudgetsView` (`/`) tanpa sidebar; `UInput` cari + pilihan tampilan kisi (default)/daftar/tabel (`UTable`) yang tersimpan di localStorage |
 | Ganti anggaran di dalam anggaran | `UDropdownMenu` selector di header sidebar di sebelah `UDashboardSidebarCollapse`, pola `TeamsMenu` template dashboard Nuxt UI (ikon saja saat ciut); memilih anggaran mengganti `params.budgetId` di path |
 | Layout pasca-login | `PostLoginLayout` tanpa sidebar untuk `/budgets` dan `/admin*`; menu Administrasi hanya di sini, bukan di `AppLayout` |
 | Hub administrasi | `/admin` menampilkan daftar halaman admin (kisi default/daftar/tabel) sebelum masuk ke `/admin/users` atau `/admin/site` |

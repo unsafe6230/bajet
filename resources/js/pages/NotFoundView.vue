@@ -11,7 +11,7 @@ const error = { statusCode: 404, statusMessage: t("notFound.title"), message: t(
     <div class="p-4">
       <UError :error="error" :icon="icons.error">
         <template #links>
-          <UButton to="/budgets" :icon="icons.budget" :label="t('notFound.back')" />
+          <UButton to="/" :icon="icons.budget" :label="t('notFound.back')" />
         </template>
       </UError>
     </div>

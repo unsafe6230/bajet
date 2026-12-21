@@ -15,9 +15,7 @@ const me = useMeQuery();
 const logout = useLogoutMutation();
 const budgets = useBudgetsQuery();
 const activeBudget = useActiveBudgetId(budgets);
-const settingsBase = computed(() =>
-  activeBudget.value === "" ? "/budgets" : `/budgets/${activeBudget.value}/settings`,
-);
+const settingsBase = computed(() => (activeBudget.value === "" ? "/" : `/budgets/${activeBudget.value}/settings`));
 
 const displayName = computed(() => me.data.value?.user.display_name ?? "");
 const username = computed(() => me.data.value?.user.username ?? "");
@@ -28,7 +26,7 @@ const avatarUrl = computed(() => {
 });
 
 const navItems = computed(() => [
-  { label: t("nav.budgets"), icon: icons.budget, to: "/budgets", active: route.path === "/budgets" },
+  { label: t("nav.budgets"), icon: icons.budget, to: "/", active: route.path === "/" },
   ...(isAdmin.value
     ? [{ label: t("nav.admin"), icon: icons.admin, to: "/admin", active: route.path.startsWith("/admin") }]
     : []),

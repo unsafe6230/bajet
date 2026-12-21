@@ -12,9 +12,7 @@ import { useBudgetsQuery } from "@/queries/budget";
 
 const budgets = useBudgetsQuery();
 const activeBudget = useActiveBudgetId(budgets);
-const settingsBase = computed(() =>
-  activeBudget.value === "" ? "/budgets" : `/budgets/${activeBudget.value}/settings`,
-);
+const settingsBase = computed(() => (activeBudget.value === "" ? "/" : `/budgets/${activeBudget.value}/settings`));
 const health = useQuery({ queryKey: ["health"], queryFn: () => requestJson("/health", healthSchema) });
 </script>
 

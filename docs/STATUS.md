@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P19 (rute anggaran berbasis path)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P20 (daftar anggaran di root `/`)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,24 @@ Tanggal: 2026-12-22. Fase terakhir: **P19 (rute anggaran berbasis path)**. Rilis
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P20 — daftar anggaran di root `/` (2026-12-22)
+
+### Selesai
+
+- Root `/` sekarang langsung merender `BudgetsView` (daftar anggaran), tanpa
+  redirect ke `/budgets`; `/budgets` lama diarahkan ke `/`.
+- Semua tautan daftar anggaran (login, setup, pairing, navigasi pasca-login,
+  user menu, selector anggaran, tombol kembali 404, fallback redirect rute
+  lama) memakai `/`.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Buka `/` | URL tetap `/`, daftar anggaran `Rumah Demo` tampil; tanpa error konsol |
+| Buka `/budgets` | redirect ke `/` |
+| Link `Daftar anggaran` | `href="/"` |
 
 ## P19 — rute anggaran berbasis path (2026-12-22)
 

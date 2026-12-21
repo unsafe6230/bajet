@@ -25,7 +25,7 @@ const pending = computed(() => login.isPending.value);
 
 async function afterLogin(): Promise<void> {
   resetSession();
-  await router.push("/budgets");
+  await router.push("/");
 }
 
 function reason(cause: unknown, fallback: string): string {
