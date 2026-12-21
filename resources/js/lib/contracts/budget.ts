@@ -17,6 +17,11 @@ export const monthTargetSchema = z.object({
   amount_minor: z.string(),
   underfunded_minor: z.string(),
   due_day: z.number().int().nullable(),
+  due_month: z.number().int().nullable(),
+  due_date: z.string().nullable(),
+  repeat_months: z.number().int().nullable(),
+  start_month: z.string().nullable(),
+  end_month: z.string().nullable(),
   snoozed: z.boolean(),
 });
 

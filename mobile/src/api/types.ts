@@ -20,6 +20,11 @@ export type MonthTarget = {
   amount_minor: string;
   underfunded_minor: string;
   due_day: number | null;
+  due_month: number | null;
+  due_date: string | null;
+  repeat_months: number | null;
+  start_month: string | null;
+  end_month: string | null;
   snoozed: boolean;
 };
 

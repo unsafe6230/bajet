@@ -95,12 +95,17 @@ type MonthInput struct {
 }
 
 type MonthTarget struct {
-	Cadence     string
-	Behavior    string
-	Amount      money.Amount
-	Underfunded money.Amount
-	DueDay      *int
-	Snoozed     bool
+	Cadence      string
+	Behavior     string
+	Amount       money.Amount
+	Underfunded  money.Amount
+	DueDay       *int
+	DueMonth     *int
+	DueDate      *string
+	RepeatMonths *int
+	StartMonth   *string
+	EndMonth     *string
+	Snoozed      bool
 }
 
 type MonthCategory struct {
@@ -246,7 +251,10 @@ func groupsFor(
 				snoozed := snoozes[monthKey(month, category.ID)]
 				column.Target = &MonthTarget{
 					Cadence: target.Cadence, Behavior: target.Behavior,
-					Amount: target.Amount, DueDay: target.DueDay, Snoozed: snoozed,
+					Amount: target.Amount, DueDay: target.DueDay,
+					DueMonth: target.DueMonth, DueDate: target.DueDate,
+					RepeatMonths: target.RepeatMonths, StartMonth: target.StartMonth,
+					EndMonth: target.EndMonth, Snoozed: snoozed,
 					Underfunded: underfundedFor(target, input.FirstMonth, month,
 						column, snoozed),
 				}
@@ -444,6 +452,9 @@ func neededFor(
 func cadenceMultiplier(target TargetRaw, firstMonth, month string) int64 {
 	switch target.Cadence {
 	case "weekly":
+		if target.DueDay != nil && *target.DueDay >= 1 && *target.DueDay <= 7 {
+			return weeklyDueCount(month, *target.DueDay)
+		}
 		return int64((daysInMonth(month) + 6) / 7)
 	case "yearly":
 		return boolMultiplier(yearlyDue(target, month))
@@ -452,6 +463,24 @@ func cadenceMultiplier(target TargetRaw, firstMonth, month string) int64 {
 	default:
 		return 1
 	}
+}
+
+func weeklyDueCount(month string, isoWeekday int) int64 {
+	start, err := time.Parse("2006-01", month)
+	if err != nil {
+		return 0
+	}
+	var count int64
+	for day := 1; day <= daysInMonth(month); day++ {
+		weekday := int(time.Date(start.Year(), start.Month(), day, 0, 0, 0, 0, time.UTC).Weekday())
+		if weekday == 0 {
+			weekday = 7
+		}
+		if weekday == isoWeekday {
+			count++
+		}
+	}
+	return count
 }
 
 func yearlyDue(target TargetRaw, month string) bool {

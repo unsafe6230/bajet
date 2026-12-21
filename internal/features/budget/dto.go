@@ -79,12 +79,17 @@ func (m Member) Response() MemberResponse {
 }
 
 type MonthTargetResponse struct {
-	Cadence     string `json:"cadence"`
-	Behavior    string `json:"behavior"`
-	Amount      string `json:"amount_minor"`
-	Underfunded string `json:"underfunded_minor"`
-	DueDay      *int   `json:"due_day"`
-	Snoozed     bool   `json:"snoozed"`
+	Cadence      string  `json:"cadence"`
+	Behavior     string  `json:"behavior"`
+	Amount       string  `json:"amount_minor"`
+	Underfunded  string  `json:"underfunded_minor"`
+	DueDay       *int    `json:"due_day"`
+	DueMonth     *int    `json:"due_month"`
+	DueDate      *string `json:"due_date"`
+	RepeatMonths *int    `json:"repeat_months"`
+	StartMonth   *string `json:"start_month"`
+	EndMonth     *string `json:"end_month"`
+	Snoozed      bool    `json:"snoozed"`
 }
 
 type MonthCategoryResponse struct {
@@ -196,10 +201,15 @@ func monthResponse(result MonthResult) MonthResponse {
 			if category.Target != nil {
 				entry.Target = &MonthTargetResponse{
 					Cadence: category.Target.Cadence, Behavior: category.Target.Behavior,
-					Amount:      category.Target.Amount.String(),
-					Underfunded: category.Target.Underfunded.String(),
-					DueDay:      category.Target.DueDay,
-					Snoozed:     category.Target.Snoozed,
+					Amount:       category.Target.Amount.String(),
+					Underfunded:  category.Target.Underfunded.String(),
+					DueDay:       category.Target.DueDay,
+					DueMonth:     category.Target.DueMonth,
+					DueDate:      category.Target.DueDate,
+					RepeatMonths: category.Target.RepeatMonths,
+					StartMonth:   category.Target.StartMonth,
+					EndMonth:     category.Target.EndMonth,
+					Snoozed:      category.Target.Snoozed,
 				}
 			}
 			categories = append(categories, entry)

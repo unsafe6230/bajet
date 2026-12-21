@@ -4241,7 +4241,7 @@ components:
     MonthTarget:
       type: object
       additionalProperties: false
-      required: [cadence, behavior, amount_minor, underfunded_minor, due_day, snoozed]
+      required: [cadence, behavior, amount_minor, underfunded_minor, due_day, due_month, due_date, repeat_months, start_month, end_month, snoozed]
       properties:
         cadence:
           type: string
@@ -4255,6 +4255,16 @@ components:
           $ref: "#/components/schemas/Money"
         due_day:
           type: [integer, "null"]
+        due_month:
+          type: [integer, "null"]
+        due_date:
+          type: [string, "null"]
+        repeat_months:
+          type: [integer, "null"]
+        start_month:
+          type: [string, "null"]
+        end_month:
+          type: [string, "null"]
         snoozed:
           type: boolean
     MonthCategory:

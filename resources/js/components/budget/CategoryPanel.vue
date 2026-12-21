@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CalendarDate } from "@internationalized/date";
 import { computed, ref, watch } from "vue";
 
 import AvailablePill from "@/components/budget/AvailablePill.vue";
@@ -15,16 +16,22 @@ interface TargetFormPayload {
   behavior: string;
   amountMinor: number;
   dueDay: number | null;
+  dueMonth: number | null;
+  dueDate: string | null;
+  repeatMonths: number | null;
+  startMonth: string | null;
+  endMonth: string | null;
 }
 
 const props = withDefaults(
   defineProps<{
     category: MonthCategory;
     transactions: Transaction[];
+    month?: string;
     targetSaving?: boolean;
     editTargetToken?: number;
   }>(),
-  { targetSaving: false, editTargetToken: 0 },
+  { month: "", targetSaving: false, editTargetToken: 0 },
 );
 const emit = defineEmits<{
   assign: [minor: number];
@@ -90,19 +97,27 @@ function fillTarget(): void {
 }
 
 const cadenceOptions = computed(() => [
-  { label: t("budget.cadenceMonthly"), value: "monthly" },
   { label: t("budget.cadenceWeekly"), value: "weekly" },
+  { label: t("budget.cadenceMonthly"), value: "monthly" },
   { label: t("budget.cadenceYearly"), value: "yearly" },
   { label: t("budget.cadenceCustom"), value: "custom" },
-  { label: t("budget.cadenceByDate"), value: "by_date" },
 ]);
 const behaviorOptions = computed(() => [
   { label: t("budget.behaviorSetAside"), value: "set_aside" },
   { label: t("budget.behaviorRefill"), value: "refill" },
   { label: t("budget.behaviorHaveBalance"), value: "have_balance" },
 ]);
-const dueDayOptions = computed(() => [
-  { label: t("budget.dueDayNone"), value: "none" },
+const weekdayOptions = computed(() => [
+  { label: t("budget.weekdayMonday"), value: "1" },
+  { label: t("budget.weekdayTuesday"), value: "2" },
+  { label: t("budget.weekdayWednesday"), value: "3" },
+  { label: t("budget.weekdayThursday"), value: "4" },
+  { label: t("budget.weekdayFriday"), value: "5" },
+  { label: t("budget.weekdaySaturday"), value: "6" },
+  { label: t("budget.weekdaySunday"), value: "7" },
+]);
+const monthDayOptions = computed(() => [
+  { label: t("budget.dueDayLast"), value: "last" },
   ...Array.from({ length: 31 }, (_, index) => ({
     label: t("budget.dueDayOption", { day: String(index + 1) }),
     value: String(index + 1),
@@ -111,15 +126,102 @@ const dueDayOptions = computed(() => [
 
 const targetEditing = ref(false);
 const targetSubmitted = ref(false);
-const targetForm = ref({ cadence: "monthly", behavior: "set_aside", amount: "", dueDay: "none" });
+const targetForm = ref({
+  cadence: "monthly",
+  behavior: "set_aside",
+  amount: "",
+  weekday: "1",
+  monthDay: "last",
+  dueDate: "",
+  repeat: false,
+  repeatMonths: 1,
+});
+
+function parseIsoDate(value: string): CalendarDate | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+  return new CalendarDate(Number(value.slice(0, 4)), Number(value.slice(5, 7)), Number(value.slice(8, 10)));
+}
+
+function isoDate(value: CalendarDate | null): string {
+  if (!value) {
+    return "";
+  }
+  return `${String(value.year).padStart(4, "0")}-${String(value.month).padStart(2, "0")}-${String(value.day).padStart(2, "0")}`;
+}
+
+const dueDateModel = computed<CalendarDate | null>({
+  get: () => parseIsoDate(targetForm.value.dueDate),
+  set: (value) => {
+    targetForm.value.dueDate = isoDate(value);
+  },
+});
+
+const isWeekly = computed(() => targetForm.value.cadence === "weekly");
+const isMonthly = computed(() => targetForm.value.cadence === "monthly");
+const isYearly = computed(() => targetForm.value.cadence === "yearly");
+const isCustom = computed(() => targetForm.value.cadence === "custom");
+const needsDate = computed(() => isYearly.value || isCustom.value);
+const amountLabel = computed(() => (isCustom.value ? t("settings.targetAmount") : t("budget.planNeed")));
+const behaviorLabel = computed(() => {
+  if (isYearly.value) {
+    return t("budget.planBehaviorYearly");
+  }
+  if (isCustom.value) {
+    return t("budget.planBehaviorCustom");
+  }
+  return t("budget.planBehaviorMonthly");
+});
+
+function targetCadence(target: MonthCategory["target"]): string {
+  if (target?.cadence === "by_date") {
+    return "custom";
+  }
+  return target?.cadence ?? "monthly";
+}
+
+function initialDueDate(target: MonthCategory["target"], cadence: string): string {
+  if (target?.due_date) {
+    return target.due_date;
+  }
+  if (cadence === "yearly" && target?.due_month) {
+    const year = props.month.slice(0, 4) || "2026";
+    const month = String(target.due_month).padStart(2, "0");
+    const day = String(target.due_day ?? 1).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  if (cadence === "custom" && target?.start_month) {
+    return `${target.start_month}-01`;
+  }
+  return "";
+}
+
+function initialWeekday(target: MonthCategory["target"]): string {
+  const dueDay = target?.due_day;
+  return dueDay != null && dueDay >= 1 && dueDay <= 7 ? String(dueDay) : "1";
+}
+
+function initialMonthDay(target: MonthCategory["target"]): string {
+  return target?.due_day == null ? "last" : String(target.due_day);
+}
+
+function initialRepeat(target: MonthCategory["target"], cadence: string): boolean {
+  return cadence === "custom" && (target?.repeat_months ?? 0) > 0 && !target?.end_month;
+}
 
 function openTargetForm(): void {
   const target = props.category.target;
+  const cadence = targetCadence(target);
   targetForm.value = {
-    cadence: target?.cadence ?? "monthly",
+    cadence,
     behavior: target?.behavior ?? "set_aside",
     amount: formatAmountInput(minorFromWire(target?.amount_minor ?? "0.00")),
-    dueDay: target?.due_day === null || target?.due_day === undefined ? "none" : String(target.due_day),
+    weekday: initialWeekday(target),
+    monthDay: initialMonthDay(target),
+    dueDate: initialDueDate(target, cadence),
+    repeat: initialRepeat(target, cadence),
+    repeatMonths: target?.repeat_months ?? 1,
   };
   targetEditing.value = true;
 }
@@ -129,13 +231,42 @@ function saveTargetForm(): void {
   if (parsed === null || parsed <= 0) {
     return;
   }
-  targetSubmitted.value = true;
-  emit("save-target", {
-    cadence: targetForm.value.cadence,
-    behavior: targetForm.value.behavior,
+  const form = targetForm.value;
+  const payload: TargetFormPayload = {
+    cadence: form.cadence,
+    behavior: form.behavior,
     amountMinor: parsed,
-    dueDay: targetForm.value.dueDay === "none" ? null : Number(targetForm.value.dueDay),
-  });
+    dueDay: null,
+    dueMonth: null,
+    dueDate: null,
+    repeatMonths: null,
+    startMonth: null,
+    endMonth: null,
+  };
+  if (form.cadence === "weekly") {
+    payload.dueDay = Number(form.weekday);
+  } else if (form.cadence === "monthly") {
+    payload.dueDay = form.monthDay === "last" ? null : Number(form.monthDay);
+  } else if (form.cadence === "yearly") {
+    if (form.dueDate === "") {
+      return;
+    }
+    payload.dueDay = Number(form.dueDate.slice(8, 10));
+    payload.dueMonth = Number(form.dueDate.slice(5, 7));
+    payload.dueDate = form.dueDate;
+  } else if (form.cadence === "custom") {
+    if (form.dueDate === "") {
+      return;
+    }
+    payload.dueDay = Number(form.dueDate.slice(8, 10));
+    payload.dueMonth = Number(form.dueDate.slice(5, 7));
+    payload.dueDate = form.dueDate;
+    payload.repeatMonths = form.repeat ? Math.max(1, form.repeatMonths) : 1;
+    payload.startMonth = form.dueDate.slice(0, 7);
+    payload.endMonth = form.repeat ? null : form.dueDate.slice(0, 7);
+  }
+  targetSubmitted.value = true;
+  emit("save-target", payload);
 }
 
 watch(
@@ -223,7 +354,8 @@ function recentLabel(entry: Transaction): string {
         </div>
       </dl>
 
-      <section class="bg-elevated/60 space-y-2 rounded-lg p-3">
+      <USeparator />
+      <section class="space-y-2">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-highlighted text-xs font-semibold">{{ t("settings.targets") }}</h3>
           <UButton
@@ -237,42 +369,82 @@ function recentLabel(entry: Transaction): string {
         </div>
         <form v-if="targetEditing" class="space-y-3" @submit.prevent="saveTargetForm">
           <UFormField :label="t('budget.planCadence')">
-            <USelectMenu
-              v-model="targetForm.cadence"
+            <UTabs
+              :model-value="targetForm.cadence"
               :items="cadenceOptions"
-              label-key="label"
-              value-key="value"
-              size="sm"
+              :content="false"
+              size="xs"
+              class="w-full"
               :aria-label="t('budget.planCadence')"
-              class="w-full" />
+              @update:model-value="(value: string | number) => (targetForm.cadence = String(value))" />
           </UFormField>
-          <UFormField :label="t('settings.targetAmount')">
+          <UFormField :label="amountLabel">
             <UInput
               v-model="targetForm.amount"
               inputmode="decimal"
               size="sm"
-              :aria-label="t('settings.targetAmount')"
+              :aria-label="amountLabel"
               class="w-full text-right tabular-nums" />
           </UFormField>
-          <UFormField :label="t('budget.dueDay')">
-            <USelectMenu
-              v-model="targetForm.dueDay"
-              :items="dueDayOptions"
-              label-key="label"
-              value-key="value"
-              search-input
-              size="sm"
-              :aria-label="t('budget.dueDay')"
-              class="w-full" />
-          </UFormField>
-          <UFormField :label="t('budget.planBehavior')">
-            <USelectMenu
+          <template v-if="isWeekly">
+            <UFormField :label="t('budget.planWeeklyBy')">
+              <USelect
+                v-model="targetForm.weekday"
+                :items="weekdayOptions"
+                value-key="value"
+                size="sm"
+                :aria-label="t('budget.planWeeklyBy')"
+                class="w-full" />
+            </UFormField>
+          </template>
+          <template v-else-if="isMonthly">
+            <UFormField :label="t('budget.planMonthlyBy')">
+              <USelect
+                v-model="targetForm.monthDay"
+                :items="monthDayOptions"
+                value-key="value"
+                size="sm"
+                :aria-label="t('budget.planMonthlyBy')"
+                class="w-full" />
+            </UFormField>
+          </template>
+          <template v-else-if="isCustom">
+            <UFormField :label="behaviorLabel">
+              <USelect
+                v-model="targetForm.behavior"
+                :items="behaviorOptions"
+                value-key="value"
+                size="sm"
+                :aria-label="behaviorLabel"
+                class="w-full" />
+            </UFormField>
+          </template>
+          <template v-if="isYearly">
+            <UFormField :label="t('budget.planYearlyBy')">
+              <UInputDate v-model="dueDateModel" size="sm" class="w-full" :aria-label="t('budget.planYearlyBy')" />
+            </UFormField>
+          </template>
+          <template v-else-if="isCustom">
+            <UFormField :label="t('budget.planCustomDue')">
+              <UInputDate v-model="dueDateModel" size="sm" class="w-full" :aria-label="t('budget.planCustomDue')" />
+            </UFormField>
+            <USwitch v-model="targetForm.repeat" :label="t('budget.planRepeat')" />
+            <UFormField v-if="targetForm.repeat" :label="t('budget.planRepeatEvery')">
+              <UInputNumber
+                v-model="targetForm.repeatMonths"
+                :min="1"
+                size="sm"
+                class="w-full"
+                :aria-label="t('budget.planRepeatEvery')" />
+            </UFormField>
+          </template>
+          <UFormField v-if="!isCustom" :label="behaviorLabel">
+            <USelect
               v-model="targetForm.behavior"
               :items="behaviorOptions"
-              label-key="label"
               value-key="value"
               size="sm"
-              :aria-label="t('budget.planBehavior')"
+              :aria-label="behaviorLabel"
               class="w-full" />
           </UFormField>
           <div class="flex justify-end gap-2">
@@ -282,7 +454,12 @@ function recentLabel(entry: Transaction): string {
               size="sm"
               :label="t('common.cancel')"
               @click="targetEditing = false" />
-            <UButton type="submit" size="sm" :label="t('settings.targetSave')" :loading="targetSaving" />
+            <UButton
+              type="submit"
+              size="sm"
+              :label="t('settings.targetSave')"
+              :loading="targetSaving"
+              :disabled="needsDate && targetForm.dueDate === ''" />
           </div>
         </form>
         <template v-else-if="category.target">
@@ -338,7 +515,12 @@ function recentLabel(entry: Transaction): string {
 
     <template #footer>
       <h3 class="text-muted mb-2 text-xs font-medium">{{ t("budget.recent") }}</h3>
-      <UEmpty v-if="transactions.length === 0" :title="t('budget.recentEmpty')" :icon="icons.empty" size="sm" />
+      <UEmpty
+        v-if="transactions.length === 0"
+        :title="t('budget.recentEmpty')"
+        :icon="icons.empty"
+        size="sm"
+        variant="naked" />
       <ul v-else class="space-y-2">
         <li v-for="entry in transactions" :key="entry.public_id" class="flex justify-between gap-3 text-sm">
           <span class="text-muted truncate">{{ shortDate(entry.occurred_on) }} · {{ recentLabel(entry) }}</span>

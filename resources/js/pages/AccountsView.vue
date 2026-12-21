@@ -183,7 +183,12 @@ function openRegister(account: Account): void {
           <h2 class="text-muted text-xs font-semibold tracking-wide uppercase">{{ group.label }}</h2>
         </template>
 
-        <UEmpty v-if="group.items.length === 0" :title="t('common.empty')" :icon="icons.empty" size="sm" />
+        <UEmpty
+          v-if="group.items.length === 0"
+          :title="t('common.empty')"
+          :icon="icons.empty"
+          size="sm"
+          variant="naked" />
         <ul v-else class="divide-default divide-y">
           <li
             v-for="account in group.items"

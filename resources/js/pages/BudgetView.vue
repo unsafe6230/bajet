@@ -854,6 +854,11 @@ function saveSelectedTarget(payload: {
   behavior: string;
   amountMinor: number;
   dueDay: number | null;
+  dueMonth: number | null;
+  dueDate: string | null;
+  repeatMonths: number | null;
+  startMonth: string | null;
+  endMonth: string | null;
 }): void {
   if (!selected.value) {
     return;
@@ -865,6 +870,11 @@ function saveSelectedTarget(payload: {
     behavior: payload.behavior,
     amountMinor: payload.amountMinor,
     dueDay: payload.dueDay,
+    dueMonth: payload.dueMonth,
+    dueDate: payload.dueDate,
+    repeatMonths: payload.repeatMonths,
+    startMonth: payload.startMonth,
+    endMonth: payload.endMonth,
   });
 }
 
@@ -1395,6 +1405,7 @@ function selectChild(row: BudgetRow): void {
             v-if="selected"
             :category="selected"
             :transactions="recentItems"
+            :month="month"
             :target-saving="target.isPending.value"
             :edit-target-token="targetEditToken"
             @assign="assignSelected"
@@ -1419,6 +1430,7 @@ function selectChild(row: BudgetRow): void {
           v-if="selected"
           :category="selected"
           :transactions="recentItems"
+          :month="month"
           :target-saving="target.isPending.value"
           :edit-target-token="targetEditToken"
           @assign="assignSelected"

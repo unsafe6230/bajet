@@ -195,6 +195,11 @@ export interface TargetVariables {
   behavior: string;
   amountMinor: number;
   dueDay?: number | null;
+  dueMonth?: number | null;
+  dueDate?: string | null;
+  repeatMonths?: number | null;
+  startMonth?: string | null;
+  endMonth?: string | null;
 }
 
 export function useTargetMutation() {
@@ -212,6 +217,11 @@ export function useTargetMutation() {
             behavior: variables.behavior,
             amount_minor: minorToWire(variables.amountMinor),
             due_day: variables.dueDay ?? null,
+            due_month: variables.dueMonth ?? null,
+            due_date: variables.dueDate ?? null,
+            repeat_months: variables.repeatMonths ?? null,
+            start_month: variables.startMonth ?? null,
+            end_month: variables.endMonth ?? null,
           },
         },
       ),

@@ -64,7 +64,8 @@ function invite(): void {
       v-if="(members.data.value?.items ?? []).length === 0"
       :title="t('common.empty')"
       :icon="icons.empty"
-      size="sm" />
+      size="sm"
+      variant="naked" />
 
     <ul v-else class="mt-4 space-y-3">
       <li
