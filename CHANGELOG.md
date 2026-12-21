@@ -30,8 +30,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   bulan lalu, pengeluaran bulan lalu, rata-rata 3 bulan, nolkan sisa/alokasi).
 - Register transaksi diedit dengan double-click sel: tanggal, penerima, pos,
   rekening, catatan, nominal, uang keluar/masuk (Enter/blur/select simpan, Esc
-  batal); sel kosong tetap bisa diisi. Modal tinggal untuk tambah transaksi dan
-  ubah lengkap (split/transfer).
+  batal); sel kosong tetap bisa diisi. Penerima bisa diketik nama baru (opsi
+  `Tambah "..."`/Enter membuat payee lalu memakainya). Modal tinggal untuk
+  tambah transaksi dan ubah lengkap (split/transfer).
 
 ## [1.0.1] - 2026-12-13
 

@@ -62,9 +62,10 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   catatan, dan uang keluar/masuk/nominal memakai `InlineTextCell` /
   `InlineSelectCell`. Double-click sel (atau Enter keyboard) → input/select
   muncul; `Enter`, blur, atau memilih opsi menyimpan, `Esc` membatalkan. Sel
-  kosong tetap bisa diisi. Sel split (pos/nominal) dan transfer
-  (penerima/pos/rekening) read-only inline; gunakan `Ubah lengkap` (modal) untuk
-  split/transfer.
+  kosong tetap bisa diisi. Kolom penerima menerima nama baru: ketik lalu pilih
+  opsi `Tambah "..."` atau tekan Enter untuk membuat penerima dan memakainya.
+  Sel split (pos/nominal) dan transfer (penerima/pos/rekening) read-only inline;
+  gunakan `Ubah lengkap` (modal) untuk split/transfer.
 
 Token warna sidebar/pill ada di `resources/css/global.css` (`--bajet-sidebar-*`,
 `.bajet-pill-*`, `.bajet-rta-*`, `.bajet-budget-row-selected`). Warna tetap

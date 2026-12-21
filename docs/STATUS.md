@@ -41,7 +41,9 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
   **double-click** (keyboard Enter tetap membuka). Sel kosong (penerima/pos)
   tetap bisa diklik; `Enter`/blur/select menutup dan menyimpan, `Esc` batal.
   Uang keluar/masuk mengisi nominal dengan tanda sesuai kolom; split dan
-  transfer tetap read-only inline.
+  transfer tetap read-only inline. Penerima bisa dipilih dari daftar atau
+  diketik nama baru (opsi `Tambah "..."`/Enter membuat penerima lalu langsung
+  memakainya di transaksi).
 
 ### Bukti
 
@@ -55,11 +57,13 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
 | Double-click catatan `Kopi` → `Kopi tes` → Enter | label sel berubah, hapus/restore ke `Kopi` |
 | Double-click uang keluar `Rp110.000` → `111000` | label berubah `Rp111.000`, dikembalikan |
 | Double-click pos `Hiburan` → pilih `Makan di luar` | tersimpan, lalu dikembalikan ke `Hiburan` |
+| Double-click penerima → ketik `Warung Tes Inline` → Enter | penerima baru dibuat dan transaksi memakai `Warung Tes Inline`; lalu dikembalikan ke `Kopi Kenangan` dan data tes dihapus |
 | Console | 0 errors |
 
 Screenshot: `docs/screenshots/budget-inline-add.png`,
 `docs/screenshots/budget-target.png`, `docs/screenshots/budget-assign-menu.png`,
-`docs/screenshots/transactions-inline.png`.
+`docs/screenshots/transactions-inline.png`,
+`docs/screenshots/transactions-payee-new.png`.
 
 ## P12 — edit transaksi inline di sel register (2026-12-21)
 
