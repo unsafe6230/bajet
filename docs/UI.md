@@ -52,7 +52,13 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   kelompok dan pos). Tombol `Tambah kelompok` ada di header dan tombol `+` di
   baris kelompok untuk menambah pos. Baris tersembunyi tetap tampil redup dengan
   badge `Tersembunyi` agar bisa ditampilkan lagi. Klik kanan baris transaksi
-  membuka `UContextMenu` (`Ubah`, `Duplikat`, `Tandai cocok/belum cocok`, `Hapus`).
+  membuka `UContextMenu` (`Ubah lengkap`, `Duplikat`, `Tandai cocok/belum cocok`, `Hapus`).
+- **Edit transaksi langsung di sel register**: tanggal, penerima, pos, rekening,
+  catatan, dan uang keluar/masuk/nominal memakai `InlineTextCell` /
+  `InlineSelectCell`. Klik sel → input/select muncul; `Enter` atau blur
+  menyimpan, `Esc` membatalkan. Sel split (pos/nominal) dan transfer
+  (penerima/pos/rekening) read-only inline; gunakan `Ubah lengkap` (modal) untuk
+  split/transfer.
 
 Token warna sidebar/pill ada di `resources/css/global.css` (`--bajet-sidebar-*`,
 `.bajet-pill-*`, `.bajet-rta-*`, `.bajet-budget-row-selected`). Warna tetap
@@ -85,6 +91,7 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Progres target | `UProgress` + label `terkumpul/butuh` |
 | Edit cepat baris anggaran (klik kanan) | popover absolut dengan `UInput` + `UButton` |
 | Menu klik kanan transaksi | `UContextMenu` |
+| Edit transaksi inline | `InlineTextCell`, `InlineSelectCell` |
 | Pill sisa pos | `AvailablePill` (`components/budget/AvailablePill.vue`) |
 | Daftar rekening sidebar | `ul` + `UButton` block di `AppLayout` |
 | Tab pengaturan | `UTabs` / `UNavigationMenu orientation="vertical"` |
