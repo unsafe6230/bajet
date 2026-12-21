@@ -48,6 +48,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 - Daftar akun disatukan dalam satu list (bukan dua kartu terpisah) dengan
   subjudul `Akun anggaran` dan `Akun pelacak` beserta keterangan singkat;
   `Luar anggaran` dihapus.
+- Footer sidebar menampilkan avatar DiceBear Jonna pada user menu dropdown
+  (`UUser` + `:avatar`), dan ikon roda gigi pengaturan terpisah dihapus.
+- Sidebar bisa diciutkan lewat `UDashboardSidebarCollapse` menjadi rail ikon
+  64px; saat terciut, ikon Akun menampilkan `UPopover` hover berisi daftar akun,
+  saldo, dan tombol `Kelola akun`, avatar footer sejajar tengah, dan tombol
+  `Kelola akun` di sidebar dihapus (klik header `Akun` membuka `/accounts`). Saat belum ada akun, halaman akun
+  dan sidebar menampilkan aksi `Tambah akun pertama`.
 - Halaman Pengaturan > `Kategori` dan `Target` dihapus beserta komponennya;
   `/settings` diarahkan ke `/settings/preferences` dan tautan pengaturan
   memakai preferences. Rute lama `/settings/categories` dan `/settings/targets`

@@ -24,6 +24,10 @@ const accounts = useAccountsQuery(budgetId);
 
 const displayName = computed(() => me.data.value?.user.display_name ?? "");
 const username = computed(() => me.data.value?.user.username ?? "");
+const avatarUrl = computed(() => {
+  const seed = username.value.trim() || displayName.value.trim() || "bajet";
+  return `https://api.dicebear.com/11.x/jonna/svg?seed=${encodeURIComponent(seed)}`;
+});
 const budgetName = computed(() => budgets.data.value?.items[0]?.name ?? t("app.name"));
 
 const accountItems = computed(() => (accounts.data.value?.items ?? []).filter((account) => !account.is_closed));
@@ -106,6 +110,14 @@ function openAccount(publicId: string): void {
   void router.push({ name: "transactions", query: { account: publicId } });
 }
 
+function openAccounts(): void {
+  void router.push("/accounts");
+}
+
+function openFirstAccount(): void {
+  void router.push({ path: "/accounts", query: { add: "1" } });
+}
+
 function isActiveAccount(publicId: string): boolean {
   return route.name === "transactions" && route.query.account === publicId;
 }
@@ -117,25 +129,98 @@ useShortcuts({ palette: openPalette, search: openPalette });
   <UDashboardGroup>
     <UDashboardSidebar collapsible :toggle="false" class="app-sidebar" :ui="{ body: 'gap-5 py-3' }">
       <template #header="{ collapsed }">
-        <span class="text-highlighted flex min-w-0 items-center gap-2 text-sm font-semibold">
-          <BrandMark :size="30" class="text-primary shrink-0" />
-          <span v-if="!collapsed" class="min-w-0">
-            <span class="block truncate">{{ budgetName }}</span>
-            <span class="text-muted block truncate text-xs font-normal">{{ t("app.name") }}</span>
+        <div v-if="!collapsed" class="flex min-w-0 flex-1 items-center justify-between gap-2">
+          <span class="text-highlighted flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <BrandMark :size="30" class="text-primary shrink-0" />
+            <span class="min-w-0">
+              <span class="block truncate">{{ budgetName }}</span>
+              <span class="text-muted block truncate text-xs font-normal">{{ t("app.name") }}</span>
+            </span>
           </span>
-        </span>
+          <UDashboardSidebarCollapse :icon="icons.collapse" size="sm" :aria-label="t('nav.collapseSidebar')" />
+        </div>
+        <div v-else class="flex w-full justify-center">
+          <UDashboardSidebarCollapse :icon="icons.expand" size="sm" :aria-label="t('nav.expandSidebar')" />
+        </div>
       </template>
 
-      <template #default>
-        <UNavigationMenu :items="navItems" orientation="vertical" :collapsed="false" tooltip />
+      <template #default="{ collapsed }">
+        <UNavigationMenu :items="navItems" orientation="vertical" :collapsed="collapsed" tooltip />
 
         <div class="mt-2 space-y-2">
-          <div class="flex items-center justify-between gap-2 px-2">
+          <UButton
+            v-if="!collapsed"
+            color="neutral"
+            variant="ghost"
+            block
+            class="sidebar-account justify-between gap-2 px-2.5 py-2"
+            :class="{ 'sidebar-account-active': route.path === '/accounts' }"
+            :aria-label="t('account.manage')"
+            @click="openAccounts">
             <span class="sidebar-heading">{{ t("nav.accountsSection") }}</span>
             <span class="sidebar-total text-xs" :title="t('nav.budgetTotal')">{{ budgetTotal }}</span>
-          </div>
+          </UButton>
+          <UPopover
+            v-else
+            mode="hover"
+            :content="{ side: 'right', align: 'start', sideOffset: 8 }"
+            :ui="{ content: 'w-64 p-2' }">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              block
+              square
+              :icon="icons.accounts"
+              :class="{ 'sidebar-account-active': route.path === '/accounts' }"
+              :aria-label="t('account.manage')"
+              @click="openAccounts" />
+            <template #content>
+              <div class="space-y-1">
+                <div class="flex items-center justify-between gap-2 px-2 py-1">
+                  <span class="sidebar-heading">{{ t("nav.accountsSection") }}</span>
+                  <span class="sidebar-total text-xs">{{ budgetTotal }}</span>
+                </div>
+                <UButton
+                  v-for="account in accountItems"
+                  :key="account.public_id"
+                  color="neutral"
+                  variant="ghost"
+                  block
+                  class="justify-between gap-2 px-2.5 py-2"
+                  :class="{ 'sidebar-account-active': isActiveAccount(account.public_id) }"
+                  :aria-label="t('account.openRegister', { name: account.name })"
+                  @click="openAccount(account.public_id)">
+                  <span class="min-w-0 truncate text-left text-sm">{{ account.name }}</span>
+                  <span
+                    class="bajet-pill shrink-0 text-xs"
+                    :class="minorFromWire(account.balance) < 0 ? 'bajet-pill-error' : 'bajet-pill-neutral'">
+                    {{ formatMoney(account.balance) }}
+                  </span>
+                </UButton>
+                <template v-if="accountItems.length === 0">
+                  <p class="text-muted px-2 py-1 text-xs">{{ t("account.emptyHint") }}</p>
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    block
+                    :icon="icons.add"
+                    :label="t('account.addFirst')"
+                    class="justify-start px-2.5"
+                    @click="openFirstAccount" />
+                </template>
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  block
+                  :icon="icons.accounts"
+                  :label="t('account.manage')"
+                  class="justify-start px-2.5"
+                  @click="openAccounts" />
+              </div>
+            </template>
+          </UPopover>
 
-          <ul class="space-y-1">
+          <ul v-if="!collapsed" class="space-y-1">
             <li v-for="account in accountItems" :key="account.public_id">
               <UButton
                 color="neutral"
@@ -154,38 +239,35 @@ useShortcuts({ palette: openPalette, search: openPalette });
               </UButton>
             </li>
           </ul>
-
           <UButton
+            v-if="!collapsed && accountItems.length === 0"
             color="neutral"
             variant="ghost"
             block
-            size="xs"
+            :icon="icons.add"
+            :label="t('account.add')"
             class="justify-start px-2.5"
-            :icon="icons.accounts"
-            :label="t('nav.manageAccounts')"
-            @click="router.push('/accounts')" />
+            @click="openFirstAccount" />
         </div>
       </template>
 
       <template #footer="{ collapsed }">
-        <div class="flex w-full items-center gap-1">
-          <UDropdownMenu :items="userMenu" :content="{ align: 'start' }" class="min-w-0 flex-1">
-            <UButton color="neutral" variant="ghost" block class="min-w-0 justify-start">
-              <UUser
-                :name="collapsed ? '' : displayName || t('app.name')"
-                :description="collapsed ? '' : username"
-                size="sm" />
-            </UButton>
-          </UDropdownMenu>
+        <UDropdownMenu :items="userMenu" :content="{ align: 'start' }" class="w-full min-w-0">
           <UButton
-            v-if="!collapsed"
-            :icon="icons.settings"
             color="neutral"
             variant="ghost"
-            size="sm"
-            :aria-label="t('nav.settings')"
-            @click="router.push('/settings/preferences')" />
-        </div>
+            block
+            :square="collapsed"
+            :class="collapsed ? 'justify-center px-0' : 'min-w-0 justify-start'">
+            <UAvatar v-if="collapsed" :src="avatarUrl" :alt="displayName || t('app.name')" size="sm" />
+            <UUser
+              v-else
+              :name="displayName || t('app.name')"
+              :description="username"
+              :avatar="{ src: avatarUrl }"
+              size="sm" />
+          </UButton>
+        </UDropdownMenu>
       </template>
     </UDashboardSidebar>
 

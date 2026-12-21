@@ -49,6 +49,16 @@ Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB
   anggaran**; migrasi `202601010019_add_ewallet_account_kind.sql` memperluas
   CHECK `accounts.kind`, backend/OpenAPI/kontrak zod/helper ikut diperbarui.
   Akun E-wallet tersimpan on-budget dan bukan liabilitas.
+- **User menu sidebar** memakai avatar DiceBear Jonna
+  (`https://api.dicebear.com/11.x/jonna/svg?seed=<username>`) pada `UUser`
+  `:avatar`, dan ikon gigi pengaturan terpisah di footer sidebar dihapus karena
+  `Pengaturan`/`Perangkat` sudah ada di dropdown user menu. Saat sidebar
+  terciut, avatar tampil sendiri di tengah rail.
+- **Sidebar ciut** memakai `UDashboardSidebarCollapse` dan state collapsed Nuxt
+  UI: rail 64px hanya ikon, `UNavigationMenu` tooltip, ikon Akun membuka
+  `UPopover` hover daftar akun + saldo + tombol `Kelola akun`; tombol `Kelola akun` di sidebar dihapus dan klik
+  header `Akun` membuka `/accounts`. Akun kosong menampilkan `UEmpty` dengan
+  aksi `Tambah akun pertama` (sidebar juga punya aksi setara).
 - **Pengaturan** > `Kategori` (`/settings/categories`) dan `Target`
   (`/settings/targets`) dihapus beserta komponen `CategoriesSection.vue` dan
   `TargetsSection.vue`; tab tersisa Anggota, Perangkat, Lampiran, Aktivitas,
@@ -68,12 +78,18 @@ Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB
 | Validasi form | Simpan kosong menampilkan 3 error; setelah field diisi error hilang tanpa menutup modal; Simpan valid menutup modal |
 | Simpan `Tes KPR 4` (KPR, 4850) | DB `kind=mortgage`, `opening_balance_minor=-485000`, `is_on_budget=0`; baris tes dihapus kembali |
 | Simpan `Tes E-wallet` jenis E-wallet saldo `250000` | DB `kind=e_wallet`, `opening_balance_minor=25000000`, `is_on_budget=1`; baris tes dihapus kembali |
+| User menu sidebar | avatar Jonna termuat dari DiceBear (seed username); ikon gigi terpisah tidak ada; dropdown berisi Pengaturan, Perangkat, Keluar |
+| Sidebar ciut dan popover akun | klik `Sembunyikan sidebar`: lebar 216→64 px, hanya ikon + tooltip, avatar sejajar tengah (`cx` 31.5 sama dengan ikon); hover ikon Akun menampilkan popover Akun + total + BCA/Dompet/Kartu BCA beserta saldo + tombol `Kelola akun` yang membuka `/accounts`; klik ikon Akun membuka `/accounts`; `Tampilkan sidebar` mengembalikan lebar 216 px |
+| Akun kosong | respons daftar kosong: halaman menampilkan `Belum ada akun` + tombol `Tambah akun pertama` (membuka modal tambah akun), sidebar menampilkan aksi `Tambah akun`, tombol header disembunyikan; `/accounts?add=1` membuka modal lalu membersihkan query |
 | Hapus halaman pengaturan | `/settings` → `/settings/preferences`; `/settings/categories` dan `/settings/targets` → `/404`; tab Pengaturan tinggal Anggota, Perangkat, Lampiran, Aktivitas, Cadangan, Preferensi |
 | Simpan `Tes KPR` jenis KPR saldo `4850` | modal tertutup; DB `kind=mortgage`, `opening_balance_minor=-485000`, `is_on_budget=0`; daftar menampilkan `KPR` dan `-Rp4.850`; baris tes dihapus kembali |
-| Istilah akun | sidebar `Kelola akun`, tab bawah `Akun`, tombol `Tambah akun`, judul `Akun`; `just verify` hijau |
+| Istilah akun | header sidebar `Akun` membuka `/accounts` (tanpa tombol `Kelola akun`), tab bawah `Akun`, tombol `Tambah akun`, judul `Akun`; `just verify` hijau |
 | Migrasi pada salinan DB | `202601010018_expand_account_kinds.sql` OK, `status` versi terbaru; migrasi live saat backend restart OK |
 
 Screenshot: `docs/screenshots/accounts-desktop.png`,
+`docs/screenshots/user-menu.png`,
+`docs/screenshots/sidebar-collapsed.png`,
+`docs/screenshots/accounts-empty.png`,
 `docs/screenshots/accounts-add-type.png`,
 `docs/screenshots/accounts-add-form.png`.
 

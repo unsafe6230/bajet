@@ -50,10 +50,25 @@ Acuan visual adalah tabel register anggaran: sidebar akun, header bulan + RTA,
 tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
 (lihat `docs/PLAN.md` §13).
 
+- **User menu sidebar**: tombol profil memakai avatar DiceBear **Jonna**
+  (`https://api.dicebear.com/11.x/jonna/svg?seed=<username>`) lewat `UUser`
+  `:avatar`; menu dropdown berisi `Pengaturan` dan `Perangkat` lalu `Keluar`.
+  Ikon roda gigi terpisah di footer sidebar dihapus karena pengaturan sudah ada
+  di dropdown.
 - **Sidebar gelap** (`AppLayout`) memuat nama anggaran, navigasi utama
   (Anggaran, Transaksi, Impor), lalu daftar akun on-budget dengan total
   saldo dan saldo per akun. Saldo negatif (kartu kredit) memakai pill
   merah. Klik akun membuka register `/transactions?account=<id>`.
+- **Sidebar ciut** memakai `UDashboardSidebarCollapse` di header: lebar penuh
+  menampilkan merek + tombol ciut, terciut menjadi rail ikon 64px dengan tombol
+  tampilkan; `UNavigationMenu` `collapsed` menampilkan ikon + tooltip dan avatar
+  footer sejajar tengah dengan ikon. Saat terciut, ikon Akun membuka `UPopover`
+  hover berisi daftar akun + saldo, tombol `Kelola akun`, atau aksi
+  `Tambah akun pertama` bila kosong.
+- **Akun**: tombol `Kelola akun` di sidebar dihapus; klik header `Akun` atau ikon
+  Akun saat terciut membuka `/accounts`. Halaman akun kosong menampilkan
+  `UEmpty` dengan aksi `Tambah akun pertama` yang membuka modal tambah akun;
+  sidebar juga menyediakan aksi yang sama.
 - **Header anggaran** berisi navigasi bulan, kartu RTA (hijau/merah) dengan label
   "Belum dialokasikan", tombol `Alokasikan` (dropdown auto-assign: isi yang
   kurang, salinan bulan lalu, pengeluaran bulan lalu, rata-rata 3 bulan, nolkan

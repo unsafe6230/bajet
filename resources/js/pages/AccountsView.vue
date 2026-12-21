@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { z } from "zod";
 
 import AddAccountModal from "@/components/accounts/AddAccountModal.vue";
@@ -16,6 +16,7 @@ import { useBudgetsQuery } from "@/queries/budget";
 import { useAccountsQuery, useReconcileMutation, useUpdateAccountMutation } from "@/queries/ledger";
 
 const router = useRouter();
+const route = useRoute();
 const toast = useToast();
 const budgets = useBudgetsQuery();
 const budgetId = computed(() => budgets.data.value?.items[0]?.public_id ?? "");
@@ -38,7 +39,16 @@ const groups = computed(() => [
   },
 ]);
 
-const addOpen = ref(false);
+const addOpen = ref(route.query.add === "1");
+
+if (addOpen.value) {
+  const query = { ...route.query };
+  delete query.add;
+  void router.replace({ query });
+}
+
+const totalAccounts = computed(() => groups.value.reduce((total, group) => total + group.items.length, 0));
+const showEmpty = computed(() => accounts.data.value !== undefined && totalAccounts.value === 0);
 
 function openAdd(): void {
   addOpen.value = true;
@@ -130,13 +140,24 @@ function openRegister(account: Account): void {
             <h1 class="text-highlighted text-xl font-semibold">{{ t("account.title") }}</h1>
             <p class="text-muted mt-1 text-sm">{{ t("account.subtitle") }}</p>
           </div>
-          <UButton :icon="icons.add" :label="t('account.add')" @click="openAdd" />
+          <UButton v-if="!showEmpty" :icon="icons.add" :label="t('account.add')" @click="openAdd" />
         </div>
       </header>
     </template>
 
     <div class="py-3">
-      <div class="border-default divide-default divide-y border-y">
+      <div v-if="showEmpty" class="border-default border-y">
+        <UEmpty
+          :title="t('account.emptyTitle')"
+          :description="t('account.emptyHint')"
+          :icon="icons.accounts"
+          variant="naked">
+          <template #actions>
+            <UButton :icon="icons.add" :label="t('account.addFirst')" @click="openAdd" />
+          </template>
+        </UEmpty>
+      </div>
+      <div v-else class="border-default divide-default divide-y border-y">
         <div v-for="group in groups" :key="group.id">
           <div class="bg-elevated px-4 py-2.5">
             <h2 class="text-muted text-xs font-semibold tracking-wide uppercase">{{ group.label }}</h2>
