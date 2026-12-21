@@ -308,7 +308,7 @@ function recentLabel(entry: Transaction): string {
 </script>
 
 <template>
-  <UCard class="overflow-hidden" :ui="{ body: 'p-0', header: 'px-4 py-3', footer: 'px-4 py-3' }">
+  <UCard class="overflow-hidden" :ui="{ body: 'p-0', header: 'px-3 py-2', footer: 'px-3 py-2' }">
     <template #header>
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
@@ -319,7 +319,7 @@ function recentLabel(entry: Transaction): string {
       </div>
     </template>
 
-    <div class="space-y-4 p-4">
+    <div class="space-y-3 p-3">
       <div class="space-y-1">
         <div class="flex items-center justify-between gap-3">
           <span class="text-muted text-xs font-medium">{{ t("budget.columnAvailable") }}</span>

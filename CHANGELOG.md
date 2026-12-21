@@ -21,8 +21,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   ubah/duplikat/tandai cocok/hapus. Baris tersembunyi tampil redup dengan badge
   "Tersembunyi" dan bisa ditampilkan kembali.
 - Data `MonthGroup` API kini menyertakan `is_hidden`.
-- Halaman bisa di-scroll kembali: konten halaman dipindah ke slot `#body`
-  `UDashboardPanel` (header/toolbar di slot `#header`).
+- Halaman bisa di-scroll kembali tanpa menggeser header: header halaman pindah
+  ke slot `#toolbar` `AppLayout`, konten ke slot `#body` `UDashboardPanel`
+  (`overflow-y-auto`); sidebar, header, dan toolbar tetap diam. Padding utama
+  dirapatkan ala register YNAB (`px-2 py-2 sm:px-3`, header `px-3 py-2 sm:px-4`,
+  sel tabel `px-2 py-1.5`, panel `p-3`).
 - Tambah kelompok dan pos langsung inline (input di header dan baris bawah
   kelompok) tanpa modal; kelompok kosong tetap tampil agar bisa diisi.
 - Atur target pindah dari modal ke panel detail pos dengan form berbeda per

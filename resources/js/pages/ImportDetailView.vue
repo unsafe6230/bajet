@@ -321,7 +321,7 @@ function back(): void {
       </UDashboardToolbar>
     </template>
 
-    <div class="space-y-4 p-4">
+    <div class="space-y-3 px-2 py-2 sm:px-3">
       <UCard v-if="detail.data.value">
         <template #header>
           <div class="flex flex-wrap items-center justify-between gap-2">

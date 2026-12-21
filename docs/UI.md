@@ -15,8 +15,13 @@ kartu (latar `bg-elevated` + sudut membulat) di dalamnya. Di dalam `UCard`, paka
 `variant="naked"` agar tidak menampilkan bingkai kartu kedua. 
 
 Tata letak halaman memakai `UDashboardPanel` dengan slot `#header` untuk
-navbar/toolbar dan `#body` untuk konten halaman (body-nya `overflow-y-auto`);
-jangan menaruh konten halaman di slot default karena tidak ikut bisa di-scroll.
+navbar/toolbar (termasuk `#toolbar` milik halaman seperti header anggaran) dan
+`#body` untuk konten halaman (`overflow-y-auto`). Header, toolbar, sidebar, dan
+panel tetap diam; hanya area konten di bawah header yang di-scroll. Jangan
+menaruh konten halaman di slot default karena tidak ikut bisa di-scroll.
+Padding utama dibuat rapat seperti register: `px-2 py-2 sm:px-3` untuk area
+konten, `px-3 py-2 sm:px-4` untuk header halaman, dan sel tabel `px-2 py-1.5`;
+jangan memakai `p-4 sm:p-6` di pembungkus halaman.
 
 ## 1. Prinsip
 

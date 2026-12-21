@@ -483,31 +483,33 @@ useShortcuts({
 
 <template>
   <AppLayout :title="t('transaction.title')" hide-navbar>
-    <header class="bajet-page-header px-4 py-3 sm:px-6">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-          <h1 class="text-highlighted truncate text-xl font-semibold">
-            {{ selectedAccount ? selectedAccount.name : t("transaction.title") }}
-          </h1>
-          <p v-if="selectedAccount" class="text-muted mt-1 text-sm">
-            {{ accountKindLabel(selectedAccount.kind) }} ·
-            {{ t("transaction.accountSummary", { amount: formatMoney(selectedAccount.balance) }) }}
-          </p>
-          <p v-else class="text-muted mt-1 text-sm">{{ t("transaction.allAccounts") }}</p>
+    <template #toolbar>
+      <header class="bajet-page-header px-3 py-2 sm:px-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h1 class="text-highlighted truncate text-xl font-semibold">
+              {{ selectedAccount ? selectedAccount.name : t("transaction.title") }}
+            </h1>
+            <p v-if="selectedAccount" class="text-muted mt-1 text-sm">
+              {{ accountKindLabel(selectedAccount.kind) }} ·
+              {{ t("transaction.accountSummary", { amount: formatMoney(selectedAccount.balance) }) }}
+            </p>
+            <p v-else class="text-muted mt-1 text-sm">{{ t("transaction.allAccounts") }}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <UButton
+              color="neutral"
+              variant="outline"
+              :icon="icons.move"
+              :label="t('transaction.transfer')"
+              @click="transferOpen = true" />
+            <UButton :icon="icons.add" :label="t('transaction.add')" @click="openNew" />
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <UButton
-            color="neutral"
-            variant="outline"
-            :icon="icons.move"
-            :label="t('transaction.transfer')"
-            @click="transferOpen = true" />
-          <UButton :icon="icons.add" :label="t('transaction.add')" @click="openNew" />
-        </div>
-      </div>
-    </header>
+      </header>
+    </template>
 
-    <div class="space-y-4 p-4 sm:p-6">
+    <div class="space-y-3 px-2 py-2 sm:px-3">
       <div class="flex flex-wrap items-center gap-2">
         <UInput
           ref="searchInput"
@@ -550,8 +552,8 @@ useShortcuts({
             :loading="transactions.isPending.value"
             :empty="t('transaction.none')"
             :ui="{
-              th: 'px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted',
-              td: 'px-3 py-2 align-middle',
+              th: 'px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted',
+              td: 'px-2 py-1.5 align-middle',
             }">
             <template #occurred_on-cell="{ row }">
               <InlineTextCell

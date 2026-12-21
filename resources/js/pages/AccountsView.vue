@@ -167,17 +167,19 @@ function openRegister(account: Account): void {
 
 <template>
   <AppLayout :title="t('account.title')" hide-navbar>
-    <header class="bajet-page-header px-4 py-3 sm:px-6">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 class="text-highlighted text-xl font-semibold">{{ t("account.title") }}</h1>
-          <p class="text-muted mt-1 text-sm">{{ t("account.subtitle") }}</p>
+    <template #toolbar>
+      <header class="bajet-page-header px-3 py-2 sm:px-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-highlighted text-xl font-semibold">{{ t("account.title") }}</h1>
+            <p class="text-muted mt-1 text-sm">{{ t("account.subtitle") }}</p>
+          </div>
+          <UButton :icon="icons.add" :label="t('account.add')" @click="openAdd" />
         </div>
-        <UButton :icon="icons.add" :label="t('account.add')" @click="openAdd" />
-      </div>
-    </header>
+      </header>
+    </template>
 
-    <div class="grid items-start gap-4 p-4 sm:p-6 md:grid-cols-2">
+    <div class="grid items-start gap-3 px-2 py-2 sm:px-3 md:grid-cols-2">
       <UCard v-for="group in groups" :key="group.id" :ui="{ body: 'p-0 sm:p-0' }">
         <template #header>
           <h2 class="text-muted text-xs font-semibold tracking-wide uppercase">{{ group.label }}</h2>

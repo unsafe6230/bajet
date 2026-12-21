@@ -49,7 +49,7 @@ const theme = computed({
 
 <template>
   <AppLayout :title="t('settings.title')">
-    <div class="grid gap-4 p-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div class="grid gap-3 px-2 py-2 sm:px-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
       <UNavigationMenu :items="tabItems" orientation="vertical" class="w-full" />
 
       <div class="min-w-0">

@@ -51,8 +51,13 @@ Tanggal: 2026-12-21. Fase terakhir: **P13 (tambah inline, target di panel, auto-
   diketik nama baru (opsi `Tambah "..."`/Enter membuat penerima lalu langsung
   memakainya di transaksi).
 - Scroll halaman diperbaiki: `AppLayout` memakai slot `#header` dan `#body`
-  `UDashboardPanel` (body `overflow-y-auto`, padding halaman dari view), bukan
-  slot default yang tidak dapat di-scroll.
+  `UDashboardPanel`; header halaman (anggaran/transaksi/rekening/impor) pindah
+  ke slot `#toolbar`, sehingga header + sidebar tetap diam dan hanya area konten
+  yang di-scroll (body `overflow-y-auto`, bukan slot default).
+- Padding dirapatkan mendekati register YNAB: pembungkus konten `px-2 py-2
+  sm:px-3` (sebelumnya `p-4 sm:p-6`), header halaman `px-3 py-2 sm:px-4`, sel
+  tabel `px-2 py-1.5`, panel detail `p-3` dan header/footer `px-3 py-2`, kartu
+  mobile `px-3 py-2`.
 - Tidak ada `UCard` di dalam `UCard`; kartu-dalam-kartu visual dihapus: section
   target di `CategoryPanel` kini `USeparator` + section polos, dan `UEmpty` di
   dalam `UCard` (`CategoryPanel`, `AccountsView`, `MembersSection`) memakai

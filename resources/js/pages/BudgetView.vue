@@ -1049,101 +1049,103 @@ function selectChild(row: BudgetRow): void {
 
 <template>
   <AppLayout :title="t('nav.budget')" hide-navbar>
-    <header class="bajet-page-header px-4 py-3 sm:px-6">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-2">
-          <UFieldGroup>
-            <UButton
-              :icon="icons.previous"
-              color="neutral"
-              variant="outline"
-              :aria-label="t('budget.monthPrev')"
-              @click="goMonth(-1)" />
-            <UDropdownMenu :items="monthMenuItems" :content="{ align: 'start' }">
+    <template #toolbar>
+      <header class="bajet-page-header px-3 py-2 sm:px-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <UFieldGroup>
               <UButton
+                :icon="icons.previous"
                 color="neutral"
-                variant="ghost"
-                :label="monthLabel(month)"
-                :trailing-icon="icons.chevronDown"
-                :aria-label="t('budget.pickMonth')" />
-            </UDropdownMenu>
-            <UButton
-              :icon="icons.next"
-              color="neutral"
-              variant="outline"
-              :aria-label="t('budget.monthNext')"
-              @click="goMonth(1)" />
-          </UFieldGroup>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div
-            class="bajet-rta-card"
-            :class="rtaMinor < 0 ? 'bajet-rta-negative' : 'bajet-rta-positive'"
-            aria-live="polite"
-            :aria-label="t('budget.ariaTotal', { amount: rta })">
-            <p class="text-base font-semibold tabular-nums sm:text-lg">{{ rta }}</p>
-            <p class="text-[11px] font-medium">
-              {{ rtaMinor < 0 ? t("budget.rtaNegative") : t("budget.rta") }}
-            </p>
+                variant="outline"
+                :aria-label="t('budget.monthPrev')"
+                @click="goMonth(-1)" />
+              <UDropdownMenu :items="monthMenuItems" :content="{ align: 'start' }">
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  :label="monthLabel(month)"
+                  :trailing-icon="icons.chevronDown"
+                  :aria-label="t('budget.pickMonth')" />
+              </UDropdownMenu>
+              <UButton
+                :icon="icons.next"
+                color="neutral"
+                variant="outline"
+                :aria-label="t('budget.monthNext')"
+                @click="goMonth(1)" />
+            </UFieldGroup>
           </div>
-          <UDropdownMenu :items="assignMenuItems" :content="{ align: 'end' }">
-            <UButton
-              color="success"
-              :label="t('budget.assign')"
-              :trailing-icon="icons.chevronDown"
-              :disabled="!hasBudget"
-              :loading="bulkAssignment.isPending.value || autoBusy" />
-          </UDropdownMenu>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div
+              class="bajet-rta-card"
+              :class="rtaMinor < 0 ? 'bajet-rta-negative' : 'bajet-rta-positive'"
+              aria-live="polite"
+              :aria-label="t('budget.ariaTotal', { amount: rta })">
+              <p class="text-base font-semibold tabular-nums sm:text-lg">{{ rta }}</p>
+              <p class="text-[11px] font-medium">
+                {{ rtaMinor < 0 ? t("budget.rtaNegative") : t("budget.rta") }}
+              </p>
+            </div>
+            <UDropdownMenu :items="assignMenuItems" :content="{ align: 'end' }">
+              <UButton
+                color="success"
+                :label="t('budget.assign')"
+                :trailing-icon="icons.chevronDown"
+                :disabled="!hasBudget"
+                :loading="bulkAssignment.isPending.value || autoBusy" />
+            </UDropdownMenu>
+          </div>
         </div>
-      </div>
 
-      <div class="mt-3 flex flex-wrap items-center gap-2">
-        <UTabs
-          :items="filters"
-          :model-value="filter"
-          :content="false"
-          size="sm"
-          :aria-label="t('budget.filterAria')"
-          @update:model-value="(value: string | number) => (filter = String(value) as Filter)" />
-        <UButton
-          class="ml-auto"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          :icon="icons.add"
-          :label="t('budget.addGroup')"
-          @click="startGroupCreate" />
-      </div>
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+          <UTabs
+            :items="filters"
+            :model-value="filter"
+            :content="false"
+            size="sm"
+            :aria-label="t('budget.filterAria')"
+            @update:model-value="(value: string | number) => (filter = String(value) as Filter)" />
+          <UButton
+            class="ml-auto"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            :icon="icons.add"
+            :label="t('budget.addGroup')"
+            @click="startGroupCreate" />
+        </div>
 
-      <div v-if="addingGroup" class="mt-3 flex flex-wrap items-center gap-2">
-        <UInput
-          ref="newGroupInput"
-          v-model="newGroupName"
-          size="sm"
-          :placeholder="t('budget.newGroupName')"
-          :aria-label="t('budget.newGroupName')"
-          class="max-w-72 min-w-48 flex-1"
-          @keydown.enter.prevent="submitGroupCreate"
-          @keydown.esc.prevent="cancelGroupCreate" />
-        <UButton
-          :icon="icons.check"
-          color="success"
-          size="sm"
-          :aria-label="t('common.save')"
-          :loading="createGroup.isPending.value"
-          @click="submitGroupCreate" />
-        <UButton
-          :icon="icons.close"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          :aria-label="t('common.cancel')"
-          @click="cancelGroupCreate" />
-      </div>
-    </header>
+        <div v-if="addingGroup" class="mt-3 flex flex-wrap items-center gap-2">
+          <UInput
+            ref="newGroupInput"
+            v-model="newGroupName"
+            size="sm"
+            :placeholder="t('budget.newGroupName')"
+            :aria-label="t('budget.newGroupName')"
+            class="max-w-72 min-w-48 flex-1"
+            @keydown.enter.prevent="submitGroupCreate"
+            @keydown.esc.prevent="cancelGroupCreate" />
+          <UButton
+            :icon="icons.check"
+            color="success"
+            size="sm"
+            :aria-label="t('common.save')"
+            :loading="createGroup.isPending.value"
+            @click="submitGroupCreate" />
+          <UButton
+            :icon="icons.close"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :aria-label="t('common.cancel')"
+            @click="cancelGroupCreate" />
+        </div>
+      </header>
+    </template>
 
-    <div class="grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div class="grid gap-3 px-2 py-2 sm:px-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div
         v-if="isWide"
         class="min-w-0 overflow-x-auto"
@@ -1160,8 +1162,8 @@ function selectChild(row: BudgetRow): void {
           :meta="{ class: { tr: rowClass } }"
           :empty="t('common.empty')"
           :ui="{
-            th: 'px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted',
-            td: 'px-3 py-2 align-middle empty:hidden',
+            th: 'px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted',
+            td: 'px-2 py-1.5 align-middle empty:hidden',
           }">
           <template #name-cell="{ row }">
             <div v-if="row.original.pendingGroupId" class="flex items-center gap-2 md:pl-5">
@@ -1328,7 +1330,7 @@ function selectChild(row: BudgetRow): void {
             <li
               v-for="row in group.children.filter((child) => !child.pendingGroupId)"
               :key="row.id"
-              class="flex items-start justify-between gap-3 px-4 py-3"
+              class="flex items-start justify-between gap-3 px-3 py-2"
               :class="row.category?.id === selectedId ? 'bajet-budget-row-selected' : ''">
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
@@ -1369,7 +1371,7 @@ function selectChild(row: BudgetRow): void {
                 </UDropdownMenu>
               </div>
             </li>
-            <li v-if="addingCategoryGroupId === group.id" class="flex items-center gap-2 px-4 py-3">
+            <li v-if="addingCategoryGroupId === group.id" class="flex items-center gap-2 px-3 py-2">
               <UInput
                 v-model="newCategoryName"
                 data-new-category-input
