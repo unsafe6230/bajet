@@ -61,6 +61,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   Impor, dan Pengaturan tidak menampilkan kontrol undo; mutasi akun tidak lagi
   dicatat ke undo tree.
 
+- Tampilan riwayat undo kini datar untuk riwayat linear; indentasi pohon hanya
+  muncul pada cabang yang terbentuk setelah undo lalu melanjutkan perubahan.
+
 ### Diubah
 
 - Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap

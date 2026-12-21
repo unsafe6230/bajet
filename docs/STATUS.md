@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P23 (kontrol undo/redo/riwayat di header halaman)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P24 (riwayat linear tetap datar, bercabang hanya setelah undo lalu lanjut)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,22 @@ Tanggal: 2026-12-22. Fase terakhir: **P23 (kontrol undo/redo/riwayat di header h
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P24 — riwayat linear datar, bercabang hanya setelah undo lalu lanjut (2026-12-22)
+
+### Selesai
+
+- `UndoTree` meratakan rantai node yang hanya punya satu anak pada kedalaman yang
+  sama; indentasi hanya muncul pada titik bercabang (parent punya lebih dari satu
+  anak), yaitu setelah undo lalu melakukan perubahan baru.
+- Baris `Kondisi awal` dan riwayat linear tampil sejajar; tidak ada lagi nested
+  semua saat riwayat belum bercabang.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Riwayat 7 node linear | semua baris (termasuk `Kondisi awal`) `padding-left: 0px`; tidak ada indentasi bertingkat |
 
 ## P23 — kontrol undo/redo/riwayat di header halaman (2026-12-22)
 
