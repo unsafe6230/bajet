@@ -33,9 +33,10 @@ Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB
   pendidikan, Kredit pribadi, Utang medis, Utang lain), **Akun pelacak** (Aset
   (mis. investasi), Kewajiban). Nilai lama `loan`/`tracking` dipertahankan agar
   data lama tetap terbaca.
-- Judul grup akun diperjelas: `Akun anggaran` (hint: dipakai sehari-hari dan
-  ikut amplop anggaran) dan `Akun pelacak` (hint: KPR/utang, aset, kewajiban;
-  tidak ikut amplop anggaran). Judul lama `Luar anggaran` dihapus.
+- Daftar akun disatukan menjadi satu list penuh (`border-y`, tanpa dua kartu
+  terpisah) dengan subjudul di dalam list: `Akun anggaran` (dipakai
+  sehari-hari dan ikut amplop anggaran) dan `Akun pelacak` (KPR/utang, aset,
+  kewajiban; tidak ikut amplop anggaran). Judul lama `Luar anggaran` dihapus.
 - Jenis liabilitas (`credit_card`, `line_of_credit`, KPR/utang, kewajiban)
   menerima saldo positif lalu menyimpannya negatif; akun anggaran otomatis
   `is_on_budget=true`, KPR/utang/pelacak `false`. Backend memakai default yang

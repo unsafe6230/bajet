@@ -135,65 +135,64 @@ function openRegister(account: Account): void {
       </header>
     </template>
 
-    <div class="grid items-start gap-4 py-3 md:grid-cols-2">
-      <UCard v-for="group in groups" :key="group.id" :ui="{ body: 'p-0 sm:p-0' }">
-        <template #header>
-          <div>
+    <div class="py-3">
+      <div class="border-default divide-default divide-y border-y">
+        <div v-for="group in groups" :key="group.id">
+          <div class="bg-elevated px-4 py-2.5">
             <h2 class="text-muted text-xs font-semibold tracking-wide uppercase">{{ group.label }}</h2>
-            <p class="text-muted mt-1 text-xs font-normal">{{ group.hint }}</p>
+            <p class="text-muted mt-1 text-xs">{{ group.hint }}</p>
           </div>
-        </template>
-
-        <UEmpty
-          v-if="group.items.length === 0"
-          :title="t('common.empty')"
-          :icon="icons.empty"
-          size="sm"
-          variant="naked" />
-        <ul v-else class="divide-default divide-y">
-          <li
-            v-for="account in group.items"
-            :key="account.public_id"
-            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div class="min-w-0">
-              <UButton
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                class="max-w-full justify-start px-0 font-medium"
-                :label="account.name"
-                :aria-label="t('account.openRegister', { name: account.name })"
-                @click="openRegister(account)" />
-              <p class="text-muted mt-0.5 text-xs">{{ kindLabel(account.kind) }}</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <span
-                class="bajet-pill text-sm"
-                :class="minorFromWire(account.balance) < 0 ? 'bajet-pill-error' : 'bajet-pill-neutral'">
-                {{ formatMoney(account.balance) }}
-              </span>
-              <UTooltip :text="t('account.reconcile')">
+          <UEmpty
+            v-if="group.items.length === 0"
+            :title="t('common.empty')"
+            :icon="icons.empty"
+            size="sm"
+            variant="naked" />
+          <ul v-else class="divide-default divide-y">
+            <li
+              v-for="account in group.items"
+              :key="account.public_id"
+              class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div class="min-w-0">
                 <UButton
-                  :icon="icons.reconcile"
-                  color="neutral"
-                  variant="outline"
-                  size="xs"
-                  :aria-label="`${t('account.reconcile')} ${account.name}`"
-                  @click="openReconcile(account)" />
-              </UTooltip>
-              <UTooltip :text="t('account.close')">
-                <UButton
-                  :icon="icons.lock"
                   color="neutral"
                   variant="ghost"
-                  size="xs"
-                  :aria-label="`${t('account.close')} ${account.name}`"
-                  @click="openClose(account)" />
-              </UTooltip>
-            </div>
-          </li>
-        </ul>
-      </UCard>
+                  size="sm"
+                  class="max-w-full justify-start px-0 font-medium"
+                  :label="account.name"
+                  :aria-label="t('account.openRegister', { name: account.name })"
+                  @click="openRegister(account)" />
+                <p class="text-muted mt-0.5 text-xs">{{ kindLabel(account.kind) }}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span
+                  class="bajet-pill text-sm"
+                  :class="minorFromWire(account.balance) < 0 ? 'bajet-pill-error' : 'bajet-pill-neutral'">
+                  {{ formatMoney(account.balance) }}
+                </span>
+                <UTooltip :text="t('account.reconcile')">
+                  <UButton
+                    :icon="icons.reconcile"
+                    color="neutral"
+                    variant="outline"
+                    size="xs"
+                    :aria-label="`${t('account.reconcile')} ${account.name}`"
+                    @click="openReconcile(account)" />
+                </UTooltip>
+                <UTooltip :text="t('account.close')">
+                  <UButton
+                    :icon="icons.lock"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="`${t('account.close')} ${account.name}`"
+                    @click="openClose(account)" />
+                </UTooltip>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
     </div>
 
     <AddAccountModal :open="addOpen" :budget-id="budgetId" @close="addOpen = false" @saved="addOpen = false" />
