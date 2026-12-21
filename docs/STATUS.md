@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB, istilah akun)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P15 (menu Refleksi + chart pengeluaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,52 @@ Tanggal: 2026-12-22. Fase terakhir: **P14 (akun manual unlinked, jenis akun YNAB
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P15 — menu Refleksi dengan chart pengeluaran (2026-12-22)
+
+### Selesai
+
+- Menu **Refleksi** ditambahkan di sidebar, bottom nav mobile (enam tab), dan
+  command palette; rute `/reflect` memakai `ReflectView`. Referensi YNAB
+  Reflect (Spending Breakdown) dari screenshot pengguna, bukan dari video.
+- `ReflectView` memakai `UChart` Nuxt UI (peer dependency `@tanstack/charts`):
+  kartu statistik `Pemasukan`, `Pengeluaran`, `Arus kas bersih`, `Tingkat
+  menabung`; chart `donut` rincian pengeluaran bulan terpilih dengan total di
+  tengah, sakelar `UTabs` `Kelompok`/`Kategori`, dan daftar rincian di kanan
+  (nama, nominal, bar proporsional, persentase); serta chart `bar` **Arus kas
+  bulanan** dengan sumbu 12 bulan terakhir (bulan tanpa data tetap nol,
+  `Pemasukan` vs `Pengeluaran`) beserta rata-rata pengeluaran per bulan.
+- Pemilih bulan memakai pola halaman Anggaran: tombol sebelumnya/berikutnya,
+  `UDropdownMenu` berisi 12 bulan + tahun sebelumnya/berikutnya + `Bulan ini`,
+  dan query `?month=YYYY-MM`; bulan default `currentMonth()` seperti Anggaran.
+  Bulan sebelum `first_month` tidak di-fetch (tetap nol di sumbu chart).
+- Logika rincian dipindahkan ke `lib/reflect.ts` (`spendingByGroup`,
+  `spendingByCategory`, `totalSpending`, `sortBreakdown`) dengan tes Bun:
+  belanja = `max(0, -activity_minor)`, kelompok/pos tersembunyi dan pos
+  pembayaran kartu dilewati, refund positif tidak mengurangi; data arus kas
+  diambil `useReflectTrendQuery` dari `fetchMonthView` tiap bulan.
+- Navigasi bulan memakai daftar bulan anggaran (`previous`/`next`); bulan
+  kosong menampilkan `UEmpty`. Palet memakai `--ui-chart-1..6` sehingga cocok
+  dengan warna chart Nuxt UI.
+- Label baru di `id.ts` (`nav.reflect`, `reflect.*`), ikon `reflect` di
+  `icons.ts`, dan dependency `@tanstack/charts@1.5.1` ditambahkan ke
+  `package.json`/lockfile.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Buka `/reflect?month=2026-01` desktop | halaman `Refleksi`, bulan `Januari 2026`; kartu Pemasukan `Rp6.200.000`, Pengeluaran `Rp5.605.000`, Arus kas bersih `Rp595.000`, Tingkat menabung `10%`; chart donat tampil; daftar kelompok Rumah 58%, Makan 19%, Tabungan 13%, Transport 5%, Pribadi 4% |
+| Chart arus kas | `Arus kas bulanan` menampilkan sumbu 12 bulan `Feb 25`–`Jan 26`; bulan kosong tetap tampil di sumbu; bar hanya di `Des 25` dan `Jan 26`; `Rata-rata pengeluaran Rp5.462.500/bulan` |
+| Pemilih bulan | tombol `Pilih bulan` membuka dropdown 12 bulan + `2025`, `2027`, `Bulan ini`; klik bulan/tahun/`Bulan ini` mengubah `?month=` |
+| Klik tab `Kategori` | chart dan daftar berubah ke pos: Sewa 45%, Belanja dapur 16%, dst.; total tetap `Rp5.605.000` |
+| Mobile 390px | kartu statistik 2 kolom, bottom nav enam tab tidak terpotong, halaman Refleksi + chart responsif tanpa error konsol |
+| Tes unit | `reflect.test.ts` 3 lulus: kelompok, kategori, total/sort; `just verify` hijau |
+
+Screenshot: `docs/screenshots/reflect-desktop.png`,
+`docs/screenshots/reflect-categories.png`,
+`docs/screenshots/reflect-month-menu.png`,
+`docs/screenshots/reflect-mobile.png`.
 
 ## P14 — akun manual (unlinked) dan istilah akun (2026-12-22)
 
@@ -94,6 +140,7 @@ Screenshot: `docs/screenshots/accounts-desktop.png`,
 `docs/screenshots/accounts-empty.png`,
 `docs/screenshots/accounts-add-type.png`,
 `docs/screenshots/accounts-add-form.png`.
+
 
 ## P13 — tambah inline, target di panel, auto-assign, edit register double-click (2026-12-21)
 

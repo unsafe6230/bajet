@@ -55,8 +55,22 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   `:avatar`; menu dropdown berisi `Pengaturan` dan `Perangkat` lalu `Keluar`.
   Ikon roda gigi terpisah di footer sidebar dihapus karena pengaturan sudah ada
   di dropdown.
+- **Refleksi** (`/reflect`): menu baru di sidebar, bottom nav mobile, dan
+  command palette. Halaman memakai `UChart` Nuxt UI (peer `@tanstack/charts`):
+  kartu statistik `Pemasukan`, `Pengeluaran`, `Arus kas bersih`, `Tingkat
+  menabung`; chart `donut` rincian pengeluaran bulan terpilih dengan navigasi
+  bulan sebelumnya/berikutnya, sakelar `Kelompok`/`Kategori`, total di tengah
+  chart, dan daftar rincian di kanan berisi nama, nominal, bar proporsional,
+  serta persentase; chart `bar` **Arus kas bulanan** dengan sumbu 12 bulan
+  terakhir (bulan tanpa data tetap tampil nol; `Pemasukan` vs `Pengeluaran`)
+  beserta rata-rata pengeluaran per bulan. Pemilih bulan memakai pola yang
+  sama dengan halaman Anggaran: tombol sebelumnya/berikutnya, dropdown 12 bulan
+  + tahun sebelumnya/berikutnya + `Bulan ini`, dan `?month=YYYY-MM`.
+  Data dihitung dari `activity_minor` negatif pada `monthView` (kelompok/pos
+  tersembunyi dan pos pembayaran kartu dilewati); bulan kosong menampilkan
+  `UEmpty`.
 - **Sidebar gelap** (`AppLayout`) memuat nama anggaran, navigasi utama
-  (Anggaran, Transaksi, Impor), lalu daftar akun on-budget dengan total
+  (Anggaran, Transaksi, Refleksi, Impor), lalu daftar akun on-budget dengan total
   saldo dan saldo per akun. Saldo negatif (kartu kredit) memakai pill
   merah. Klik akun membuka register `/transactions?account=<id>`.
 - **Sidebar ciut** memakai `UDashboardSidebarCollapse` di header: lebar penuh
@@ -118,8 +132,8 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   disimpan negatif; jenis akun anggaran otomatis `is_on_budget=true`,
   KPR/utang/pelacak `false`. Istilah UI memakai **akun** (bukan rekening):
   `Kelola akun`, `Tambah akun`, `Daftar akun`.
-- **Mobile**: navigasi web memakai **bottom navigation** tetap berisi lima tab
-  (`Anggaran`, `Transaksi`, `Akun`, `Impor`, `Pengaturan`) dengan
+- **Mobile**: navigasi web memakai **bottom navigation** tetap berisi enam tab
+  (`Anggaran`, `Transaksi`, `Refleksi`, `Akun`, `Impor`, `Pengaturan`) dengan
   `aria-current`, safe-area bawah, dan `#body` diberi `pb-20 lg:pb-0`; sidebar
   gelap + hamburger disembunyikan di bawah `lg`, topbar mobile berisi merek
   anggaran + cari. Semua tabel data berubah menjadi **list kartu** (`lg:hidden`)
@@ -186,7 +200,7 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Tambah akun manual (unlinked) | `AddAccountModal` (`components/accounts/AddAccountModal.vue`) |
 | Jenis & grup akun | `lib/accounts.ts` (`ACCOUNT_KINDS`, `ACCOUNT_TYPE_GROUPS`) |
 | List mobile dengan geser aksi | `SwipeRow` (`components/SwipeRow.vue`) |
-| Navigasi bottom mobile | `nav` tetap di `AppLayout` + `UButton` (5 tab) |
+| Navigasi bottom mobile | `nav` tetap di `AppLayout` + `UButton` (6 tab) |
 | Edit transaksi inline | `InlineTextCell`, `InlineSelectCell` |
 | Pill sisa pos | `AvailablePill` (`components/budget/AvailablePill.vue`) |
 | Daftar akun sidebar | `ul` + `UButton` block di `AppLayout` |

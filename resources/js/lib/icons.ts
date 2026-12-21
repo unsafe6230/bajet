@@ -35,6 +35,7 @@ const registry = {
   preferences: "i-material-symbols:tune-rounded",
   previous: "i-material-symbols:chevron-left-rounded",
   reconcile: "i-material-symbols:rule-rounded",
+  reflect: "i-material-symbols:analytics-rounded",
   refresh: "i-material-symbols:refresh-rounded",
   save: "i-material-symbols:save-rounded",
   search: "i-material-symbols:search-rounded",

@@ -6,6 +6,7 @@ import { budgetListSchema, monthListSchema, monthViewSchema, type MonthView } fr
 import { targetListSchema } from "@/lib/contracts/settings";
 import { RequestError, requestJson } from "@/lib/http";
 import { minorFromWire, minorToWire } from "@/lib/money";
+import { totalSpending } from "@/lib/reflect";
 
 import { invalidateBudgetMonth, keys } from "./keys";
 
@@ -30,6 +31,26 @@ export function useMonthQuery(budgetId: MaybeRefOrGetter<string>, month: MaybeRe
     queryKey: computed(() => keys.month(toValue(budgetId), toValue(month))),
     queryFn: () => requestJson(`/api/v1/budgets/${toValue(budgetId)}/months/${toValue(month)}`, monthViewSchema),
     enabled: () => toValue(budgetId).length > 0 && toValue(month).length > 0,
+  });
+}
+
+export interface CashFlowPoint {
+  month: string;
+  income: number;
+  spending: number;
+}
+
+export function useReflectTrendQuery(budgetId: MaybeRefOrGetter<string>, months: MaybeRefOrGetter<string[]>) {
+  return useQuery({
+    queryKey: computed(() => ["reflect-trend", toValue(budgetId), ...toValue(months)]),
+    queryFn: async (): Promise<CashFlowPoint[]> =>
+      Promise.all(
+        toValue(months).map(async (month) => {
+          const view = await fetchMonthView(toValue(budgetId), month);
+          return { month, income: minorFromWire(view.income_minor), spending: totalSpending(view) };
+        }),
+      ),
+    enabled: () => toValue(budgetId).length > 0 && toValue(months).length > 0,
   });
 }
 

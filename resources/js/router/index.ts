@@ -15,6 +15,7 @@ export const routes: RouteRecordRaw[] = [
   { path: "/setup", name: "setup", component: () => import("@/pages/SetupView.vue") },
   { path: "/budget/:month", name: "budget", component: () => import("@/pages/BudgetView.vue"), props: true },
   { path: "/transactions", name: "transactions", component: () => import("@/pages/TransactionsView.vue") },
+  { path: "/reflect", name: "reflect", component: () => import("@/pages/ReflectView.vue") },
   { path: "/accounts", name: "accounts", component: () => import("@/pages/AccountsView.vue") },
   { path: "/import", name: "import", component: () => import("@/pages/ImportView.vue") },
   { path: "/import/:id", name: "import-detail", component: () => import("@/pages/ImportDetailView.vue"), props: true },

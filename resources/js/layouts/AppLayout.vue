@@ -53,6 +53,7 @@ const navItems = computed(() => [
     to: "/transactions",
     active: route.path === "/transactions",
   },
+  { label: t("nav.reflect"), icon: icons.reflect, to: "/reflect", active: route.path === "/reflect" },
   { label: t("nav.import"), icon: icons.import, to: "/import", active: route.path.startsWith("/import") },
 ]);
 
@@ -69,6 +70,7 @@ const mobileNavItems = computed(() => [
     to: "/transactions",
     active: route.path === "/transactions",
   },
+  { label: t("nav.reflect"), icon: icons.reflect, to: "/reflect", active: route.path === "/reflect" },
   { label: t("nav.accounts"), icon: icons.accounts, to: "/accounts", active: route.path === "/accounts" },
   { label: t("nav.import"), icon: icons.import, to: "/import", active: route.path.startsWith("/import") },
   {
@@ -96,6 +98,7 @@ const paletteGroups = computed(() => [
     items: [
       { label: t("nav.budget"), icon: icons.budget, onSelect: () => void router.push(`/budget/${currentMonth()}`) },
       { label: t("nav.transactions"), icon: icons.transactions, onSelect: () => void router.push("/transactions") },
+      { label: t("nav.reflect"), icon: icons.reflect, onSelect: () => void router.push("/reflect") },
       { label: t("nav.accounts"), icon: icons.accounts, onSelect: () => void router.push("/accounts") },
       { label: t("nav.settings"), icon: icons.settings, onSelect: () => void router.push("/settings/preferences") },
     ],
@@ -307,14 +310,14 @@ useShortcuts({ palette: openPalette, search: openPalette });
     <nav
       class="border-default bg-default fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
       :aria-label="t('nav.mobile')">
-      <div class="grid grid-cols-5">
+      <div class="grid grid-cols-6">
         <UButton
           v-for="item in mobileNavItems"
           :key="item.to"
           color="neutral"
           :variant="item.active ? 'soft' : 'ghost'"
           block
-          class="h-14 flex-col gap-0.5 rounded-none px-1 py-1 text-[11px] font-medium"
+          class="h-14 flex-col gap-0.5 rounded-none px-1 py-1 text-[10px] font-medium"
           :class="item.active ? 'text-primary' : 'text-muted'"
           :aria-current="item.active ? 'page' : undefined"
           @click="router.push(item.to)">

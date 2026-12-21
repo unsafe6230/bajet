@@ -73,9 +73,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   otomatis on-budget, KPR/utang/pelacak di luar anggaran. Enum jenis akun di
   backend/OpenAPI/kontrak diperluas dan migrasi `202601010018` + `202601010019` memperbarui CHECK
   `accounts.kind` (termasuk `e_wallet`) tanpa menyentuh data.
-- Web mobile memakai bottom navigation tetap lima tab (Anggaran, Transaksi,
-  Akun, Impor, Pengaturan); sidebar gelap dan hamburger disembunyikan di
-  bawah `lg`, topbar mobile menampilkan merek anggaran + cari, dan area konten
+- Web mobile memakai bottom navigation tetap enam tab (Anggaran, Transaksi,
+  Refleksi, Akun, Impor, Pengaturan); sidebar gelap dan hamburger disembunyikan
+  di bawah `lg`, topbar mobile menampilkan merek anggaran + cari, dan area konten
   diberi ruang bawah `pb-20` agar baris terakhir tidak tertutup navigasi.
 - Semua tabel di web mobile berubah menjadi list kartu dengan komponen
   `SwipeRow`: geser kanan/kiri membuka aksi baris (transaksi: cocok/batalkan &
@@ -88,6 +88,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   batal); sel kosong tetap bisa diisi. Penerima bisa diketik nama baru (opsi
   `Tambah "..."`/Enter membuat payee lalu memakainya). Modal tinggal untuk
   tambah transaksi dan ubah lengkap (split/transfer).
+
+### Ditambahkan
+
+- Menu **Refleksi** (`/reflect`) di sidebar, bottom nav mobile, dan command
+  palette dengan chart donut Nuxt UI (`UChart` + `@tanstack/charts`) untuk
+  rincian pengeluaran bulan terpilih; sakelar `Kelompok`/`Kategori`, navigasi
+  bulan, total pengeluaran di tengah chart, daftar nominal/bar/persentase di
+  kanan, kartu statistik (`Pemasukan`, `Pengeluaran`, `Arus kas bersih`,
+  `Tingkat menabung`), chart batang **Arus kas bulanan** 12 bulan terakhir
+  (bulan kosong tetap tampil di sumbu), serta `UEmpty` saat bulan kosong.
+  Pemilih bulan (dropdown 12 bulan + tahun + `Bulan ini`, tombol
+  sebelumnya/berikutnya, `?month=`) mengikuti perilaku halaman Anggaran.
 
 ## [1.0.1] - 2026-12-13
 
