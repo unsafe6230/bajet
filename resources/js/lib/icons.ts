@@ -5,6 +5,7 @@ const registry = {
   cleared: "i-material-symbols:check-circle-rounded",
   hide: "i-material-symbols:visibility-off-outline-rounded",
   history: "i-material-symbols:history-rounded",
+  home: "i-material-symbols:home-rounded",
   show: "i-material-symbols:visibility-outline-rounded",
   uncleared: "i-material-symbols:radio-button-unchecked-rounded",
   backup: "i-material-symbols:database",

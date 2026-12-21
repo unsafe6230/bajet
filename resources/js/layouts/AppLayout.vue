@@ -63,7 +63,6 @@ const budgetMenuItems = computed(() => [
     icon: budget.public_id === budgetId.value ? icons.check : icons.budget,
     onSelect: () => switchBudget(budget.public_id),
   })),
-  [{ label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/") }],
 ]);
 
 function switchBudget(publicID: string): void {
@@ -146,7 +145,7 @@ const mobileNavItems = computed(() => [
 
 const userMenu = computed(() => [
   [
-    { label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/") },
+    { label: t("nav.homeMenu"), icon: icons.home, onSelect: () => void router.push("/") },
     {
       label: t("nav.settings"),
       icon: icons.settings,
@@ -188,7 +187,7 @@ const paletteGroups = computed(() => [
         onSelect: () => void router.push(`${budgetBase.value}/transactions`),
       },
       { label: t("nav.reflect"), icon: icons.reflect, onSelect: () => void router.push(`${budgetBase.value}/reflect`) },
-      { label: t("nav.budgets"), icon: icons.budget, onSelect: () => void router.push("/") },
+      { label: t("nav.homeMenu"), icon: icons.home, onSelect: () => void router.push("/") },
       {
         label: t("nav.accounts"),
         icon: icons.accounts,
@@ -512,12 +511,6 @@ useShortcuts({ palette: openPalette, search: openPalette });
             <span class="text-highlighted min-w-0 truncate text-sm font-semibold">{{ budgetName }}</span>
           </div>
           <div class="flex items-center gap-1">
-            <UButton
-              :icon="icons.budget"
-              color="neutral"
-              variant="ghost"
-              :aria-label="t('nav.budgets')"
-              @click="router.push('/')" />
             <UButton
               :icon="icons.undo"
               color="neutral"

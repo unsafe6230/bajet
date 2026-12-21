@@ -51,6 +51,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   `/:budgetId/budget/:month`, `/:budgetId/transactions`, dan seterusnya, dengan
   daftar anggaran tetap di `/`.
 
+- Dari dalam anggaran, kembali ke daftar anggaran hanya lewat item `Beranda` di
+  user menu; item `Daftar anggaran` dihapus dari selector anggaran, user menu,
+  command palette, dan topbar mobile.
+
 ### Diubah
 
 - Tampilan web dan desktop mengikuti tata letak register anggaran: sidebar gelap

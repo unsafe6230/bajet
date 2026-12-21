@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P21 (hapus prefiks `/budgets/` dari path anggaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P22 (kembali ke daftar anggaran lewat user menu)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,23 @@ Tanggal: 2026-12-22. Fase terakhir: **P21 (hapus prefiks `/budgets/` dari path a
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P22 — kembali ke daftar anggaran hanya lewat user menu (2026-12-22)
+
+### Selesai
+
+- Item `Daftar anggaran` dihapus dari dropdown selector anggaran, user menu, command
+  palette, dan tombol topbar mobile pada layout anggaran.
+- User menu layout anggaran kini punya item `Beranda` (ikon rumah) yang
+  mengarah ke `/`; hanya jalur ini yang kembali ke daftar anggaran dari dalam
+  anggaran.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Dropdown selector anggaran | hanya berisi `Rumah Demo` (tanpa `Daftar anggaran`) |
+| User menu | berisi `Beranda`, `Pengaturan`, `Perangkat`, `Riwayat`, `Batalkan`, `Ulangi`, `Keluar`; klik `Beranda` membuka `/` |
 
 ## P21 — hapus prefiks `/budgets/` dari path anggaran (2026-12-22)
 

@@ -585,6 +585,7 @@ const messages = {
 
   "nav.budgets": "Daftar anggaran",
   "nav.home": "Ke beranda",
+  "nav.homeMenu": "Beranda",
   "nav.switchBudget": "Ganti anggaran",
   "nav.admin": "Administrasi",
   "budgets.title": "Anggaran",
