@@ -94,6 +94,8 @@ export const transactionSchema = z.object({
 
 export const transactionListSchema = z.object({ items: z.array(transactionSchema), page: pageSchema });
 
+export const transferResultSchema = z.object({ items: z.array(transactionSchema) });
+
 export const reconciliationSchema = z.object({
   public_id: z.string().min(1),
   reconciled_on: z.string(),
@@ -110,5 +112,6 @@ export type CategoryGroupList = z.infer<typeof categoryGroupListSchema>;
 export type Payee = z.infer<typeof payeeSchema>;
 export type Transaction = z.infer<typeof transactionSchema>;
 export type TransactionList = z.infer<typeof transactionListSchema>;
+export type TransferResult = z.infer<typeof transferResultSchema>;
 export type Split = z.infer<typeof splitSchema>;
 export type Page = z.infer<typeof pageSchema>;

@@ -374,3 +374,91 @@ func TestSetupLoginMeAndNonMemberFlow(t *testing.T) {
 		c.check(t, request, response)
 	}
 }
+
+func TestCategoryReorderAndTransferMatchSpec(t *testing.T) {
+	fixture := newFixture(t, false)
+	c := fixture.client()
+	c.seed(t)
+
+	var budgets struct {
+		Items []struct {
+			PublicID string `json:"public_id"`
+		} `json:"items"`
+	}
+	request, response := c.do(t, http.MethodGet, "/api/v1/budgets", nil, nil)
+	c.check(t, request, response)
+	raw, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatalf("read budgets: %v", err)
+	}
+	if err := json.Unmarshal(raw, &budgets); err != nil || len(budgets.Items) != 1 {
+		t.Fatalf("budgets=%s err=%v", raw, err)
+	}
+	base := "/api/v1/budgets/" + budgets.Items[0].PublicID
+
+	createGroup := func(name string, order int) string {
+		var created struct {
+			PublicID string `json:"public_id"`
+		}
+		request, response := c.do(t, http.MethodPost, base+"/category-groups", map[string]any{
+			"name": name, "sort_order": order,
+		}, nil)
+		c.check(t, request, response)
+		body, _ := io.ReadAll(response.Body)
+		if err := json.Unmarshal(body, &created); err != nil {
+			t.Fatalf("decode group: %v", err)
+		}
+		return created.PublicID
+	}
+	first := createGroup("Satu", 0)
+	second := createGroup("Dua", 1)
+	request, response = c.do(t, http.MethodPut, base+"/category-groups/order", map[string]any{
+		"ids": []string{second, first},
+	}, nil)
+	c.check(t, request, response)
+
+	createCategory := func(group, name string) string {
+		var created struct {
+			PublicID string `json:"public_id"`
+		}
+		request, response := c.do(t, http.MethodPost, base+"/categories", map[string]any{
+			"group_public_id": group, "name": name,
+		}, nil)
+		c.check(t, request, response)
+		body, _ := io.ReadAll(response.Body)
+		if err := json.Unmarshal(body, &created); err != nil {
+			t.Fatalf("decode category: %v", err)
+		}
+		return created.PublicID
+	}
+	categoryFirst := createCategory(first, "A")
+	categorySecond := createCategory(second, "B")
+	request, response = c.do(t, http.MethodPut, base+"/categories/order", map[string]any{
+		"ids": []string{categorySecond, categoryFirst},
+	}, nil)
+	c.check(t, request, response)
+
+	createAccount := func(name, kind, opening string) string {
+		var created struct {
+			PublicID string `json:"public_id"`
+		}
+		request, response := c.do(t, http.MethodPost, base+"/accounts", map[string]any{
+			"name": name, "kind": kind, "opening_balance": opening,
+		}, nil)
+		c.check(t, request, response)
+		body, _ := io.ReadAll(response.Body)
+		if err := json.Unmarshal(body, &created); err != nil {
+			t.Fatalf("decode account: %v", err)
+		}
+		return created.PublicID
+	}
+	checking := createAccount("Giro", "checking", "1000.00")
+	savings := createAccount("Tabungan", "savings", "0.00")
+	request, response = c.do(t, http.MethodPost, base+"/transactions/transfers", map[string]any{
+		"from_account_public_id": checking,
+		"to_account_public_id":   savings,
+		"amount":                 "10.00",
+		"occurred_on":            "2026-01-02",
+	}, nil)
+	c.check(t, request, response)
+}

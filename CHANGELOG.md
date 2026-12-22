@@ -41,6 +41,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Diperbaiki
 
+- Respons transfer kini memakai skema `TransferResult` (`{items}` tanpa
+  `page`), sama dengan backend/OpenAPI; ditambah tes kontrak untuk reorder
+  kelompok/pos dan transfer serta tes skema frontend agar ketidakcocokan
+  bentuk respons tertangkap lebih awal.
 - Reorder kelompok kini memakai skema `CategoryGroupList` (bukan `CategoryList`)
   sehingga drag kelompok tidak lagi gagal validasi `group_public_id`/`groups`;
   target drop dibatasi sesuai jenis baris (kelompok hanya ke kelompok, pos hanya

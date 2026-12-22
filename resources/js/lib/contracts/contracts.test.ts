@@ -4,6 +4,7 @@ import { csrfHeaders, readCookie } from "../csrf";
 import { loginResponseSchema, setupStatusSchema, setupResultSchema } from "./auth";
 import { errorEnvelopeSchema } from "./error";
 import { healthSchema, readySchema } from "./health";
+import { categoryGroupListSchema, transferResultSchema } from "./ledger";
 import { meSchema } from "./me";
 
 describe("contracts", () => {
@@ -56,4 +57,17 @@ describe("contracts", () => {
     expect(csrfHeaders("bajet_csrf=abc")).toEqual({ "X-CSRF-Token": "abc" });
     expect(csrfHeaders("other=1")).toEqual({});
   });
+});
+
+test("transfer result has items without page", () => {
+  const parsed = transferResultSchema.parse({ items: [] });
+  expect(parsed.items).toEqual([]);
+});
+
+test("category group reorder result is a group list", () => {
+  const parsed = categoryGroupListSchema.parse({
+    items: [{ public_id: "g1", name: "Rumah", sort_order: 0, is_hidden: false, is_locked: false }],
+    page: { page: 1, per_page: 1, total: 1, has_next: false },
+  });
+  expect(parsed.items[0]?.public_id).toBe("g1");
 });

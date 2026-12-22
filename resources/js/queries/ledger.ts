@@ -11,6 +11,7 @@ import {
   payeeListSchema,
   reconciliationSchema,
   transactionListSchema,
+  transferResultSchema,
   type CategoryGroupList,
   type CategoryList,
   type Transaction,
@@ -175,7 +176,7 @@ export function useTransferMutation() {
   const toast = useToast();
   return useMutation({
     mutationFn: (variables: { budgetId: string; month: string; body: TransferBody }) =>
-      requestJson(`/api/v1/budgets/${variables.budgetId}/transactions/transfers`, transactionListSchema, {
+      requestJson(`/api/v1/budgets/${variables.budgetId}/transactions/transfers`, transferResultSchema, {
         method: "POST",
         body: variables.body,
       }),
