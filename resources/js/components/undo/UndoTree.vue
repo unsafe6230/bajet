@@ -191,10 +191,12 @@ function branchAria(row: UndoTreeRow): string {
             <div class="flex items-start" :style="rowStyle(row)">
               <template v-if="row.kind === 'chip'">
                 <div class="mr-2 flex w-5 shrink-0 justify-center self-stretch">
-                  <span class="bg-elevated mt-1 flex size-5 shrink-0 items-center justify-center rounded-full">
+                  <span
+                    class="text-inverted mt-1 flex size-5 shrink-0 items-center justify-center rounded-full"
+                    :class="row.depth > 0 ? 'bg-primary/60' : 'bg-primary'">
                     <UIcon
                       :name="row.expanded ? icons.chevronDown : icons.next"
-                      class="text-muted size-3.5 shrink-0"
+                      class="size-3.5 shrink-0"
                       aria-hidden="true" />
                   </span>
                 </div>
