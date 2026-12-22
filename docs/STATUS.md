@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P32a (pengingat umum dan kalender minggu/bulan/tahun)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P32b (login OIDC/Google/Apple dan registrasi publik)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,32 @@ Tanggal: 2026-12-22. Fase terakhir: **P32a (pengingat umum dan kalender minggu/b
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P32b — login OIDC/Google/Apple dan registrasi publik (2026-12-22)
+
+### Selesai
+
+- Dependensi `github.com/markbates/goth` ditambahkan untuk provider Google, Apple,
+  dan OpenID Connect. Migrasi `202601010022_create_auth_providers_and_identities.sql`
+  (sudah di-seal) membuat `site_settings`, `auth_providers`, dan `auth_identities`;
+  query lewat sqlc.
+- Halaman **Administrasi → Pengaturan situs** bisa membuka/menutup registrasi
+  publik dan mengatur OIDC (issuer, client ID, secret, scope), Google, serta
+  Apple (client ID, team ID, key ID, private key `.p8`). Secret dan private key
+  tidak pernah dikembalikan API; nilai kosong mempertahankan yang tersimpan.
+  Callback URL tiap provider ditampilkan.
+- API admin `GET/PUT /api/v1/admin/site` (khusus admin, sesi web); API publik
+  `GET /api/v1/auth/providers`; registrasi `POST /api/v1/auth/register` yang
+  ditolak `403 registration_closed` saat ditutup; login OAuth lewat
+  `GET /api/v1/auth/oauth/{provider}` dan callback `GET/POST` (mendukung
+  `form_post` Apple) dengan state di cookie session. Akun OAuth baru hanya
+  dibuat saat registrasi publik dibuka; identitas lama tetap bisa masuk.
+- UI login menampilkan tombol provider yang aktif dan tautan daftar bila
+  registrasi publik dibuka; halaman `/register` ditambahkan. Aktivitas
+  `auth.register` masuk filter audit.
+- Tes: validasi/merge pengaturan situs, registrasi publik dan OAuth di service,
+  alur HTTP admin/publik/registrasi/OAuth begin+callback, serta type-check dan
+  tes frontend hijau.
 
 ## P32a — pengingat umum dan kalender (2026-12-22)
 

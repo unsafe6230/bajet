@@ -12,10 +12,12 @@ import (
 )
 
 type Service struct {
-	repo    Repository
-	lockout *Lockout
-	audit   Recorder
-	now     func() time.Time
+	repo     Repository
+	lockout  *Lockout
+	audit    Recorder
+	now      func() time.Time
+	settings Settings
+	baseURL  string
 }
 
 // Recorder is the audit sink; login never fails because recording failed.
@@ -35,6 +37,12 @@ func NewService(repo Repository, lockout *Lockout, now func() time.Time) *Servic
 
 func (s *Service) WithAudit(recorder Recorder) *Service {
 	s.audit = recorder
+	return s
+}
+
+func (s *Service) WithOAuth(settings Settings, baseURL string) *Service {
+	s.settings = settings
+	s.baseURL = strings.TrimRight(baseURL, "/")
 	return s
 }
 

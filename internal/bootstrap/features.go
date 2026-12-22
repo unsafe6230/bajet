@@ -18,6 +18,7 @@ import (
 	"bajet/internal/features/reminders"
 	"bajet/internal/features/schedules"
 	"bajet/internal/features/setup"
+	"bajet/internal/features/sitesettings"
 	"bajet/internal/features/transactions"
 	"bajet/internal/features/undo"
 	"bajet/internal/features/users"
@@ -36,7 +37,16 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	budgetService := budget.NewService(budget.NewSQLRepository(a.db), a.now)
 	auditService := audit.NewService(audit.NewSQLRepository(a.db), a.log, a.now).
 		WithBudgets(budgetLookup{budgets: budgetService})
+	siteSettingsService := sitesettings.NewService(
+		sitesettings.NewSQLRepository(a.db),
+		a.now,
+		dependencies.Config.App.BaseURL,
+	)
 	authService.WithAudit(auditService)
+	authService.WithOAuth(
+		authSettings{settings: siteSettingsService},
+		dependencies.Config.App.BaseURL,
+	)
 	budgetService.WithAudit(auditService)
 	setupService := setup.NewService(setup.NewSQLRepository(a.db), a.now)
 	accountService := accounts.NewService(accounts.NewSQLRepository(a.db), a.now)
@@ -80,7 +90,9 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	webAuthn := newWebAuthn(dependencies)
 
 	a.users = users.NewHandler(userService, a.log)
+	a.siteSettings = sitesettings.NewHandler(siteSettingsService, a.log)
 	a.auth = auth.NewHandler(authService, signer, a.log)
+	a.auth.WithOAuth(oauthStore{}, dependencies.Config.App.BaseURL)
 	if a.devices != nil {
 		a.auth.WithDevices(deviceIssuer{devices: a.devices})
 	}
@@ -193,4 +205,34 @@ func (d deviceIssuer) IssuePasswordLogin(
 		return "", err
 	}
 	return created.Token, nil
+}
+
+// authSettings adapts the site settings slice to the auth slice's narrow view.
+type authSettings struct {
+	settings *sitesettings.Service
+}
+
+func (a authSettings) PublicRegistration(ctx context.Context) (bool, error) {
+	return a.settings.PublicRegistration(ctx)
+}
+
+func (a authSettings) Provider(
+	ctx context.Context,
+	name string,
+) (auth.OAuthProviderConfig, error) {
+	provider, err := a.settings.Provider(ctx, name)
+	if err != nil {
+		return auth.OAuthProviderConfig{}, err
+	}
+	return auth.OAuthProviderConfig{
+		Provider:        provider.Provider,
+		Enabled:         provider.Enabled,
+		ClientID:        provider.ClientID,
+		ClientSecret:    provider.ClientSecret,
+		IssuerURL:       provider.IssuerURL,
+		Scopes:          provider.Scopes,
+		AppleTeamID:     provider.AppleTeamID,
+		AppleKeyID:      provider.AppleKeyID,
+		ApplePrivateKey: provider.ApplePrivateKey,
+	}, nil
 }

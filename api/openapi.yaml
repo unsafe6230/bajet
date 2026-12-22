@@ -3273,8 +3273,173 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: postRegister
+      summary: Daftar akun baru bila registrasi publik dibuka
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Akun dibuat dan sesi dimulai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Masukan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Registrasi publik ditutup
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Nama pengguna sudah dipakai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/auth/providers:
+    get:
+      tags: [auth]
+      operationId: getAuthProviders
+      summary: Daftar penyedia login publik yang aktif
+      responses:
+        "200":
+          description: Konfigurasi login publik
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicAuthProviders"
+  /api/v1/auth/oauth/{provider}:
+    get:
+      tags: [auth]
+      operationId: getOAuthBegin
+      summary: Mulai login dengan penyedia pihak ketiga
+      parameters:
+        - $ref: "#/components/parameters/OAuthProvider"
+      responses:
+        "302":
+          description: Redirect ke penyedia
+          headers:
+            Location:
+              schema:
+                type: string
+        "404":
+          description: Penyedia belum aktif
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/auth/oauth/{provider}/callback:
+    get:
+      tags: [auth]
+      operationId: getOAuthCallback
+      summary: Callback login pihak ketiga
+      parameters:
+        - $ref: "#/components/parameters/OAuthProvider"
+      responses:
+        "302":
+          description: Redirect ke aplikasi
+          headers:
+            Location:
+              schema:
+                type: string
+    post:
+      tags: [auth]
+      operationId: postOAuthCallback
+      summary: Callback login pihak ketiga mode form_post
+      parameters:
+        - $ref: "#/components/parameters/OAuthProvider"
+      responses:
+        "302":
+          description: Redirect ke aplikasi
+          headers:
+            Location:
+              schema:
+                type: string
+  /api/v1/admin/site:
+    get:
+      tags: [users]
+      operationId: getAdminSiteSettings
+      summary: Baca pengaturan situs; hanya admin
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Pengaturan situs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSiteSettings"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Pemanggil bukan admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags: [users]
+      operationId: putAdminSiteSettings
+      summary: Ubah pengaturan situs dan OAuth; hanya admin
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteSettingsUpdate"
+      responses:
+        "200":
+          description: Pengaturan situs setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSiteSettings"
+        "400":
+          description: Konfigurasi tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Tidak ada sesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Pemanggil bukan admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 components:
   parameters:
+    OAuthProvider:
+      name: provider
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [oidc, google, apple]
     AccountID:
       name: account_id
       in: path
@@ -5208,3 +5373,120 @@ components:
             $ref: "#/components/schemas/BackupFile"
         keep:
           type: integer
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [username, display_name, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        password:
+          type: string
+          minLength: 12
+          maxLength: 200
+    PublicAuthProviders:
+      type: object
+      additionalProperties: false
+      required: [public_registration, providers]
+      properties:
+        public_registration:
+          type: boolean
+        providers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id:
+                type: string
+                enum: [oidc, google, apple]
+    AdminOAuthProvider:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - client_id
+        - scopes
+        - has_client_secret
+        - has_private_key
+        - redirect_url
+      properties:
+        enabled:
+          type: boolean
+        client_id:
+          type: string
+        issuer_url:
+          type: string
+        scopes:
+          type: string
+        team_id:
+          type: string
+        key_id:
+          type: string
+        has_client_secret:
+          type: boolean
+        has_private_key:
+          type: boolean
+        redirect_url:
+          type: string
+    AdminSiteSettings:
+      type: object
+      additionalProperties: false
+      required: [public_registration, providers]
+      properties:
+        public_registration:
+          type: boolean
+        providers:
+          type: object
+          additionalProperties: false
+          required: [oidc, google, apple]
+          properties:
+            oidc:
+              $ref: "#/components/schemas/AdminOAuthProvider"
+            google:
+              $ref: "#/components/schemas/AdminOAuthProvider"
+            apple:
+              $ref: "#/components/schemas/AdminOAuthProvider"
+    OAuthProviderUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        client_id:
+          type: string
+        client_secret:
+          type: string
+        issuer_url:
+          type: string
+        scopes:
+          type: string
+        team_id:
+          type: string
+        key_id:
+          type: string
+        private_key:
+          type: string
+    SiteSettingsUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        public_registration:
+          type: boolean
+        providers:
+          type: object
+          additionalProperties: false
+          properties:
+            oidc:
+              $ref: "#/components/schemas/OAuthProviderUpdate"
+            google:
+              $ref: "#/components/schemas/OAuthProviderUpdate"
+            apple:
+              $ref: "#/components/schemas/OAuthProviderUpdate"

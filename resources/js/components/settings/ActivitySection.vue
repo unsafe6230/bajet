@@ -33,6 +33,7 @@ const actionOptions = computed(() => [
   { label: t("common.all"), value: ALL_ACTIONS },
   { label: t("settings.actionAuthLogin"), value: "auth.login" },
   { label: t("settings.actionAuthLoginFailed"), value: "auth.login_failed" },
+  { label: t("settings.actionAuthRegister"), value: "auth.register" },
   { label: t("settings.actionDevicePaired"), value: "device.paired" },
   { label: t("settings.actionDeviceRotated"), value: "device.rotated" },
   { label: t("settings.actionDeviceRevoked"), value: "device.revoked" },

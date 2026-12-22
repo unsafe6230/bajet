@@ -37,6 +37,24 @@ export function useLoginMutation() {
   });
 }
 
+export interface RegisterInput {
+  username: string;
+  display_name: string;
+  password: string;
+}
+
+export function useRegisterMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RegisterInput) =>
+      requestJson("/api/v1/auth/register", loginResponseSchema, { method: "POST", body: input }),
+    onSuccess: async () => {
+      resetSession();
+      await client.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
 export function useLogoutMutation() {
   const client = useQueryClient();
   const router = useRouter();

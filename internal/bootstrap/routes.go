@@ -43,11 +43,6 @@ func (a *application) register(app *fiber.App) {
 	app.Get("/ready", a.ready)
 
 	api := app.Group("/api/v1")
-	api.Use(csrf.New(csrf.Config{
-		SessionCookie: sessionCookie,
-		Secure:        a.config.Security.CookieSecure,
-		SameSite:      a.config.Security.CookieSameSite,
-	}))
 	api.Use(fibersession.New(fibersession.Config{
 		Storage:        a.sessions,
 		Extractor:      extractors.FromCookie(sessionCookie),
@@ -57,6 +52,15 @@ func (a *application) register(app *fiber.App) {
 		CookieSameSite: a.config.Security.CookieSameSite,
 		CookiePath:     "/",
 	}))
+	// Provider callbacks are cross-site POSTs (Apple form_post) and are
+	// authenticated by the state saved in this cookie session, not by CSRF.
+	api.Get("/auth/oauth/:provider/callback", a.auth.OAuthCallback)
+	api.Post("/auth/oauth/:provider/callback", a.auth.OAuthCallback)
+	api.Use(csrf.New(csrf.Config{
+		SessionCookie: sessionCookie,
+		Secure:        a.config.Security.CookieSecure,
+		SameSite:      a.config.Security.CookieSameSite,
+	}))
 	api.Use(authentication(resolver{users: a.accounts, devices: a.devices}))
 	api.Use(access.ScopeGuard())
 
@@ -64,6 +68,9 @@ func (a *application) register(app *fiber.App) {
 	api.Post("/setup", a.setup.Initialize)
 
 	api.Post("/auth/login", a.auth.Login)
+	api.Post("/auth/register", a.auth.Register)
+	api.Get("/auth/providers", a.siteSettings.Public)
+	api.Get("/auth/oauth/:provider", a.auth.OAuthBegin)
 	api.Post("/auth/logout", a.auth.Logout)
 	api.Post("/auth/passkeys/register/begin", a.passkeys.BeginRegistration)
 	api.Post("/auth/passkeys/register/finish", a.passkeys.FinishRegistration)
@@ -165,6 +172,8 @@ func (a *application) register(app *fiber.App) {
 	api.Delete("/budgets/:id/members/:userID", a.budgetScope, a.budget.RemoveMember)
 
 	admin := access.Require(access.Admin)
+	api.Get("/admin/site", access.RequireSession(), admin, a.siteSettings.AdminGet)
+	api.Put("/admin/site", access.RequireSession(), admin, a.siteSettings.AdminUpdate)
 	api.Get("/users", admin, a.users.List)
 	api.Get("/users/:publicID", admin, a.users.Get)
 	api.Post("/users", admin, a.users.Create)

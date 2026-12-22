@@ -262,3 +262,14 @@ sql:
             go_type: { import: "bajet/internal/platform/money", type: "Amount" }
           - column: "statement_rows.balance_after_minor"
             go_type: { import: "bajet/internal/platform/money", type: "Amount", pointer: true }
+
+  - engine: sqlite
+    schema: db/schema.sql
+    queries: internal/features/sitesettings/queries.sql
+    gen:
+      go:
+        package: sitesettingssqlc
+        out: internal/features/sitesettings/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true

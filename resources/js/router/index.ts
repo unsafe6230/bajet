@@ -21,6 +21,7 @@ export const routes: RouteRecordRaw[] = [
   { path: "/admin/users", name: "admin-users", component: () => import("@/pages/AdminUsersView.vue") },
   { path: "/admin/site", name: "admin-site", component: () => import("@/pages/AdminSiteView.vue") },
   { path: "/login", name: "login", component: () => import("@/pages/LoginView.vue") },
+  { path: "/register", name: "register", component: () => import("@/pages/RegisterView.vue") },
   { path: "/pair", name: "pair", component: () => import("@/pages/PairView.vue") },
   { path: "/setup", name: "setup", component: () => import("@/pages/SetupView.vue") },
   { path: "/:budgetId/budget/:month", name: "budget", component: () => import("@/pages/BudgetView.vue"), props: true },
@@ -81,7 +82,7 @@ router.beforeEach(async (to) => {
   if (to.name === "setup") {
     return (await setupRequired()) ? true : { name: "login" };
   }
-  if (to.name === "login") {
+  if (to.name === "login" || to.name === "register") {
     if (isDesktop()) {
       return "/";
     }

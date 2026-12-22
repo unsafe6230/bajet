@@ -10,6 +10,144 @@ import (
 	"database/sql"
 )
 
+const createAuthIdentity = `-- name: CreateAuthIdentity :exec
+INSERT INTO auth_identities (user_id, provider, subject, email, created_at, updated_at)
+VALUES (
+    ?1, ?2, ?3,
+    ?4, ?5, ?6
+)
+`
+
+type CreateAuthIdentityParams struct {
+	UserID    int64
+	Provider  string
+	Subject   string
+	Email     string
+	CreatedAt string
+	UpdatedAt string
+}
+
+func (q *Queries) CreateAuthIdentity(ctx context.Context, arg CreateAuthIdentityParams) error {
+	_, err := q.exec(ctx, q.createAuthIdentityStmt, createAuthIdentity,
+		arg.UserID,
+		arg.Provider,
+		arg.Subject,
+		arg.Email,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const createAuthUser = `-- name: CreateAuthUser :one
+INSERT INTO users (public_id, username, display_name, password_hash, locale,
+                   is_admin, is_active, created_at, updated_at)
+VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5,
+    0,
+    1,
+    ?6,
+    ?7
+)
+RETURNING id, public_id, username, display_name, locale, password_hash,
+          is_admin, is_active, deleted_at
+`
+
+type CreateAuthUserParams struct {
+	PublicID     string
+	Username     string
+	DisplayName  string
+	PasswordHash string
+	Locale       string
+	CreatedAt    string
+	UpdatedAt    string
+}
+
+type CreateAuthUserRow struct {
+	ID           int64
+	PublicID     string
+	Username     string
+	DisplayName  string
+	Locale       string
+	PasswordHash string
+	IsAdmin      int64
+	IsActive     int64
+	DeletedAt    sql.NullString
+}
+
+func (q *Queries) CreateAuthUser(ctx context.Context, arg CreateAuthUserParams) (CreateAuthUserRow, error) {
+	row := q.queryRow(ctx, q.createAuthUserStmt, createAuthUser,
+		arg.PublicID,
+		arg.Username,
+		arg.DisplayName,
+		arg.PasswordHash,
+		arg.Locale,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var i CreateAuthUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Username,
+		&i.DisplayName,
+		&i.Locale,
+		&i.PasswordHash,
+		&i.IsAdmin,
+		&i.IsActive,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const findOAuthUser = `-- name: FindOAuthUser :one
+SELECT u.id, u.public_id, u.username, u.display_name, u.locale,
+       u.password_hash, u.is_admin, u.is_active, u.deleted_at
+FROM auth_identities i
+JOIN users u ON u.id = i.user_id
+WHERE i.provider = ?1
+  AND i.subject = ?2
+LIMIT 1
+`
+
+type FindOAuthUserParams struct {
+	Provider string
+	Subject  string
+}
+
+type FindOAuthUserRow struct {
+	ID           int64
+	PublicID     string
+	Username     string
+	DisplayName  string
+	Locale       string
+	PasswordHash string
+	IsAdmin      int64
+	IsActive     int64
+	DeletedAt    sql.NullString
+}
+
+func (q *Queries) FindOAuthUser(ctx context.Context, arg FindOAuthUserParams) (FindOAuthUserRow, error) {
+	row := q.queryRow(ctx, q.findOAuthUserStmt, findOAuthUser, arg.Provider, arg.Subject)
+	var i FindOAuthUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.PublicID,
+		&i.Username,
+		&i.DisplayName,
+		&i.Locale,
+		&i.PasswordHash,
+		&i.IsAdmin,
+		&i.IsActive,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const findUserForLogin = `-- name: FindUserForLogin :one
 SELECT id, public_id, username, display_name, locale, password_hash, is_admin,
        is_active, deleted_at
@@ -63,4 +201,19 @@ type TouchUserLastLoginParams struct {
 func (q *Queries) TouchUserLastLogin(ctx context.Context, arg TouchUserLastLoginParams) error {
 	_, err := q.exec(ctx, q.touchUserLastLoginStmt, touchUserLastLogin, arg.LastLoginAt, arg.UpdatedAt, arg.ID)
 	return err
+}
+
+const usernameTaken = `-- name: UsernameTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM users
+    WHERE lower(username) = lower(?1)
+      AND deleted_at IS NULL
+) AS taken
+`
+
+func (q *Queries) UsernameTaken(ctx context.Context, username string) (bool, error) {
+	row := q.queryRow(ctx, q.usernameTakenStmt, usernameTaken, username)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
 }

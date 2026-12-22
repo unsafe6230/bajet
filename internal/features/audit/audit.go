@@ -6,6 +6,7 @@ package audit
 const (
 	ActionLogin           = "auth.login"
 	ActionLoginFailed     = "auth.login_failed"
+	ActionRegister        = "auth.register"
 	ActionPaired          = "device.paired"
 	ActionRotated         = "device.rotated"
 	ActionRevoked         = "device.revoked"

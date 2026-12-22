@@ -22,6 +22,7 @@ import (
 	"bajet/internal/features/reminders"
 	"bajet/internal/features/schedules"
 	"bajet/internal/features/setup"
+	"bajet/internal/features/sitesettings"
 	"bajet/internal/features/transactions"
 	"bajet/internal/features/undo"
 	"bajet/internal/features/users"
@@ -103,6 +104,7 @@ type application struct {
 
 	users        *users.Handler
 	auth         *auth.Handler
+	siteSettings *sitesettings.Handler
 	passkeys     *passkeys.Handler
 	budget       *budget.Handler
 	setup        *setup.Handler

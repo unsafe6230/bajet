@@ -25,6 +25,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Ditambahkan
 
+- Login pihak ketiga dengan `github.com/markbates/goth`: OIDC, Google, dan
+  Apple. Admin dapat mengatur provider dan membuka/menutup registrasi publik di
+  **Administrasi → Pengaturan situs**; secret tidak pernah dikirim balik ke
+  browser. Endpoint baru `GET/PUT /api/v1/admin/site`,
+  `GET /api/v1/auth/providers`, `POST /api/v1/auth/register`, serta
+  `GET /api/v1/auth/oauth/{provider}` + callback `GET/POST` dengan state cookie
+  session. Registrasi publik juga menambah halaman `/register` dan tautan dari
+  halaman masuk.
+
 - Pengingat umum per anggaran dengan tanggal jatuh tempo, catatan, perkiraan
   biaya, pos terkait, dan pengulangan harian/mingguan/bulanan/tahunan (termasuk
   interval seperti 6 bulan). Menyelesaikan pengingat berulang memajukan tanggal

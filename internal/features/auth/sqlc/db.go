@@ -24,17 +24,44 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.createAuthIdentityStmt, err = db.PrepareContext(ctx, createAuthIdentity); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateAuthIdentity: %w", err)
+	}
+	if q.createAuthUserStmt, err = db.PrepareContext(ctx, createAuthUser); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateAuthUser: %w", err)
+	}
+	if q.findOAuthUserStmt, err = db.PrepareContext(ctx, findOAuthUser); err != nil {
+		return nil, fmt.Errorf("error preparing query FindOAuthUser: %w", err)
+	}
 	if q.findUserForLoginStmt, err = db.PrepareContext(ctx, findUserForLogin); err != nil {
 		return nil, fmt.Errorf("error preparing query FindUserForLogin: %w", err)
 	}
 	if q.touchUserLastLoginStmt, err = db.PrepareContext(ctx, touchUserLastLogin); err != nil {
 		return nil, fmt.Errorf("error preparing query TouchUserLastLogin: %w", err)
 	}
+	if q.usernameTakenStmt, err = db.PrepareContext(ctx, usernameTaken); err != nil {
+		return nil, fmt.Errorf("error preparing query UsernameTaken: %w", err)
+	}
 	return &q, nil
 }
 
 func (q *Queries) Close() error {
 	var err error
+	if q.createAuthIdentityStmt != nil {
+		if cerr := q.createAuthIdentityStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createAuthIdentityStmt: %w", cerr)
+		}
+	}
+	if q.createAuthUserStmt != nil {
+		if cerr := q.createAuthUserStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createAuthUserStmt: %w", cerr)
+		}
+	}
+	if q.findOAuthUserStmt != nil {
+		if cerr := q.findOAuthUserStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing findOAuthUserStmt: %w", cerr)
+		}
+	}
 	if q.findUserForLoginStmt != nil {
 		if cerr := q.findUserForLoginStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing findUserForLoginStmt: %w", cerr)
@@ -43,6 +70,11 @@ func (q *Queries) Close() error {
 	if q.touchUserLastLoginStmt != nil {
 		if cerr := q.touchUserLastLoginStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing touchUserLastLoginStmt: %w", cerr)
+		}
+	}
+	if q.usernameTakenStmt != nil {
+		if cerr := q.usernameTakenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing usernameTakenStmt: %w", cerr)
 		}
 	}
 	return err
@@ -84,15 +116,23 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                     DBTX
 	tx                     *sql.Tx
+	createAuthIdentityStmt *sql.Stmt
+	createAuthUserStmt     *sql.Stmt
+	findOAuthUserStmt      *sql.Stmt
 	findUserForLoginStmt   *sql.Stmt
 	touchUserLastLoginStmt *sql.Stmt
+	usernameTakenStmt      *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                     tx,
 		tx:                     tx,
+		createAuthIdentityStmt: q.createAuthIdentityStmt,
+		createAuthUserStmt:     q.createAuthUserStmt,
+		findOAuthUserStmt:      q.findOAuthUserStmt,
 		findUserForLoginStmt:   q.findUserForLoginStmt,
 		touchUserLastLoginStmt: q.touchUserLastLoginStmt,
+		usernameTakenStmt:      q.usernameTakenStmt,
 	}
 }

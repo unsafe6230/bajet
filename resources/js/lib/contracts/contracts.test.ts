@@ -7,6 +7,7 @@ import { healthSchema, readySchema } from "./health";
 import { categoryGroupListSchema, transferResultSchema } from "./ledger";
 import { meSchema } from "./me";
 import { calendarSchema, reminderListSchema } from "./reminders";
+import { adminSiteSettingsSchema, publicAuthProvidersSchema } from "./site";
 
 describe("contracts", () => {
   test("health accepts the server payload", () => {
@@ -100,4 +101,23 @@ test("reminder list and calendar accept the server payload", () => {
     schedules: [],
   });
   expect(calendar.reminders[0]?.date).toBe("2026-12-20");
+});
+
+test("site settings expose provider readiness without secrets", () => {
+  const provider = {
+    enabled: true,
+    client_id: "client",
+    scopes: "openid email",
+    has_client_secret: true,
+    has_private_key: false,
+    redirect_url: "https://bajet.test/api/v1/auth/oauth/oidc/callback",
+  };
+  const parsed = adminSiteSettingsSchema.parse({
+    public_registration: true,
+    providers: { oidc: provider, google: provider, apple: provider },
+  });
+  expect(parsed.public_registration).toBe(true);
+  expect(
+    publicAuthProvidersSchema.parse({ public_registration: false, providers: [{ id: "apple" }] }).providers[0]?.id,
+  ).toBe("apple");
 });

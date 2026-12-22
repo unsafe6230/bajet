@@ -21,7 +21,15 @@ type Handler struct {
 	service  *Service
 	sessions Sessions
 	devices  DeviceIssuer
+	oauth    OAuthStates
+	baseURL  string
 	log      *log.Logger
+}
+
+// OAuthStates keeps the provider session and state between begin and callback.
+type OAuthStates interface {
+	Save(c fiber.Ctx, provider, state, session string) error
+	Take(c fiber.Ctx, provider, state string) (string, error)
 }
 
 // DeviceIssuer mirrors apitoken.Service without importing the slice.
@@ -37,6 +45,12 @@ func NewHandler(service *Service, sessions Sessions, logger *log.Logger) *Handle
 // a cookie. Without it, a native request is rejected.
 func (h *Handler) WithDevices(devices DeviceIssuer) *Handler {
 	h.devices = devices
+	return h
+}
+
+func (h *Handler) WithOAuth(states OAuthStates, baseURL string) *Handler {
+	h.oauth = states
+	h.baseURL = strings.TrimRight(baseURL, "/")
 	return h
 }
 
@@ -88,6 +102,12 @@ func (h *Handler) Logout(c fiber.Ctx) error {
 
 func (h *Handler) writeError(c fiber.Ctx, err error) error {
 	switch {
+	case errors.Is(err, ErrUsernameTaken):
+		return httperror.Write(c, fiber.StatusConflict, "username_taken", err.Error())
+	case errors.Is(err, ErrRegistrationClosed):
+		return httperror.Write(c, fiber.StatusForbidden, "registration_closed", err.Error())
+	case errors.Is(err, ErrProviderUnavailable):
+		return httperror.Write(c, fiber.StatusNotFound, "provider_unavailable", err.Error())
 	case errors.Is(err, ErrAccountLocked):
 		return httperror.Write(c, fiber.StatusLocked, "account_locked", err.Error())
 	case errors.Is(err, ErrAccountInactive):

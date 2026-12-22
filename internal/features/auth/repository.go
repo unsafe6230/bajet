@@ -21,4 +21,8 @@ type LoginUser struct {
 type Repository interface {
 	FindForLogin(ctx context.Context, username string) (LoginUser, error)
 	TouchLastLogin(ctx context.Context, id int64, at time.Time) error
+	UsernameTaken(ctx context.Context, username string) (bool, error)
+	CreateUser(ctx context.Context, input CreateUserInput) (LoginUser, error)
+	FindOAuthUser(ctx context.Context, provider, subject string) (LoginUser, error)
+	CreateOAuthUser(ctx context.Context, input OAuthUserInput) (LoginUser, error)
 }
