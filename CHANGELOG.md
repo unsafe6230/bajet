@@ -7,6 +7,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Diubah
 
+- Aset build SPA (`internal/web/public/*`) tidak lagi di-commit; hanya
+  `.gitkeep` yang dilacak, aset dihasilkan `just assets`/Vite dan tetap
+  di-embed saat build. Riwayat git lama sudah dipruning dari aset build.
 - Router Go disederhanakan setelah hash router: hanya `/` yang menyajikan
   `index.html`, path lain hanya menyajikan file embedded yang ada, dan path
   klien lama (`/login`, `/budget/...`) mengembalikan `404 not_found` tanpa
@@ -14,6 +17,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Ditambahkan
 
+- Pos kini bisa dipindah antar kelompok lewat drag-and-drop: drop ke baris pos
+  lain menyisipkan sebelum/sesudahnya, drop ke baris kelompok menaruhnya di
+  awal/akhir kelompok. Grup pembayaran kartu tetap terkunci sehingga pos tidak
+  bisa dipindah masuk/keluar grup tersebut.
 - Drag-and-drop urutan kelompok dan pos di halaman anggaran (desktop dan kartu
   mobile) dengan handle drag, indikator drop, optimistic update, dan fallback
   menu naik/turun. Grup pembayaran kartu yang dibuat otomatis ditandai

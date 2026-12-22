@@ -313,10 +313,7 @@ function validDropTarget(state: DragState, target: BudgetRow): boolean {
   if (target.id === state.id || target.locked || target.pendingGroupId) {
     return false;
   }
-  if (state.kind === "group") {
-    return target.category === null;
-  }
-  return target.category !== null && target.groupId === state.groupId;
+  return state.kind === "group" ? target.category === null : true;
 }
 
 function onDragMove(event: PointerEvent): void {
@@ -366,22 +363,41 @@ function commitDrag(state: DragState): void {
     }
     return;
   }
-  const group = viewGroups.find((entry) => entry.id === state.groupId);
-  if (!group) {
+  const target = rowsById.value.get(state.overId ?? "");
+  if (!target) {
     return;
   }
-  const currentIds = viewGroups.flatMap((entry) => entry.categories.map((category) => category.id));
-  const nextGroupIds = reorderRelative(
-    group.categories.map((category) => category.id),
-    state.id,
-    state.overId ?? "",
-    state.after,
+  const currentItems = viewGroups.flatMap((entry) =>
+    entry.categories.map((category) => ({ id: category.id, groupId: entry.id })),
   );
-  const nextIds = viewGroups.flatMap((entry) =>
-    entry.id === state.groupId ? nextGroupIds : entry.categories.map((category) => category.id),
-  );
-  if (nextIds.join("|") !== currentIds.join("|")) {
-    categoryReorder.mutate({ budgetId: budgetId.value, month: month.value, ids: nextIds });
+  const nextGroups = viewGroups.map((entry) => ({
+    id: entry.id,
+    categoryIds: entry.categories.map((category) => category.id),
+  }));
+  const source = nextGroups.find((entry) => entry.id === state.groupId);
+  const destination = nextGroups.find((entry) => entry.id === target.groupId);
+  if (!source || !destination) {
+    return;
+  }
+  source.categoryIds = source.categoryIds.filter((id) => id !== state.id);
+  let insertIndex = 0;
+  if (target.category) {
+    insertIndex = destination.categoryIds.indexOf(target.id) + (state.after ? 1 : 0);
+  } else if (state.after) {
+    insertIndex = destination.categoryIds.length;
+  }
+  if (insertIndex < 0) {
+    return;
+  }
+  destination.categoryIds.splice(insertIndex, 0, state.id);
+  const nextItems = nextGroups.flatMap((entry) => entry.categoryIds.map((id) => ({ id, groupId: entry.id })));
+  const changed =
+    nextItems.length !== currentItems.length ||
+    nextItems.some(
+      (item, index) => item.id !== currentItems[index]?.id || item.groupId !== currentItems[index]?.groupId,
+    );
+  if (changed) {
+    categoryReorder.mutate({ budgetId: budgetId.value, month: month.value, items: nextItems });
   }
 }
 

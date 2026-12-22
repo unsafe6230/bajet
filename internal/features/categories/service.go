@@ -209,9 +209,9 @@ func (s *Service) Update(
 func (s *Service) ReorderCategories(
 	ctx context.Context,
 	budgetID int64,
-	request OrderRequest,
+	request CategoryOrderRequest,
 ) ([]Category, []Group, error) {
-	groups, err := s.repo.ListGroups(ctx, budgetID)
+	groups, err := s.ListGroups(ctx, budgetID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -219,12 +219,34 @@ func (s *Service) ReorderCategories(
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(request.IDs) != len(items) || len(request.IDs) > maxReorderItems {
+	ordered, groupByID, err := applyCategoryOrder(groups, items, request)
+	if err != nil {
+		return nil, nil, err
+	}
+	if lockedCategoryOrderChanged(items, ordered, groupByID) {
+		return nil, nil, ErrLocked
+	}
+	updates := categoryOrderUpdates(ordered, groupByID)
+	if err := s.repo.ReorderCategories(ctx, budgetID, updates, s.now().UTC()); err != nil {
+		return nil, nil, err
+	}
+	items, groups, err = s.List(ctx, budgetID)
+	return items, groups, err
+}
+
+func applyCategoryOrder(
+	groups []Group,
+	items []Category,
+	request CategoryOrderRequest,
+) ([]Category, map[int64]Group, error) {
+	if len(request.Items) != len(items) || len(request.Items) > maxReorderItems {
 		return nil, nil, ErrInvalid
 	}
 	groupByID := make(map[int64]Group, len(groups))
+	groupByPublic := make(map[string]Group, len(groups))
 	for _, group := range groups {
 		groupByID[group.ID] = group
+		groupByPublic[group.PublicID] = group
 	}
 	categoryByPublic := make(map[string]Category, len(items))
 	for _, item := range items {
@@ -232,19 +254,51 @@ func (s *Service) ReorderCategories(
 	}
 	seen := make(map[string]bool, len(items))
 	ordered := make([]Category, 0, len(items))
-	for _, id := range request.IDs {
-		item, ok := categoryByPublic[id]
-		if !ok || seen[id] {
-			return nil, nil, ErrInvalid
+	for _, entry := range request.Items {
+		item, err := resolveCategoryOrderItem(
+			entry,
+			categoryByPublic,
+			seen,
+			groupByID,
+			groupByPublic,
+		)
+		if err != nil {
+			return nil, nil, err
 		}
-		seen[id] = true
 		ordered = append(ordered, item)
 	}
-	if lockedCategoryOrderChanged(items, ordered, groupByID) {
-		return nil, nil, ErrLocked
+	return ordered, groupByID, nil
+}
+
+func resolveCategoryOrderItem(
+	entry CategoryOrderItem,
+	categoryByPublic map[string]Category,
+	seen map[string]bool,
+	groupByID map[int64]Group,
+	groupByPublic map[string]Group,
+) (Category, error) {
+	item, ok := categoryByPublic[entry.ID]
+	if !ok || seen[entry.ID] {
+		return Category{}, ErrInvalid
 	}
+	target, ok := groupByPublic[entry.GroupID]
+	if !ok {
+		return Category{}, ErrInvalid
+	}
+	current := groupByID[item.GroupID]
+	if (current.IsLocked || target.IsLocked) && current.ID != target.ID {
+		return Category{}, ErrLocked
+	}
+	seen[entry.ID] = true
+	item.GroupID = target.ID
+	item.GroupPublicID = target.PublicID
+	item.GroupName = target.Name
+	return item, nil
+}
+
+func categoryOrderUpdates(ordered []Category, groupByID map[int64]Group) []Category {
 	updates := make([]Category, 0, len(ordered))
-	nextOrder := make(map[int64]int, len(groups))
+	nextOrder := make(map[int64]int, len(groupByID))
 	for _, item := range ordered {
 		if groupByID[item.GroupID].IsLocked {
 			continue
@@ -253,11 +307,7 @@ func (s *Service) ReorderCategories(
 		nextOrder[item.GroupID]++
 		updates = append(updates, item)
 	}
-	if err := s.repo.ReorderCategories(ctx, budgetID, updates, s.now().UTC()); err != nil {
-		return nil, nil, err
-	}
-	items, groups, err = s.List(ctx, budgetID)
-	return items, groups, err
+	return updates
 }
 
 func lockedCategoryOrderChanged(

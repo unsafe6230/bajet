@@ -172,6 +172,8 @@ func (r *MemoryRepository) ReorderCategories(
 			continue
 		}
 		r.categories[index].SortOrder = updated.SortOrder
+		r.categories[index].GroupID = updated.GroupID
+		r.categories[index].GroupPublicID = updated.GroupPublicID
 	}
 	return nil
 }

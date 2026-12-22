@@ -486,12 +486,20 @@ func TestCategoryReorderLocksPaymentGroup(t *testing.T) {
 	for left, right := 0, len(reversed)-1; left < right; left, right = left+1, right-1 {
 		reversed[left], reversed[right] = reversed[right], reversed[left]
 	}
+	groupOf := map[string]string{}
+	for _, item := range categories.Items {
+		groupOf[item.PublicID] = item.GroupPublicID
+	}
+	orderItems := make([]map[string]string, 0, len(reversed))
+	for _, id := range reversed {
+		orderItems = append(orderItems, map[string]string{"id": id, "group_id": groupOf[id]})
+	}
 	// The locked group holds one payment category, so its relative order is unchanged.
 	orderReply := owner.do(
 		t,
 		http.MethodPut,
 		base+"/categories/order",
-		map[string]any{"ids": reversed},
+		map[string]any{"items": orderItems},
 		nil,
 	)
 	if orderReply.status != http.StatusOK {

@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 
 import ui from "@nuxt/ui/vite";
@@ -13,6 +14,13 @@ export default defineConfig({
   root,
   plugins: [
     vue(),
+    {
+      name: "keep-public-placeholder",
+      closeBundle() {
+        mkdirSync(outDir, { recursive: true });
+        writeFileSync(`${outDir}/.gitkeep`, "");
+      },
+    },
     ui({
       ui: {
         colors: { primary: "sky", neutral: "mist" },

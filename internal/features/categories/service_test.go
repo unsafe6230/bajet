@@ -110,9 +110,15 @@ func TestReorderCategoriesAndLockedGroup(t *testing.T) {
 		1,
 		CategoryRequest{GroupPublicID: group.PublicID, Name: "Tiga", SortOrder: 2},
 	)
-	items, _, err := service.ReorderCategories(ctx, 1, OrderRequest{IDs: []string{
-		third.PublicID, first.PublicID, second.PublicID,
-	}})
+	items, _, err := service.ReorderCategories(
+		ctx,
+		1,
+		CategoryOrderRequest{Items: []CategoryOrderItem{
+			{ID: third.PublicID, GroupID: group.PublicID},
+			{ID: first.PublicID, GroupID: group.PublicID},
+			{ID: second.PublicID, GroupID: group.PublicID},
+		}},
+	)
 	if err != nil {
 		t.Fatalf("reorder categories: %v", err)
 	}
@@ -137,27 +143,72 @@ func TestReorderCategoriesAndLockedGroup(t *testing.T) {
 			repo.groups[index].IsLocked = true
 		}
 	}
-	ids := []string{
-		third.PublicID,
-		first.PublicID,
-		second.PublicID,
-		lockedSecond.PublicID,
-		lockedFirst.PublicID,
+	itemsReq := []CategoryOrderItem{
+		{ID: third.PublicID, GroupID: group.PublicID},
+		{ID: first.PublicID, GroupID: group.PublicID},
+		{ID: second.PublicID, GroupID: group.PublicID},
+		{ID: lockedSecond.PublicID, GroupID: lockedGroup.PublicID},
+		{ID: lockedFirst.PublicID, GroupID: lockedGroup.PublicID},
 	}
 	if _, _, err := service.ReorderCategories(
 		ctx,
 		1,
-		OrderRequest{IDs: ids},
+		CategoryOrderRequest{Items: itemsReq},
 	); !errors.Is(
 		err,
 		ErrLocked,
 	) {
 		t.Fatalf("reorder locked categories: %v", err)
 	}
+	moved := append([]CategoryOrderItem(nil), itemsReq...)
+	moved[0].GroupID = lockedGroup.PublicID
+	if _, _, err := service.ReorderCategories(
+		ctx,
+		1,
+		CategoryOrderRequest{Items: moved},
+	); !errors.Is(err, ErrLocked) {
+		t.Fatalf("move into locked group: %v", err)
+	}
 	_, err = service.Update(ctx, 1, lockedFirst.PublicID, CategoryRequest{
 		GroupPublicID: lockedGroup.PublicID, Name: "A", SortOrder: 5,
 	})
 	if !errors.Is(err, ErrLocked) {
 		t.Fatalf("update locked category order: %v", err)
+	}
+}
+
+func TestReorderCategoriesMovesBetweenGroups(t *testing.T) {
+	service, _ := newService()
+	ctx := context.Background()
+	firstGroup, _ := service.CreateGroup(ctx, 1, GroupRequest{Name: "Rumah", SortOrder: 1})
+	secondGroup, _ := service.CreateGroup(ctx, 1, GroupRequest{Name: "Makan", SortOrder: 2})
+	first, _ := service.Create(
+		ctx,
+		1,
+		CategoryRequest{GroupPublicID: firstGroup.PublicID, Name: "Sewa", SortOrder: 0},
+	)
+	second, _ := service.Create(
+		ctx,
+		1,
+		CategoryRequest{GroupPublicID: secondGroup.PublicID, Name: "Makan", SortOrder: 0},
+	)
+	items, _, err := service.ReorderCategories(
+		ctx,
+		1,
+		CategoryOrderRequest{Items: []CategoryOrderItem{
+			{ID: first.PublicID, GroupID: secondGroup.PublicID},
+			{ID: second.PublicID, GroupID: firstGroup.PublicID},
+		}},
+	)
+	if err != nil {
+		t.Fatalf("move categories: %v", err)
+	}
+	for _, item := range items {
+		if item.PublicID == first.PublicID && item.GroupPublicID != secondGroup.PublicID {
+			t.Fatalf("first group=%s, want %s", item.GroupPublicID, secondGroup.PublicID)
+		}
+		if item.PublicID == second.PublicID && item.GroupPublicID != firstGroup.PublicID {
+			t.Fatalf("second group=%s, want %s", item.GroupPublicID, firstGroup.PublicID)
+		}
 	}
 }

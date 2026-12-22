@@ -145,7 +145,7 @@ func (h *Handler) ReorderCategories(c fiber.Ctx) error {
 	if !ok {
 		return notFound(c)
 	}
-	var request OrderRequest
+	var request CategoryOrderRequest
 	if err := c.Bind().Body(&request); err != nil {
 		return badInput(c)
 	}

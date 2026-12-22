@@ -241,6 +241,17 @@ export interface ReorderVariables {
   ids: string[];
 }
 
+export interface CategoryReorderItem {
+  id: string;
+  groupId: string;
+}
+
+export interface ReorderCategoryVariables {
+  budgetId: string;
+  month: string;
+  items: CategoryReorderItem[];
+}
+
 function reorderGroups(groups: CategoryList["groups"], ids: string[]): CategoryList["groups"] {
   const byId = new Map(groups.map((group) => [group.public_id, group]));
   return ids.flatMap((id, index) => {
@@ -257,30 +268,42 @@ function reorderMonthGroups(groups: MonthView["groups"], ids: string[]): MonthVi
   });
 }
 
-function reorderCategoriesInGroups(groups: MonthView["groups"], ids: string[]): MonthView["groups"] {
-  const rank = new Map(ids.map((id, index) => [id, index]));
-  return groups.map((group) => ({
-    ...group,
-    categories: [...group.categories].sort(
-      (left, right) => (rank.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.id) ?? Number.MAX_SAFE_INTEGER),
-    ),
-  }));
+function reorderCategoriesInGroups(groups: MonthView["groups"], items: CategoryReorderItem[]): MonthView["groups"] {
+  const byId = new Map(groups.flatMap((group) => group.categories.map((category) => [category.id, category])));
+  const byGroup = new Map<string, MonthView["groups"][number]["categories"]>();
+  for (const item of items) {
+    const category = byId.get(item.id);
+    if (!category) {
+      continue;
+    }
+    const list = byGroup.get(item.groupId) ?? [];
+    list.push(category);
+    byGroup.set(item.groupId, list);
+  }
+  return groups.map((group) => ({ ...group, categories: byGroup.get(group.id) ?? [] }));
 }
 
-function reorderCategoryList(list: CategoryList, ids: string[]): CategoryList {
-  const rank = new Map(ids.map((id, index) => [id, index]));
+function reorderCategoryList(list: CategoryList, items: CategoryReorderItem[]): CategoryList {
+  const byId = new Map(list.items.map((category) => [category.public_id, category]));
+  const groupNames = new Map(list.groups.map((group) => [group.public_id, group.name]));
   const nextOrder = new Map<string, number>();
-  const items = [...list.items]
-    .sort(
-      (left, right) =>
-        (rank.get(left.public_id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.public_id) ?? Number.MAX_SAFE_INTEGER),
-    )
-    .map((item) => {
-      const order = nextOrder.get(item.group_public_id) ?? 0;
-      nextOrder.set(item.group_public_id, order + 1);
-      return { ...item, sort_order: order };
-    });
-  return { ...list, items };
+  const nextItems = items.flatMap((entry) => {
+    const category = byId.get(entry.id);
+    if (!category) {
+      return [];
+    }
+    const order = nextOrder.get(entry.groupId) ?? 0;
+    nextOrder.set(entry.groupId, order + 1);
+    return [
+      {
+        ...category,
+        group_public_id: entry.groupId,
+        group_name: groupNames.get(entry.groupId) ?? category.group_name,
+        sort_order: order,
+      },
+    ];
+  });
+  return { ...list, items: nextItems };
 }
 
 export function useReorderGroupsMutation() {
@@ -337,10 +360,10 @@ export function useReorderCategoriesMutation() {
   const client = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: (variables: ReorderVariables) =>
+    mutationFn: (variables: ReorderCategoryVariables) =>
       requestJson(`/api/v1/budgets/${variables.budgetId}/categories/order`, categoryListSchema, {
         method: "PUT",
-        body: { ids: variables.ids },
+        body: { items: variables.items.map((item) => ({ id: item.id, group_id: item.groupId })) },
       }),
     onMutate: async (variables) => {
       await client.cancelQueries({ queryKey: keys.categories(variables.budgetId) });
@@ -349,13 +372,13 @@ export function useReorderCategoriesMutation() {
       if (previousCategories) {
         client.setQueryData(
           keys.categories(variables.budgetId),
-          reorderCategoryList(previousCategories, variables.ids),
+          reorderCategoryList(previousCategories, variables.items),
         );
       }
       if (previousMonth) {
         client.setQueryData(keys.month(variables.budgetId, variables.month), {
           ...previousMonth,
-          groups: reorderCategoriesInGroups(previousMonth.groups, variables.ids),
+          groups: reorderCategoriesInGroups(previousMonth.groups, variables.items),
         });
       }
       return { previousCategories, previousMonth };

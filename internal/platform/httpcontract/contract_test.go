@@ -434,7 +434,10 @@ func TestCategoryReorderAndTransferMatchSpec(t *testing.T) {
 	categoryFirst := createCategory(first, "A")
 	categorySecond := createCategory(second, "B")
 	request, response = c.do(t, http.MethodPut, base+"/categories/order", map[string]any{
-		"ids": []string{categorySecond, categoryFirst},
+		"items": []map[string]string{
+			{"id": categorySecond, "group_id": second},
+			{"id": categoryFirst, "group_id": first},
+		},
 	}, nil)
 	c.check(t, request, response)
 

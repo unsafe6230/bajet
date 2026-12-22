@@ -95,10 +95,12 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   sisa/alokasi), dan tab filter (`Semua`, `Kurang`, `Sisa`, `Lewat`, `Dilewati`).
 - **Urutan kelompok/pos**: setiap kelompok dan pos (kecuali grup pembayaran
   kartu) punya handle drag di kiri nama; drag ke atas/bawah pos lain untuk
-  mengubah urutan, dengan garis indikator sebelum/sesudah target. Grup
-  pembayaran kartu menampilkan ikon kunci dan slotnya tidak bergeser saat grup
-  lain diurutkan. Menu baris tetap menyediakan Naikkan/Turunkan urutan sebagai
-  fallback keyboard/mobile.
+  mengubah urutan, dengan garis indikator sebelum/sesudah target. Pos juga bisa
+  dipindah ke kelompok lain: drop ke baris pos menyisipkan sebelum/sesudahnya,
+  drop ke baris kelompok menaruhnya di awal/akhir kelompok. Grup pembayaran
+  kartu menampilkan ikon kunci dan slotnya tidak bergeser saat grup lain
+  diurutkan; pos tidak bisa dipindah masuk/keluar grup tersebut. Menu baris
+  tetap menyediakan Naikkan/Turunkan urutan sebagai fallback keyboard/mobile.
 - **Tabel anggaran** bergaya register: baris kelompok berlatar tipis, baris pos
   dengan nama + petunjuk target (`Kurang RpX` / `Target RpY · bulanan`) +
   `UProgress` tipis, kolom `Dialokasikan` bisa diedit inline, `Terpakai` redup,

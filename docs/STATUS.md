@@ -18,6 +18,11 @@ Tanggal: 2026-12-22. Fase terakhir: **P30 (drag-and-drop urutan kelompok/pos, gr
 
 ### Selesai
 
+- Pos kini juga bisa dipindah antar kelompok lewat drag-and-drop (drop ke pos
+  lain menyisipkan sebelum/sesudah; drop ke baris kelompok menaruh di awal/
+  akhir), dengan optimistic update cache bulan/pos; backend menerima
+  `items: [{id, group_id}]`, menolak perpindahan masuk/keluar grup terkunci, dan
+  tetap menjaga urutan kategori di grup terkunci.
 - Kelompok dan pos di tabel anggaran kini bisa diurutkan dengan drag-and-drop
   (pointer events, handle `drag-indicator`), termasuk di daftar kartu mobile;
   menu naik/turun tetap tersedia sebagai fallback aksesibilitas.
@@ -33,6 +38,9 @@ Tanggal: 2026-12-22. Fase terakhir: **P30 (drag-and-drop urutan kelompok/pos, gr
   `category.reorder`).
 - Backend menolak hapus/ubah urutan grup terkunci, menambah pos ke grup
   terkunci, serta mengubah urutan atau memindahkan pos dari/ke grup terkunci.
+- Aset build SPA tidak lagi dilacak git (`internal/web/public/*` diabaikan,
+  hanya `.gitkeep` yang dilacak) dan riwayat lama sudah dipruning; Vite menulis
+  ulang `.gitkeep` setelah build.
   Reorder berjalan dalam satu transaksi SQL; cache bulan/pos dioptimistic update
   dengan rollback saat gagal.
 - Tes: service kategori (anchor terkunci, tolak reorder/delete/update terkunci),

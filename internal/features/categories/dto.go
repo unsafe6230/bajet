@@ -57,6 +57,15 @@ type OrderRequest struct {
 	IDs []string `json:"ids"`
 }
 
+type CategoryOrderItem struct {
+	ID      string `json:"id"`
+	GroupID string `json:"group_id"`
+}
+
+type CategoryOrderRequest struct {
+	Items []CategoryOrderItem `json:"items"`
+}
+
 func (g Group) Response() GroupResponse {
 	return GroupResponse{
 		PublicID: g.PublicID, Name: g.Name, SortOrder: g.SortOrder, IsHidden: g.IsHidden,
