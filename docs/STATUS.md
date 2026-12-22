@@ -19,16 +19,13 @@ Tanggal: 2026-12-22. Fase terakhir: **P25 (pohon undo satu jalur dengan cabang l
 ### Selesai
 
 - `lib/undoTree.ts` memisahkan logika pohon: jalur aktif dari `head_id` ke akar
-  selalu tampil satu kolom (termasuk `Kondisi awal`), sedangkan anak non-aktif
-  di setiap titik cabang menjadi chip cabang lipat yang muncul **inline sebelum
-  melanjutkan anak aktif berikutnya**; cabang redo setelah undo muncul sebagai
-  chip di bawah HEAD.
-- Chip menampilkan label node akar cabang + jumlah langkah subtree
-  (`undo.branchCount`) dengan chevron di kolom connector (tanpa ikon branch dan
-  tanpa chevron kanan); klik chip membuka/menutup subtree secara lokal (state
-  `expanded` di `UndoTree.vue`), anak utama ditampilkan rantai inline, anak
-  tambahan menjadi chip bertingkat. Checkout mengosongkan state lipat dan jalur
-  aktif dihitung ulang.
+  selalu tampil satu kolom (termasuk `Kondisi awal`), sedangkan cabang
+  non-aktif menjadi tombol chevron bulat di **baris node induk** tempat cabang
+  dimulai (tanpa baris chip terpisah dan tanpa teks jumlah langkah); klik
+  chevron membuka/menutup subtree secara lokal (state `expanded` di
+  `UndoTree.vue`), anak utama ditampilkan rantai inline, anak tambahan memiliki
+  chevron sendiri di baris node-nya. Checkout mengosongkan state lipat dan
+  jalur aktif dihitung ulang.
 - Garis penghubung digambar sebagai edge SVG dari titik node induk ke titik
   node anak (garis lurus untuk jalur aktif, kurva Bézier halus untuk anak
   cabang yang diindentasi), diukur dari posisi DOM node dan dihitung ulang saat ukuran
@@ -44,7 +41,7 @@ Tanggal: 2026-12-22. Fase terakhir: **P25 (pohon undo satu jalur dengan cabang l
 
 | Skenario Playwright | Hasil |
 | --- | --- |
-| Cabang `Cabang Uji` di antara riwayat | chip `Kelompok ditambahkan · 1 langkah` muncul inline sebelum node aktif; klik chip membuka baris cabang dengan indentasi dan border kiri |
+| Cabang `Cabang Uji` di antara riwayat | chevron bulat muncul di baris `Alokasi anggaran diubah`; klik chevron membuka baris cabang `Kelompok ditambahkan` yang tersambung kurva dari titik node induk |
 | Klik node di cabang | checkout berhasil, `head_id` pindah ke node cabang, jalur lama menjadi chip; toast `Kembali ke: …`; 0 request gagal |
 | Hover | baris jalur aktif transparan; latar hover hanya saat pointer di atas baris |
 | Gate | `bun test` 30 tes lulus, `bun run type-check`, `just check-ui`, dan `just verify` exit 0 |

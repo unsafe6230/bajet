@@ -34,46 +34,37 @@ function sampleTree(): UndoTree {
 }
 
 describe("undo tree flattening", () => {
-  test("keeps the active path in one lane and places branch chips at their forks", () => {
+  test("attaches branch toggles to their fork node instead of a separate chip row", () => {
     const rows = flattenUndoTree(sampleTree(), new Set());
-    expect(rows.map((row) => `${row.kind}:${row.node?.id ?? "root"}`)).toEqual([
-      "root:root",
-      "chip:b",
-      "node:a",
-      "chip:d",
-      "node:c",
-      "chip:e",
-    ]);
-    expect(rows.find((row) => row.kind === "chip" && row.node?.id === "b")?.count).toBe(2);
-    expect(rows.every((row) => row.kind === "chip" || row.depth === 0)).toBe(true);
+    expect(rows.map((row) => `${row.kind}:${row.node?.id ?? "root"}`)).toEqual(["root:root", "node:a", "node:c"]);
+    expect(rows[0]?.branches.map((branch) => branch.branchId)).toEqual(["b"]);
+    expect(rows[1]?.branches.map((branch) => branch.branchId)).toEqual(["d"]);
+    expect(rows[2]?.branches.map((branch) => branch.branchId)).toEqual(["e"]);
   });
 
-  test("expands a branch inline with its primary chain and indents its rows", () => {
+  test("expands a branch inline under its fork node with its primary chain", () => {
     const rows = flattenUndoTree(sampleTree(), new Set(["b"]));
-    expect(rows.map((row) => `${row.kind}:${row.node?.id ?? "root"}:${row.depth}`)).toEqual([
-      "root:root:0",
-      "chip:b:0",
-      "node:b:1",
-      "node:b1:1",
-      "node:a:0",
-      "chip:d:0",
-      "node:c:0",
-      "chip:e:0",
+    expect(rows.map((row) => `${row.node?.id ?? "root"}:${row.depth}`)).toEqual([
+      "root:0",
+      "b:1",
+      "b1:1",
+      "a:0",
+      "c:0",
     ]);
-    expect(rows.find((row) => row.kind === "chip" && row.node?.id === "b")?.expanded).toBe(true);
+    expect(rows[0]?.branches[0]?.expanded).toBe(true);
   });
 
-  test("shows redo children as branch chips under HEAD", () => {
+  test("shows redo children as a branch toggle on HEAD", () => {
     const rows = flattenUndoTree(sampleTree(), new Set());
-    const headIndex = rows.findIndex((row) => row.kind === "node" && row.node?.id === "c");
-    expect(rows[headIndex + 1]?.kind).toBe("chip");
-    expect(rows[headIndex + 1]?.node?.id).toBe("e");
+    const head = rows.find((row) => row.node?.id === "c");
+    expect(head?.branches[0]?.branchId).toBe("e");
   });
 
   test("handles a root-only tree with branches", () => {
     const tree: UndoTree = { head_id: null, redo_id: "a", nodes: [node("a", null, "2026-12-22T01:00:00Z")] };
     const rows = flattenUndoTree(tree, new Set());
-    expect(rows.map((row) => `${row.kind}:${row.node?.id ?? "root"}`)).toEqual(["root:root", "chip:a"]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.branches.map((branch) => branch.branchId)).toEqual(["a"]);
     expect(activePathNodes(tree)).toEqual([]);
   });
 

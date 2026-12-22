@@ -15,11 +15,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z` (tidak mengganggu input), serta toast dengan
   aksi `Ulangi`/`Batalkan`.
 
-- Pohon **Riwayat perubahan** kini satu jalur untuk riwayat aktif, dengan chip
-  cabang lipat inline di titik cabang (menampilkan jumlah langkah dan subtree
-  bertingkat saat dibuka), edge SVG halus dari titik node induk ke node anak, chip
-  bercabang memakai chevron di kolom connector, tanpa card pembungkus dan latar
-  baris hanya saat hover.
+- Pohon **Riwayat perubahan** kini satu jalur untuk riwayat aktif, dengan
+  tombol chevron bulat primary di baris node induk untuk membuka cabang (tanpa
+  baris chip dan tanpa teks jumlah langkah), edge SVG halus dari titik node
+  induk ke node anak, tanpa card pembungkus dan latar baris hanya saat hover.
 - Menu **Administrasi** khusus admin (`/admin`) untuk mencari, menambah, mengubah
   profil, mengganti kata sandi, menjadikan/mencabut admin, dan mengaktifkan/
   menonaktifkan pengguna; API `POST /api/v1/users/{public_id}/admin` ditambahkan.

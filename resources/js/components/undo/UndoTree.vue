@@ -6,7 +6,7 @@ import type { UndoNode, UndoTree } from "@/lib/contracts/undo";
 import { relativeTime } from "@/lib/dates";
 import { icons } from "@/lib/icons";
 import { undoShortLabel } from "@/lib/undo";
-import { flattenUndoTree, type UndoTreeRow } from "@/lib/undoTree";
+import { flattenUndoTree, type UndoBranch, type UndoTreeRow } from "@/lib/undoTree";
 
 interface Edge {
   key: string;
@@ -95,7 +95,7 @@ function measureEdges(): void {
   for (const row of rows.value) {
     if (row.kind === "root") {
       keyByNodeId.set("root", row.key);
-    } else if (row.kind === "node" && row.node) {
+    } else if (row.node) {
       keyByNodeId.set(row.node.id, row.key);
     }
   }
@@ -143,9 +143,9 @@ function rowStyle(row: UndoTreeRow): Record<string, string> {
   return { marginLeft: `${row.depth * 8}px` };
 }
 
-function branchAria(row: UndoTreeRow): string {
-  const key = row.expanded ? "undo.hideBranchAria" : "undo.showBranchAria";
-  return t(key, { label: rowNodeLabel(row), count: row.count ?? 0 });
+function branchAria(branch: UndoBranch): string {
+  const key = branch.expanded ? "undo.hideBranchAria" : "undo.showBranchAria";
+  return t(key, { label: undoShortLabel(branch.node) });
 }
 </script>
 
@@ -189,50 +189,31 @@ function branchAria(row: UndoTreeRow): string {
         <ul class="relative space-y-0">
           <li v-for="row in rows" :key="row.key">
             <div class="flex items-start" :style="rowStyle(row)">
-              <template v-if="row.kind === 'chip'">
-                <div class="mr-2 flex w-5 shrink-0 justify-center self-stretch">
-                  <span
-                    class="text-inverted mt-1 flex size-5 shrink-0 items-center justify-center rounded-full"
-                    :class="row.depth > 0 ? 'bg-primary/60' : 'bg-primary'">
-                    <UIcon
-                      :name="row.expanded ? icons.chevronDown : icons.next"
-                      class="size-3.5 shrink-0"
-                      aria-hidden="true" />
-                  </span>
-                </div>
-                <UButton
-                  color="neutral"
-                  variant="ghost"
-                  block
-                  class="min-w-0 flex-1 justify-start gap-2 px-2.5 py-1.5 text-left"
-                  :aria-expanded="row.expanded"
-                  :aria-label="branchAria(row)"
-                  @click="toggleBranch(row.branchId ?? '')">
-                  <span class="min-w-0 flex-1">
-                    <span class="block truncate text-xs font-medium">{{ rowNodeLabel(row) }}</span>
-                    <span class="text-muted block truncate text-[10px]">
-                      {{ t("undo.branchCount", { count: row.count ?? 0 }) }}
-                    </span>
-                  </span>
-                </UButton>
-              </template>
+              <div class="mr-2 flex w-5 shrink-0 justify-center self-stretch">
+                <span
+                  :ref="(el) => setDotRef(row.key, el)"
+                  class="mt-2.5 size-2.5 shrink-0 rounded-full"
+                  :class="row.depth > 0 ? 'bg-primary/60' : 'bg-primary'"
+                  aria-hidden="true" />
+              </div>
 
-              <template v-else>
-                <div class="mr-2 flex w-5 shrink-0 justify-center self-stretch">
-                  <span
-                    :ref="(el) => setDotRef(row.key, el)"
-                    class="mt-2.5 size-2.5 shrink-0 rounded-full"
-                    :class="row.depth > 0 ? 'bg-primary/60' : 'bg-primary'"
-                    aria-hidden="true" />
-                </div>
-
+              <div
+                class="flex min-w-0 flex-1 items-start gap-1"
+                :class="
+                  row.kind === 'root'
+                    ? rootActive
+                      ? 'ring-primary rounded-md ring-1'
+                      : ''
+                    : row.node?.active
+                      ? 'ring-primary rounded-md ring-1'
+                      : ''
+                ">
                 <UButton
                   v-if="row.kind === 'root'"
                   color="neutral"
                   variant="ghost"
                   block
                   class="min-w-0 flex-1 justify-start gap-2 px-2.5 py-2 text-left"
-                  :class="rootActive ? 'ring-primary ring-1' : ''"
                   :aria-label="t('undo.checkoutRootAria')"
                   @click="checkout(null)">
                   <span class="min-w-0 flex-1">
@@ -250,7 +231,6 @@ function branchAria(row: UndoTreeRow): string {
                   variant="ghost"
                   block
                   class="min-w-0 flex-1 justify-start gap-2 px-2.5 py-2 text-left"
-                  :class="row.node?.active ? 'ring-primary ring-1' : ''"
                   :aria-label="t('undo.checkoutAria', { label: rowNodeLabel(row) })"
                   @click="checkout(row.node?.id ?? null)">
                   <span class="min-w-0 flex-1">
@@ -263,7 +243,20 @@ function branchAria(row: UndoTreeRow): string {
                     {{ t("undo.current") }}
                   </UBadge>
                 </UButton>
-              </template>
+
+                <UButton
+                  v-for="branch in row.branches"
+                  :key="branch.branchId"
+                  color="primary"
+                  variant="solid"
+                  size="xs"
+                  square
+                  class="shrink-0 rounded-full"
+                  :icon="branch.expanded ? icons.chevronDown : icons.next"
+                  :aria-expanded="branch.expanded"
+                  :aria-label="branchAria(branch)"
+                  @click="toggleBranch(branch.branchId)" />
+              </div>
             </div>
           </li>
         </ul>

@@ -1,13 +1,23 @@
 import type { UndoNode, UndoTree } from "@/lib/contracts/undo";
 
+export interface UndoBranch {
+  branchId: string;
+  node: UndoNode;
+  expanded: boolean;
+}
+
 export interface UndoTreeRow {
   key: string;
-  kind: "root" | "node" | "chip";
+  kind: "root" | "node";
   node: UndoNode | null;
   depth: number;
-  branchId?: string;
-  count?: number;
-  expanded?: boolean;
+  branches: UndoBranch[];
+}
+
+interface WalkContext {
+  rows: UndoTreeRow[];
+  children: Map<string | null, UndoNode[]>;
+  expanded: ReadonlySet<string>;
 }
 
 function sortNodes(nodes: UndoNode[]): UndoNode[] {
@@ -49,78 +59,61 @@ export function subtreeCount(nodeId: string, children: Map<string | null, UndoNo
   return descendants.reduce((total, child) => total + subtreeCount(child.id, children), 1);
 }
 
-interface WalkContext {
-  rows: UndoTreeRow[];
-  children: Map<string | null, UndoNode[]>;
-  expanded: ReadonlySet<string>;
+function branchesFor(context: WalkContext, nodes: UndoNode[]): UndoBranch[] {
+  return nodes.map((node) => ({ branchId: node.id, node, expanded: context.expanded.has(node.id) }));
 }
 
 export function flattenUndoTree(tree: UndoTree | undefined, expanded: ReadonlySet<string>): UndoTreeRow[] {
   const nodes = tree?.nodes ?? [];
-  const context: WalkContext = {
-    rows: [{ key: "root", kind: "root", node: null, depth: 0 }],
-    children: childrenIndex(nodes),
-    expanded,
-  };
+  const context: WalkContext = { rows: [], children: childrenIndex(nodes), expanded };
   const path = activePathNodes(tree);
-  pushBranchChips(context, null, 0, path[0]?.id ?? null);
+  const rootRow: UndoTreeRow = { key: "root", kind: "root", node: null, depth: 0, branches: [] };
+  context.rows.push(rootRow);
+  const rootChildren = context.children.get(null) ?? [];
+  const firstActive = path[0]?.id ?? null;
+  rootRow.branches = branchesFor(
+    context,
+    rootChildren.filter((child) => child.id !== firstActive),
+  );
+  for (const branch of rootRow.branches) {
+    if (branch.expanded) {
+      pushSubtree(context, branch.node, 1);
+    }
+  }
   path.forEach((node, index) => {
-    context.rows.push({ key: `node-${node.id}`, kind: "node", node, depth: 0 });
-    pushBranchChips(context, node.id, 0, path[index + 1]?.id ?? null);
+    const children = context.children.get(node.id) ?? [];
+    const nextActive = path[index + 1]?.id ?? null;
+    const row: UndoTreeRow = {
+      key: `node-${node.id}`,
+      kind: "node",
+      node,
+      depth: 0,
+      branches: branchesFor(
+        context,
+        children.filter((child) => child.id !== nextActive),
+      ),
+    };
+    context.rows.push(row);
+    for (const branch of row.branches) {
+      if (branch.expanded) {
+        pushSubtree(context, branch.node, 1);
+      }
+    }
   });
   return context.rows;
 }
 
-function pushBranchChips(
-  context: WalkContext,
-  parentId: string | null,
-  depth: number,
-  activeChildId: string | null,
-): void {
-  for (const child of context.children.get(parentId) ?? []) {
-    if (child.id === activeChildId) {
-      continue;
-    }
-    const isExpanded = context.expanded.has(child.id);
-    context.rows.push({
-      key: `chip-${child.id}`,
-      kind: "chip",
-      node: child,
-      branchId: child.id,
-      count: subtreeCount(child.id, context.children),
-      depth,
-      expanded: isExpanded,
-    });
-    if (isExpanded) {
-      pushSubtree(context, child, depth + 1);
-    }
-  }
-}
-
 function pushSubtree(context: WalkContext, node: UndoNode, depth: number): void {
-  context.rows.push({ key: `node-${node.id}`, kind: "node", node, depth });
   const siblings = context.children.get(node.id) ?? [];
-  if (siblings.length === 0) {
-    return;
-  }
   const [primary, ...extra] = siblings;
-  if (!primary) {
-    return;
-  }
-  for (const branch of extra) {
-    const isExpanded = context.expanded.has(branch.id);
-    context.rows.push({
-      key: `chip-${branch.id}`,
-      kind: "chip",
-      node: branch,
-      branchId: branch.id,
-      count: subtreeCount(branch.id, context.children),
-      depth,
-      expanded: isExpanded,
-    });
-    if (isExpanded) {
-      pushSubtree(context, branch, depth + 1);
+  const row: UndoTreeRow = { key: `node-${node.id}`, kind: "node", node, depth, branches: branchesFor(context, extra) };
+  context.rows.push(row);
+  for (const branch of row.branches) {
+    if (branch.expanded) {
+      pushSubtree(context, branch.node, depth + 1);
     }
   }
-  pushSubtree(context, primary, depth);
+  if (primary) {
+    pushSubtree(context, primary, depth);
+  }
 }
