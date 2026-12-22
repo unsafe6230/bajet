@@ -1,181 +1,39 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-:root {
-  font-variant-numeric: tabular-nums;
-}
-
 @theme {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Figtree Variable", "Figtree", sans-serif;
 }
 
-/* Nuxt UI design tokens from the shared theme document. Backgrounds sit one
-   step lighter than the neutral scale in light mode so cards stay visible on
-   soft panels; dark mode uses neutral-950 as the page and neutral-900 panels. */
-:root {
+@layer base {
+  body {
+    line-height: 1.6;
+  }
+}
+
+:root,
+.light {
   --ui-bg: var(--ui-color-neutral-50);
   --ui-bg-muted: var(--ui-color-neutral-100);
-  --ui-bg-elevated: var(--ui-color-neutral-100);
-  --ui-bg-accented: var(--ui-color-neutral-200);
-  --ui-bg-inverted: var(--ui-color-neutral-950);
-  --ui-text: var(--ui-color-neutral-900);
-  --ui-text-highlighted: var(--ui-color-neutral-950);
   --ui-text-inverted: var(--ui-color-neutral-50);
-  --ui-border-inverted: var(--ui-color-neutral-950);
 }
 
 .dark {
-  --ui-bg: var(--ui-color-neutral-950);
-  --ui-bg-muted: var(--ui-color-neutral-900);
-  --ui-bg-elevated: var(--ui-color-neutral-900);
-  --ui-bg-accented: var(--ui-color-neutral-800);
-  --ui-bg-inverted: var(--ui-color-neutral-50);
-  --ui-text: var(--ui-color-neutral-100);
   --ui-text-highlighted: var(--ui-color-neutral-50);
-  --ui-text-inverted: var(--ui-color-neutral-950);
+  --ui-bg-inverted: var(--ui-color-neutral-50);
   --ui-border-inverted: var(--ui-color-neutral-50);
+  --ui-bg: var(--ui-color-neutral-900);
+  --ui-bg-muted: var(--ui-color-neutral-800);
+  --ui-text-inverted: var(--ui-color-neutral-900);
 }
 
-/* Bajet design tokens layered on Nuxt UI. The shell sidebar uses a navy
-   surface so accounts and balances read as the budget spine. */
 :root {
-  --bajet-sidebar-bg: #1f2b4d;
-  --bajet-sidebar-bg-muted: #283760;
-  --bajet-sidebar-bg-hover: rgba(255, 255, 255, 0.08);
-  --bajet-sidebar-bg-active: rgba(255, 255, 255, 0.16);
-  --bajet-sidebar-text: #eef2fb;
-  --bajet-sidebar-text-muted: #aab5d4;
-  --bajet-sidebar-border: rgba(255, 255, 255, 0.12);
-  --bajet-sidebar-accent: #ffffff;
-  --bajet-negative-pill-bg: #fde8ea;
-  --bajet-negative-pill-text: #b4232c;
-}
-
-.dark {
-  --bajet-sidebar-bg: #131c33;
-  --bajet-sidebar-bg-muted: #1b2644;
-  --bajet-sidebar-bg-hover: rgba(255, 255, 255, 0.07);
-  --bajet-sidebar-bg-active: rgba(255, 255, 255, 0.14);
-  --bajet-negative-pill-bg: #4a1f25;
-  --bajet-negative-pill-text: #ffb3ba;
-}
-
-.app-sidebar {
-  --ui-bg: var(--bajet-sidebar-bg);
-  --ui-bg-muted: var(--bajet-sidebar-bg-muted);
-  --ui-bg-elevated: var(--bajet-sidebar-bg-muted);
-  --ui-bg-accented: var(--bajet-sidebar-bg-active);
-  --ui-text: var(--bajet-sidebar-text);
-  --ui-text-muted: var(--bajet-sidebar-text-muted);
-  --ui-text-highlighted: var(--bajet-sidebar-text);
-  --ui-text-dimmed: var(--bajet-sidebar-text-muted);
-  --ui-border: var(--bajet-sidebar-border);
-  --ui-primary: var(--bajet-sidebar-accent);
-  background-color: var(--bajet-sidebar-bg);
-  color: var(--bajet-sidebar-text);
-  border-right: 1px solid var(--bajet-sidebar-border);
-}
-
-.app-sidebar .sidebar-heading {
-  color: var(--bajet-sidebar-text-muted);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.app-sidebar .sidebar-total {
-  color: var(--bajet-sidebar-text);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.app-sidebar .sidebar-account {
-  color: var(--bajet-sidebar-text);
-  font-weight: 500;
-  transition: background-color 120ms ease;
-}
-
-.app-sidebar .sidebar-account:hover {
-  background-color: var(--bajet-sidebar-bg-hover);
-}
-
-.app-sidebar .sidebar-account-active {
-  background-color: var(--bajet-sidebar-bg-active);
-}
-
-.app-sidebar .sidebar-balance {
-  color: var(--bajet-sidebar-text);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-}
-
-.app-sidebar .sidebar-balance-negative {
-  background-color: var(--bajet-negative-pill-bg);
-  color: var(--bajet-negative-pill-text);
-  border-radius: 9999px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  padding: 0.05rem 0.45rem;
 }
 
 .bajet-page-header {
   background-color: var(--ui-bg);
   border-bottom: 1px solid var(--ui-border);
-}
-
-.bajet-rta-card {
-  border-radius: 0.75rem;
-  padding: 0.45rem 0.9rem;
-  text-align: right;
-  line-height: 1.15;
-}
-
-.bajet-rta-positive {
-  background-color: color-mix(in oklab, var(--ui-success) 16%, transparent);
-  color: var(--ui-success);
-}
-
-.bajet-rta-negative {
-  background-color: color-mix(in oklab, var(--ui-error) 14%, transparent);
-  color: var(--ui-error);
-}
-
-.bajet-pill {
-  align-items: center;
-  border-radius: 9999px;
-  display: inline-flex;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  gap: 0.25rem;
-  justify-content: flex-end;
-  padding: 0.1rem 0.55rem;
-  white-space: nowrap;
-}
-
-.bajet-pill-success {
-  background-color: color-mix(in oklab, var(--ui-success) 16%, transparent);
-  color: var(--ui-success);
-}
-
-.bajet-pill-warning {
-  background-color: color-mix(in oklab, var(--ui-warning) 20%, transparent);
-  color: var(--ui-warning);
-}
-
-.bajet-pill-error {
-  background-color: color-mix(in oklab, var(--ui-error) 14%, transparent);
-  color: var(--ui-error);
-}
-
-.bajet-pill-neutral {
-  background-color: var(--ui-bg-elevated);
-  color: var(--ui-text-muted);
-}
-
-.bajet-budget-row-selected {
-  background-color: color-mix(in oklab, var(--ui-primary) 9%, transparent);
 }
 
 .bajet-reorder-dragging {

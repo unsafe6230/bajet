@@ -7,6 +7,8 @@ import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+import { nuxtUiIcons } from "./resources/js/lib/icons";
+
 const root = fileURLToPath(new URL("./resources", import.meta.url));
 const outDir = fileURLToPath(new URL("./internal/web/public", import.meta.url));
 
@@ -24,8 +26,19 @@ export default defineConfig({
     ui({
       ui: {
         colors: { primary: "sky", neutral: "mist" },
-        card: { defaultVariants: { variant: "soft" } },
-        modal: { defaultVariants: { overlay: true, transition: true } },
+        icons: nuxtUiIcons,
+        button: { defaultVariants: { variant: "soft" } },
+        badge: { defaultVariants: { variant: "soft" } },
+        input: { defaultVariants: { variant: "soft" } },
+        select: { defaultVariants: { variant: "soft" } },
+        textarea: { defaultVariants: { variant: "soft" } },
+        selectMenu: { defaultVariants: { variant: "soft" } },
+        inputMenu: { defaultVariants: { variant: "soft" } },
+        inputNumber: { defaultVariants: { variant: "soft" } },
+        inputTags: { defaultVariants: { variant: "soft" } },
+        inputDate: { defaultVariants: { variant: "soft" } },
+        inputTime: { defaultVariants: { variant: "soft" } },
+        pinInput: { defaultVariants: { variant: "soft" } },
       },
     }),
     tailwindcss(),

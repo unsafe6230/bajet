@@ -16,15 +16,17 @@ const target = computed(() => props.category?.target ?? null);
 const underfunded = computed(() => minorFromWire(target.value?.underfunded_minor ?? "0.00"));
 const amount = computed(() => formatMoney(props.value));
 
-const tone = computed(() => {
+const color = computed<"error" | "warning" | "success" | "neutral">(() => {
   if (minor.value < 0) {
-    return "bajet-pill-error";
+    return "error";
   }
   if (!target.value || target.value.snoozed) {
-    return "bajet-pill-neutral";
+    return "neutral";
   }
-  return underfunded.value > 0 ? "bajet-pill-warning" : "bajet-pill-success";
+  return underfunded.value > 0 ? "warning" : "success";
 });
+
+const showBadge = computed(() => minor.value < 0 || (target.value !== null && !target.value.snoozed));
 
 const icon = computed(() => {
   if (minor.value < 0) {
@@ -48,16 +50,15 @@ const hint = computed(() => {
 </script>
 
 <template>
-  <span
-    :class="[
-      tone === 'bajet-pill-neutral'
-        ? 'text-muted inline-flex items-center justify-end font-medium tabular-nums'
-        : 'bajet-pill',
-      tone,
-      size === 'md' ? 'text-sm' : 'text-xs',
-    ]"
-    :title="hint">
+  <UBadge v-if="showBadge" :color="color" variant="soft" :size="size" class="tabular-nums" :title="hint">
     <UIcon v-if="icon" :name="icon" class="size-3.5" aria-hidden="true" />
+    {{ amount }}
+  </UBadge>
+  <span
+    v-else
+    class="text-muted inline-flex items-center justify-end font-medium tabular-nums"
+    :class="size === 'md' ? 'text-sm' : 'text-xs'"
+    :title="hint">
     {{ amount }}
   </span>
 </template>

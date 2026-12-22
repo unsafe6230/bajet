@@ -14,6 +14,21 @@ Tanggal: 2026-12-22. Fase terakhir: **P30 (drag-and-drop urutan kelompok/pos, gr
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
 
+## P31 — tema Nuxt UI Sky/Mist tanpa warna kustom (2026-12-22)
+
+### Selesai
+
+- Konfigurasi tema disamakan dengan dokumen tema Nuxt UI: `primary: sky`,
+  `neutral: mist`, font Figtree (`@fontsource-variable/figtree`, line-height
+  1.6), ikon Material Symbols untuk seluruh komponen Nuxt UI, radius default
+  0.25rem, serta default varian `soft` untuk tombol/badge/input/select.
+- `resources/css/global.css` hanya berisi variabel tema hasil ekspor Nuxt UI
+  plus utility layout/reorder berbasis token semantik; seluruh warna kustom
+  `--bajet-*` (sidebar navy, pill, RTA, baris terpilih) dihapus dan diganti
+  kelas/token Nuxt UI (`bg-default`, `bg-elevated`, `text-error`,
+  `bg-primary/10`, `UBadge`).
+- Dependensi font Geist diganti Figtree.
+
 ## P30 — drag-and-drop urutan kelompok/pos dengan grup kredit terkunci (2026-12-22)
 
 ### Selesai

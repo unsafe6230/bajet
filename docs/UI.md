@@ -177,9 +177,12 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   Sel split (pos/nominal) dan transfer (penerima/pos/akun) read-only inline;
   gunakan `Ubah lengkap` (modal) untuk split/transfer.
 
-Token warna sidebar/pill ada di `resources/css/global.css` (`--bajet-sidebar-*`,
-`.bajet-pill-*`, `.bajet-rta-*`, `.bajet-budget-row-selected`). Warna tetap
-lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
+Tema mengikuti dokumen Nuxt UI (Sky/Mist, Figtree, Material Symbols, radius
+0.25rem, default `MD, Soft`): konfigurasi ada di `vite.config.ts` (`ui.colors`,
+`ui.icons`, default varian soft) dan variabel tema ekspor ada di
+`resources/css/global.css`. Tidak ada warna kustom/literal di komponen; semua
+warna memakai token semantik Nuxt UI (`bg-default`, `bg-elevated`, `text-error`,
+`text-warning`, `text-success`, `bg-primary/10`, `UBadge`).
 
 ## 2. Peta komponen (wajib)
 

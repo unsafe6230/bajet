@@ -189,11 +189,13 @@ function openRegister(account: Account): void {
                 <p class="text-muted mt-0.5 text-xs">{{ kindLabel(account.kind) }}</p>
               </div>
               <div class="flex items-center gap-2">
-                <span
-                  class="bajet-pill text-sm"
-                  :class="minorFromWire(account.balance) < 0 ? 'bajet-pill-error' : 'bajet-pill-neutral'">
+                <UBadge
+                  :color="minorFromWire(account.balance) < 0 ? 'error' : 'neutral'"
+                  variant="soft"
+                  size="md"
+                  class="tabular-nums">
                   {{ formatMoney(account.balance) }}
-                </span>
+                </UBadge>
                 <UTooltip :text="t('account.reconcile')">
                   <UButton
                     :icon="icons.reconcile"

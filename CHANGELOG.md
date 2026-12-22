@@ -7,6 +7,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Diubah
 
+- Tema disamakan dengan dokumen Nuxt UI (Sky/Mist, Figtree, Material Symbols,
+  radius 0.25rem, default `MD, Soft`): `vite.config.ts` memuat mapping ikon dan
+  default varian soft untuk tombol/badge/input, `global.css` memakai variabel
+  tema ekspor Nuxt UI, dan semua warna kustom Bajet (sidebar navy, pill, RTA,
+  baris terpilih) diganti token semantik Nuxt UI (`bg-default`, `bg-elevated`,
+  `text-error`, `bg-primary/10`, `UBadge`, dst.).
+- Font Geist diganti `@fontsource-variable/figtree` (font `Figtree Variable`,
+  line-height 1.6); dependensi Geist dihapus.
 - Aset build SPA (`internal/web/public/*`) tidak lagi di-commit; hanya
   `.gitkeep` yang dilacak, aset dihasilkan `just assets`/Vite dan tetap
   di-embed saat build. Riwayat git lama sudah dipruning dari aset build.

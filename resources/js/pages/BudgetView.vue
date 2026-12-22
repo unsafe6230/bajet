@@ -1263,7 +1263,7 @@ function rowClass(row: { original: BudgetRow }): string {
     classes.push("opacity-60");
   }
   if (row.original.category?.id === selectedId.value) {
-    classes.push("bajet-budget-row-selected");
+    classes.push("bg-primary/10");
   }
   const dragState = dragClass(row.original);
   if (dragState !== "") {
@@ -1312,8 +1312,8 @@ function selectChild(row: BudgetRow): void {
 
           <div class="flex flex-wrap items-center gap-2">
             <div
-              class="bajet-rta-card"
-              :class="rtaMinor < 0 ? 'bajet-rta-negative' : 'bajet-rta-positive'"
+              class="rounded-lg px-3.5 py-1.5 text-right leading-tight"
+              :class="rtaMinor < 0 ? 'bg-error/10 text-error' : 'bg-success/10 text-success'"
               aria-live="polite"
               :aria-label="t('budget.ariaTotal', { amount: rta })">
               <p class="text-base font-semibold tabular-nums sm:text-lg">{{ rta }}</p>
@@ -1590,7 +1590,7 @@ function selectChild(row: BudgetRow): void {
                 :trailing-label="row.hidden ? t('budget.unhide') : t('budget.hide')"
                 :trailing-icon="row.hidden ? icons.show : icons.hide"
                 trailing-color="warning"
-                :content-class="row.category?.id === selectedId ? 'bajet-budget-row-selected' : 'bg-default'"
+                :content-class="row.category?.id === selectedId ? 'bg-primary/10' : 'bg-default'"
                 @leading="selectChild(row)"
                 @trailing="toggleRowHidden(row)">
                 <div class="flex items-start justify-between gap-3 px-3 py-3">

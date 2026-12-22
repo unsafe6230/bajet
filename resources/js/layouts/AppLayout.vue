@@ -246,7 +246,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
 
 <template>
   <UDashboardGroup storage="local" storage-key="bajet-dashboard">
-    <UDashboardSidebar id="sidebar" collapsible :toggle="false" class="app-sidebar" :ui="{ body: 'gap-5 py-3' }">
+    <UDashboardSidebar id="sidebar" collapsible :toggle="false" :ui="{ body: 'gap-5 py-3' }">
       <template #header="{ collapsed }">
         <div v-if="!collapsed" class="flex min-w-0 flex-1 items-center justify-between gap-2">
           <UDropdownMenu
@@ -291,12 +291,14 @@ useShortcuts({ palette: openPalette, search: openPalette });
             color="neutral"
             variant="ghost"
             block
-            class="sidebar-account justify-between gap-2 px-2.5 py-2"
-            :class="{ 'sidebar-account-active': route.path === '/accounts' }"
+            class="justify-between gap-2 px-2.5 py-2"
+            :class="{ 'bg-elevated': route.path === '/accounts' }"
             :aria-label="t('account.manage')"
             @click="openAccounts">
-            <span class="sidebar-heading">{{ t("nav.accountsSection") }}</span>
-            <span class="sidebar-total text-xs" :title="t('nav.budgetTotal')">{{ budgetTotal }}</span>
+            <span class="text-muted text-xs font-semibold tracking-wide uppercase">{{ t("nav.accountsSection") }}</span>
+            <span class="text-highlighted text-xs font-semibold tabular-nums" :title="t('nav.budgetTotal')">
+              {{ budgetTotal }}
+            </span>
           </UButton>
           <UPopover
             v-else
@@ -309,14 +311,16 @@ useShortcuts({ palette: openPalette, search: openPalette });
               block
               square
               :icon="icons.accounts"
-              :class="{ 'sidebar-account-active': route.path === '/accounts' }"
+              :class="{ 'bg-elevated': route.path === '/accounts' }"
               :aria-label="t('account.manage')"
               @click="openAccounts" />
             <template #content>
               <div class="space-y-1">
                 <div class="flex items-center justify-between gap-2 px-2 py-1">
-                  <span class="sidebar-heading">{{ t("nav.accountsSection") }}</span>
-                  <span class="sidebar-total text-xs">{{ budgetTotal }}</span>
+                  <span class="text-muted text-xs font-semibold tracking-wide uppercase">
+                    {{ t("nav.accountsSection") }}
+                  </span>
+                  <span class="text-highlighted text-xs font-semibold tabular-nums">{{ budgetTotal }}</span>
                 </div>
                 <UButton
                   v-for="account in accountItems"
@@ -325,13 +329,13 @@ useShortcuts({ palette: openPalette, search: openPalette });
                   variant="ghost"
                   block
                   class="justify-between gap-2 px-2.5 py-2"
-                  :class="{ 'sidebar-account-active': isActiveAccount(account.public_id) }"
+                  :class="{ 'bg-elevated': isActiveAccount(account.public_id) }"
                   :aria-label="t('account.openRegister', { name: account.name })"
                   @click="openAccount(account.public_id)">
                   <span class="min-w-0 truncate text-left text-sm">{{ account.name }}</span>
                   <span
-                    class="bajet-pill shrink-0 text-xs"
-                    :class="minorFromWire(account.balance) < 0 ? 'bajet-pill-error' : 'bajet-pill-neutral'">
+                    class="shrink-0 text-xs tabular-nums"
+                    :class="minorFromWire(account.balance) < 0 ? 'text-error font-semibold' : 'text-muted'">
                     {{ formatMoney(account.balance) }}
                   </span>
                 </UButton>
@@ -364,14 +368,16 @@ useShortcuts({ palette: openPalette, search: openPalette });
                 color="neutral"
                 variant="ghost"
                 block
-                class="sidebar-account justify-between gap-2 px-2.5 py-2"
-                :class="{ 'sidebar-account-active': isActiveAccount(account.public_id) }"
+                class="justify-between gap-2 px-2.5 py-2"
+                :class="{ 'bg-elevated': isActiveAccount(account.public_id) }"
                 :aria-label="t('account.openRegister', { name: account.name })"
                 @click="openAccount(account.public_id)">
                 <span class="min-w-0 truncate text-left text-sm">{{ account.name }}</span>
                 <span
-                  class="shrink-0 text-xs"
-                  :class="minorFromWire(account.balance) < 0 ? 'sidebar-balance-negative' : 'sidebar-balance'">
+                  class="shrink-0 text-xs tabular-nums"
+                  :class="
+                    minorFromWire(account.balance) < 0 ? 'text-error font-semibold' : 'text-highlighted font-medium'
+                  ">
                   {{ formatMoney(account.balance) }}
                 </span>
               </UButton>
