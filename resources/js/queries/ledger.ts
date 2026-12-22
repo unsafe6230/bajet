@@ -6,10 +6,12 @@ import { z } from "zod";
 import type { MonthView } from "@/lib/contracts/budget";
 import {
   accountListSchema,
+  categoryGroupListSchema,
   categoryListSchema,
   payeeListSchema,
   reconciliationSchema,
   transactionListSchema,
+  type CategoryGroupList,
   type CategoryList,
   type Transaction,
 } from "@/lib/contracts/ledger";
@@ -285,10 +287,11 @@ export function useReorderGroupsMutation() {
   const toast = useToast();
   return useMutation({
     mutationFn: (variables: ReorderVariables) =>
-      requestJson(`/api/v1/budgets/${variables.budgetId}/category-groups/order`, categoryListSchema, {
-        method: "PUT",
-        body: { ids: variables.ids },
-      }),
+      requestJson<CategoryGroupList>(
+        `/api/v1/budgets/${variables.budgetId}/category-groups/order`,
+        categoryGroupListSchema,
+        { method: "PUT", body: { ids: variables.ids } },
+      ),
     onMutate: async (variables) => {
       await client.cancelQueries({ queryKey: keys.categories(variables.budgetId) });
       const previousCategories = client.getQueryData<CategoryList>(keys.categories(variables.budgetId));
@@ -317,7 +320,10 @@ export function useReorderGroupsMutation() {
       toast.add({ title: errorMessage(cause), color: "error", duration: 5000 });
     },
     onSuccess: (data, variables) => {
-      client.setQueryData(keys.categories(variables.budgetId), data);
+      const previous = client.getQueryData<CategoryList>(keys.categories(variables.budgetId));
+      if (previous) {
+        client.setQueryData(keys.categories(variables.budgetId), { ...previous, groups: data.items });
+      }
     },
     onSettled: (_data, _error, variables) => {
       void client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) });

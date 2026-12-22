@@ -294,9 +294,9 @@ function locateRow(x: number, y: number): { row: BudgetRow; rect: DOMRect } | nu
     return null;
   }
   const tableRow = element.closest("tbody tr");
-  if (tableRow?.parentElement) {
-    const index = Array.from(tableRow.parentElement.children).indexOf(tableRow);
-    const row = flatRows.value[index];
+  if (tableRow) {
+    const marker = tableRow.querySelector<HTMLElement>("[data-reorder-id]");
+    const row = rowsById.value.get(marker?.dataset.reorderId ?? "");
     if (row) {
       return { row, rect: tableRow.getBoundingClientRect() };
     }
@@ -313,7 +313,10 @@ function validDropTarget(state: DragState, target: BudgetRow): boolean {
   if (target.id === state.id || target.locked || target.pendingGroupId) {
     return false;
   }
-  return state.kind !== "category" || target.groupId === state.groupId;
+  if (state.kind === "group") {
+    return target.category === null;
+  }
+  return target.category !== null && target.groupId === state.groupId;
 }
 
 function onDragMove(event: PointerEvent): void {
@@ -1405,7 +1408,7 @@ function selectChild(row: BudgetRow): void {
                 :aria-label="t('common.cancel')"
                 @click="cancelCategoryCreate" />
             </div>
-            <div v-else-if="!row.original.category" class="flex items-center gap-2">
+            <div v-else-if="!row.original.category" :data-reorder-id="row.original.id" class="flex items-center gap-2">
               <ReorderHandle
                 :label="row.original.name"
                 :locked="row.original.locked"
@@ -1436,7 +1439,7 @@ function selectChild(row: BudgetRow): void {
                 :aria-label="`${t('budget.addCategory')} ${row.original.name}`"
                 @click.stop="startCategoryCreate(row.original.id)" />
             </div>
-            <div v-else class="flex min-w-0 flex-col gap-1 md:pl-5">
+            <div v-else :data-reorder-id="row.original.id" class="flex min-w-0 flex-col gap-1 md:pl-5">
               <div class="flex flex-wrap items-center gap-2">
                 <ReorderHandle
                   :label="row.original.name"

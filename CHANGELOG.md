@@ -41,6 +41,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Diperbaiki
 
+- Reorder kelompok kini memakai skema `CategoryGroupList` (bukan `CategoryList`)
+  sehingga drag kelompok tidak lagi gagal validasi `group_public_id`/`groups`;
+  target drop dibatasi sesuai jenis baris (kelompok hanya ke kelompok, pos hanya
+  ke pos dalam kelompok yang sama) dan indikator garis biru memakai sel baris
+  tabel agar sejajar dengan baris yang dituju.
+
 - Checkout undo tree ke cabang dengan LCA non-null kini hanya menerapkan patch
   dari anak LCA sampai target (tidak lagi menerapkan ulang leluhur di atas LCA
   atau melewatkan target).

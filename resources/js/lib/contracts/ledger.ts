@@ -60,6 +60,8 @@ export const categoryListSchema = z.object({
   page: pageSchema,
 });
 
+export const categoryGroupListSchema = z.object({ items: z.array(categoryGroupSchema), page: pageSchema });
+
 export const payeeSchema = z.object({
   public_id: z.string().min(1),
   name: z.string(),
@@ -104,6 +106,7 @@ export type Account = z.infer<typeof accountSchema>;
 export type Category = z.infer<typeof categorySchema>;
 export type CategoryGroup = z.infer<typeof categoryGroupSchema>;
 export type CategoryList = z.infer<typeof categoryListSchema>;
+export type CategoryGroupList = z.infer<typeof categoryGroupListSchema>;
 export type Payee = z.infer<typeof payeeSchema>;
 export type Transaction = z.infer<typeof transactionSchema>;
 export type TransactionList = z.infer<typeof transactionListSchema>;
