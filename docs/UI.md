@@ -278,9 +278,10 @@ menyorot baris terpilih dan latar baris grup; sel Sisa memakai `AvailablePill`.
 - Pohon riwayat dibuka dari tombol `Riwayat` di header halaman/topbar;
   `UndoTree` menampilkan jalur aktif `Kondisi awal` → HEAD dalam satu kolom.
   Cabang non-aktif di titik cabang menjadi chip lipat inline (label + jumlah
-  langkah + chevron di kolom connector) sebelum melanjutkan anak aktif; garis
-  vertikal menghubungkan titik node, chip sejajar dengan connector, dan klik
-  chip membuka subtree bertingkat dengan garis sendiri, klik node memanggil
+  langkah + chevron di kolom connector) sebelum melanjutkan anak aktif; edge SVG
+  digambar dari titik node induk ke titik node anak (lurus untuk jalur aktif,
+  kurva halus untuk cabang yang diindentasi), chip sejajar dengan connector, dan klik
+  chip membuka subtree bertingkat dengan edge sendiri, klik node memanggil
   checkout.
 - Baris tidak dibungkus card; latar hover hanya muncul saat hover, node aktif
   ditandai ring + badge `Saat ini`.

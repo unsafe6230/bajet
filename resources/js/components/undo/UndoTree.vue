@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 
 import { t } from "@/i18n/id";
 import type { UndoNode, UndoTree } from "@/lib/contracts/undo";
@@ -8,11 +8,26 @@ import { icons } from "@/lib/icons";
 import { undoShortLabel } from "@/lib/undo";
 import { flattenUndoTree, type UndoTreeRow } from "@/lib/undoTree";
 
+interface Edge {
+  key: string;
+  d: string;
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
 const props = defineProps<{ tree?: UndoTree; pending?: boolean }>();
 
 const emit = defineEmits<{ checkout: [nodeId: string | null]; undo: []; redo: [] }>();
 
 const expanded = ref<Set<string>>(new Set());
+const listRef = ref<HTMLElement | null>(null);
+const edges = ref<Edge[]>([]);
+const dotEls = new Map<string, HTMLElement>();
+let observer: ResizeObserver | null = null;
+
 const nodes = computed<UndoNode[]>(() => props.tree?.nodes ?? []);
 const rootActive = computed(() => !nodes.value.some((node) => node.active));
 const canRedo = computed(() => Boolean(props.tree?.redo_id));
@@ -24,6 +39,84 @@ watch(
     expanded.value = new Set();
   },
 );
+
+watch(
+  rows,
+  async () => {
+    await nextTick();
+    measureEdges();
+  },
+  { flush: "post" },
+);
+
+onMounted(() => {
+  void nextTick(measureEdges);
+  observer = new ResizeObserver(measureEdges);
+  if (listRef.value) {
+    observer.observe(listRef.value);
+  }
+  window.addEventListener("resize", measureEdges);
+});
+
+onUnmounted(() => {
+  observer?.disconnect();
+  window.removeEventListener("resize", measureEdges);
+});
+
+function setDotRef(key: string, el: unknown): void {
+  if (el instanceof HTMLElement) {
+    dotEls.set(key, el);
+  } else {
+    dotEls.delete(key);
+  }
+}
+
+function centerOf(el: HTMLElement, base: DOMRect): Point {
+  const rect = el.getBoundingClientRect();
+  return { x: rect.left + rect.width / 2 - base.left, y: rect.top + rect.height / 2 - base.top };
+}
+
+function edgePath(parent: Point, child: Point): string {
+  if (Math.abs(parent.x - child.x) < 0.5) {
+    return `M ${parent.x} ${parent.y} L ${child.x} ${child.y}`;
+  }
+  const midY = (parent.y + child.y) / 2;
+  return `M ${parent.x} ${parent.y} C ${parent.x} ${midY}, ${child.x} ${midY}, ${child.x} ${child.y}`;
+}
+
+function measureEdges(): void {
+  const container = listRef.value;
+  if (!container) {
+    edges.value = [];
+    return;
+  }
+  const base = container.getBoundingClientRect();
+  const keyByNodeId = new Map<string, string>();
+  for (const row of rows.value) {
+    if (row.kind === "root") {
+      keyByNodeId.set("root", row.key);
+    } else if (row.kind === "node" && row.node) {
+      keyByNodeId.set(row.node.id, row.key);
+    }
+  }
+  const next: Edge[] = [];
+  for (const row of rows.value) {
+    if (row.kind !== "node" || !row.node) {
+      continue;
+    }
+    const parentKey = row.node.parent_id ? keyByNodeId.get(row.node.parent_id) : keyByNodeId.get("root");
+    if (!parentKey) {
+      continue;
+    }
+    const parentEl = dotEls.get(parentKey);
+    const childEl = dotEls.get(row.key);
+    if (!parentEl || !childEl) {
+      continue;
+    }
+    next.push({ key: `edge-${parentKey}-${row.key}`, d: edgePath(centerOf(parentEl, base), centerOf(childEl, base)) });
+  }
+  edges.value = next;
+}
 
 function toggleBranch(branchId: string): void {
   const next = new Set(expanded.value);
@@ -54,50 +147,6 @@ function branchAria(row: UndoTreeRow): string {
   const key = row.expanded ? "undo.hideBranchAria" : "undo.showBranchAria";
   return t(key, { label: rowNodeLabel(row), count: row.count ?? 0 });
 }
-
-function hasNodeBefore(index: number, depth: number): boolean {
-  return rows.value.slice(0, index).some((item) => item.kind !== "chip" && item.depth === depth);
-}
-
-function hasNodeAfter(index: number, depth: number): boolean {
-  return rows.value.slice(index + 1).some((item) => item.kind !== "chip" && item.depth === depth);
-}
-
-function isBranchStart(row: UndoTreeRow, index: number): boolean {
-  if (row.kind !== "node" || row.depth === 0 || index === 0) {
-    return false;
-  }
-  const previous = rows.value[index - 1];
-  return previous?.kind === "chip" && previous.depth === row.depth - 1;
-}
-
-function ancestorRails(row: UndoTreeRow, index: number): { key: string; left: string }[] {
-  const rails: { key: string; left: string }[] = [];
-  for (let depth = 0; depth < row.depth; depth += 1) {
-    if (hasNodeBefore(index, depth) && hasNodeAfter(index, depth)) {
-      rails.push({ key: `ancestor-${depth}`, left: `${depth * 8 + 8 - row.depth * 8}px` });
-    }
-  }
-  return rails;
-}
-
-function railClass(row: UndoTreeRow, index: number): string {
-  const before = hasNodeBefore(index, row.depth);
-  const after = hasNodeAfter(index, row.depth);
-  if (row.kind === "chip") {
-    return before && after ? "top-0 bottom-0" : "";
-  }
-  if (!before && !after) {
-    return "";
-  }
-  if (!before) {
-    return "top-3 bottom-0";
-  }
-  if (!after) {
-    return "top-0 h-3.5";
-  }
-  return "top-0 bottom-0";
-}
 </script>
 
 <template>
@@ -123,103 +172,98 @@ function railClass(row: UndoTreeRow, index: number): string {
     </div>
 
     <div>
-      <ul class="space-y-0">
-        <li v-for="(row, index) in rows" :key="row.key">
-          <div class="relative flex items-start" :style="rowStyle(row)">
-            <span
-              v-for="rail in ancestorRails(row, index)"
-              :key="rail.key"
-              class="bg-primary/40 absolute top-0 bottom-0 w-0.5 -translate-x-1/2"
-              :style="{ left: rail.left }"
-              aria-hidden="true" />
+      <div ref="listRef" class="relative">
+        <svg
+          class="text-primary/40 pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+          aria-hidden="true">
+          <path
+            v-for="edge in edges"
+            :key="edge.key"
+            :d="edge.d"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round" />
+        </svg>
 
-            <template v-if="row.kind === 'chip'">
-              <div class="relative mr-2 flex w-4 shrink-0 justify-center self-stretch">
-                <span
-                  v-if="railClass(row, index)"
-                  class="bg-primary/40 absolute left-1/2 w-0.5 -translate-x-1/2"
-                  :class="railClass(row, index)"
-                  aria-hidden="true" />
-                <UIcon
-                  :name="row.expanded ? icons.chevronDown : icons.next"
-                  class="text-muted relative z-10 mt-1 size-4 shrink-0"
-                  aria-hidden="true" />
-              </div>
-              <UButton
-                color="neutral"
-                variant="ghost"
-                block
-                class="min-w-0 flex-1 justify-start gap-2 px-2.5 py-1.5 text-left"
-                :aria-expanded="row.expanded"
-                :aria-label="branchAria(row)"
-                @click="toggleBranch(row.branchId ?? '')">
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-xs font-medium">{{ rowNodeLabel(row) }}</span>
-                  <span class="text-muted block truncate text-[10px]">
-                    {{ t("undo.branchCount", { count: row.count ?? 0 }) }}
+        <ul class="relative space-y-0">
+          <li v-for="row in rows" :key="row.key">
+            <div class="flex items-start" :style="rowStyle(row)">
+              <template v-if="row.kind === 'chip'">
+                <div class="mr-2 flex w-4 shrink-0 justify-center self-stretch">
+                  <UIcon
+                    :name="row.expanded ? icons.chevronDown : icons.next"
+                    class="text-muted mt-1 size-4 shrink-0"
+                    aria-hidden="true" />
+                </div>
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  block
+                  class="min-w-0 flex-1 justify-start gap-2 px-2.5 py-1.5 text-left"
+                  :aria-expanded="row.expanded"
+                  :aria-label="branchAria(row)"
+                  @click="toggleBranch(row.branchId ?? '')">
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-xs font-medium">{{ rowNodeLabel(row) }}</span>
+                    <span class="text-muted block truncate text-[10px]">
+                      {{ t("undo.branchCount", { count: row.count ?? 0 }) }}
+                    </span>
                   </span>
-                </span>
-              </UButton>
-            </template>
+                </UButton>
+              </template>
 
-            <template v-else>
-              <div class="relative mr-2 flex w-4 shrink-0 justify-center self-stretch">
-                <template v-if="isBranchStart(row, index)">
-                  <span class="bg-primary/40 absolute top-0 left-0 h-3.5 w-0.5" aria-hidden="true" />
-                  <span class="bg-primary/40 absolute top-3.5 left-0 h-0.5 w-2" aria-hidden="true" />
-                </template>
-                <span
-                  v-if="railClass(row, index)"
-                  class="bg-primary/40 absolute left-1/2 w-0.5 -translate-x-1/2"
-                  :class="railClass(row, index)"
-                  aria-hidden="true" />
-                <span
-                  class="relative z-10 mt-2.5 size-2 shrink-0 rounded-full"
-                  :class="row.depth > 0 ? 'bg-primary/60' : 'bg-primary'"
-                  aria-hidden="true" />
-              </div>
+              <template v-else>
+                <div class="mr-2 flex w-4 shrink-0 justify-center self-stretch">
+                  <span
+                    :ref="(el) => setDotRef(row.key, el)"
+                    class="mt-2.5 size-2 shrink-0 rounded-full"
+                    :class="row.depth > 0 ? 'bg-primary/60' : 'bg-primary'"
+                    aria-hidden="true" />
+                </div>
 
-              <UButton
-                v-if="row.kind === 'root'"
-                color="neutral"
-                variant="ghost"
-                block
-                class="min-w-0 flex-1 justify-start gap-2 px-2.5 py-2 text-left"
-                :class="rootActive ? 'ring-primary ring-1' : ''"
-                :aria-label="t('undo.checkoutRootAria')"
-                @click="checkout(null)">
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-xs font-medium">{{ t("undo.root") }}</span>
-                  <span class="text-muted block truncate text-[10px]">{{ t("undo.rootHint") }}</span>
-                </span>
-                <UBadge v-if="rootActive" color="primary" variant="soft" size="xs">
-                  {{ t("undo.current") }}
-                </UBadge>
-              </UButton>
-
-              <UButton
-                v-else
-                color="neutral"
-                variant="ghost"
-                block
-                class="min-w-0 flex-1 justify-start gap-2 px-2.5 py-2 text-left"
-                :class="row.node?.active ? 'ring-primary ring-1' : ''"
-                :aria-label="t('undo.checkoutAria', { label: rowNodeLabel(row) })"
-                @click="checkout(row.node?.id ?? null)">
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-xs font-medium">{{ rowNodeLabel(row) }}</span>
-                  <span class="text-muted block truncate text-[10px]">
-                    {{ row.node ? relativeTime(row.node.created_at) : "" }}
+                <UButton
+                  v-if="row.kind === 'root'"
+                  color="neutral"
+                  variant="ghost"
+                  block
+                  class="min-w-0 flex-1 justify-start gap-2 px-2.5 py-2 text-left"
+                  :class="rootActive ? 'ring-primary ring-1' : ''"
+                  :aria-label="t('undo.checkoutRootAria')"
+                  @click="checkout(null)">
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-xs font-medium">{{ t("undo.root") }}</span>
+                    <span class="text-muted block truncate text-[10px]">{{ t("undo.rootHint") }}</span>
                   </span>
-                </span>
-                <UBadge v-if="row.node?.active" color="primary" variant="soft" size="xs">
-                  {{ t("undo.current") }}
-                </UBadge>
-              </UButton>
-            </template>
-          </div>
-        </li>
-      </ul>
+                  <UBadge v-if="rootActive" color="primary" variant="soft" size="xs">
+                    {{ t("undo.current") }}
+                  </UBadge>
+                </UButton>
+
+                <UButton
+                  v-else
+                  color="neutral"
+                  variant="ghost"
+                  block
+                  class="min-w-0 flex-1 justify-start gap-2 px-2.5 py-2 text-left"
+                  :class="row.node?.active ? 'ring-primary ring-1' : ''"
+                  :aria-label="t('undo.checkoutAria', { label: rowNodeLabel(row) })"
+                  @click="checkout(row.node?.id ?? null)">
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-xs font-medium">{{ rowNodeLabel(row) }}</span>
+                    <span class="text-muted block truncate text-[10px]">
+                      {{ row.node ? relativeTime(row.node.created_at) : "" }}
+                    </span>
+                  </span>
+                  <UBadge v-if="row.node?.active" color="primary" variant="soft" size="xs">
+                    {{ t("undo.current") }}
+                  </UBadge>
+                </UButton>
+              </template>
+            </div>
+          </li>
+        </ul>
+      </div>
     </div>
 
     <p v-if="nodes.length === 0" class="text-muted text-sm">{{ t("undo.empty") }}</p>

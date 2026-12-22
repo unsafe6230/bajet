@@ -17,7 +17,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 - Pohon **Riwayat perubahan** kini satu jalur untuk riwayat aktif, dengan chip
   cabang lipat inline di titik cabang (menampilkan jumlah langkah dan subtree
-  bertingkat saat dibuka), garis connector vertikal dengan titik node, chip
+  bertingkat saat dibuka), edge SVG halus dari titik node induk ke node anak, chip
   bercabang memakai chevron di kolom connector, tanpa card pembungkus dan latar
   baris hanya saat hover.
 - Menu **Administrasi** khusus admin (`/admin`) untuk mencari, menambah, mengubah

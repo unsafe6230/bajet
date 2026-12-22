@@ -29,12 +29,13 @@ Tanggal: 2026-12-22. Fase terakhir: **P25 (pohon undo satu jalur dengan cabang l
   `expanded` di `UndoTree.vue`), anak utama ditampilkan rantai inline, anak
   tambahan menjadi chip bertingkat. Checkout mengosongkan state lipat dan jalur
   aktif dihitung ulang.
-- Garis connector vertikal menghubungkan titik-titik node pada jalur aktif dan
-  subtree yang dibuka; chip cabang duduk di kolom connector yang sama sehingga
-  teksnya sejajar dengan node. Tampilan tanpa card pembungkus; baris memakai
-  `variant="ghost"` sehingga latar abu-abu hanya muncul saat hover, bukan
-  permanen di sepanjang jalur aktif. Node aktif tetap ditandai ring + badge
-  `Saat ini`.
+- Garis penghubung digambar sebagai edge SVG dari titik node induk ke titik
+  node anak (garis lurus untuk jalur aktif, kurva Bézier halus untuk anak
+  cabang yang diindentasi), diukur dari posisi DOM node dan dihitung ulang saat ukuran
+  berubah. Chip cabang duduk di kolom yang sama sehingga teksnya sejajar dengan
+  node. Tampilan tanpa card pembungkus; baris memakai `variant="ghost"` sehingga
+  latar abu-abu hanya muncul saat hover, bukan permanen di sepanjang jalur aktif.
+  Node aktif tetap ditandai ring + badge `Saat ini`.
 - Tes Bun `resources/js/lib/undoTree.test.ts` (5 tes) mencakup urutan chip di
   titik cabang, ekspansi subtree, cabang redo di bawah HEAD, kondisi root saja,
   dan pengurutan/anak subtree.
