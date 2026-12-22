@@ -47,6 +47,7 @@ var undoTableDefs = []tableDef{
 	{name: "transaction_splits", pk: []string{"id"}, orderBy: "id"},
 	{name: "reconciliations", pk: []string{"id"}, orderBy: "id"},
 	{name: "schedules", pk: []string{"id"}, orderBy: "id"},
+	{name: "reminders", pk: []string{"id"}, orderBy: "id"},
 	{
 		name:    "budget_assignments",
 		pk:      []string{"budget_id", "month", "category_id"},

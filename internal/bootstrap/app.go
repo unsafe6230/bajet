@@ -19,6 +19,7 @@ import (
 	"bajet/internal/features/imports"
 	"bajet/internal/features/passkeys"
 	"bajet/internal/features/payees"
+	"bajet/internal/features/reminders"
 	"bajet/internal/features/schedules"
 	"bajet/internal/features/setup"
 	"bajet/internal/features/transactions"
@@ -114,6 +115,7 @@ type application struct {
 	undo         *undo.Handler
 	undoSvc      *undo.Service
 	schedules    *schedules.Handler
+	reminders    *reminders.Handler
 	imports      *imports.Handler
 	importRunner *imports.Service
 	deviceTokens *apitoken.Handler

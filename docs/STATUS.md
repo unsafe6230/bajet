@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P30 (drag-and-drop urutan kelompok/pos, grup pembayaran kartu terkunci)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P32a (pengingat umum dan kalender minggu/bulan/tahun)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,34 @@ Tanggal: 2026-12-22. Fase terakhir: **P30 (drag-and-drop urutan kelompok/pos, gr
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P32a — pengingat umum dan kalender (2026-12-22)
+
+### Selesai
+
+- Slice `reminders`: CRUD pengingat per anggaran dengan `title`, `notes`,
+  `due_on`, `recurrence` (`none|daily|weekly|monthly|yearly`), `repeat_every`,
+  `lead_days`, `amount_minor`, `category_id` opsional, `is_active`,
+  `last_done_on`, dan `completed_at`. Migrasi
+  `202601010021_create_reminders.sql` sudah di-seal; query lewat sqlc.
+- API `GET/POST /api/v1/budgets/{id}/reminders`,
+  `PATCH/DELETE /api/v1/budgets/{id}/reminders/{reminder_id}`,
+  `POST /api/v1/budgets/{id}/reminders/{reminder_id}/complete`, dan
+  `GET /api/v1/budgets/{id}/calendar?from=&to=`. Kalender mengembalikan
+  occurrence pengingat + jadwal transaksi dalam rentang maksimal 400 hari;
+  recurrence mendukung akhir bulan dan tahun kabisat, dan tanggal selesai
+  mengikuti timezone budget.
+- Mutasi pengingat tercatat di undo tree (`reminder.create/update/delete/complete`)
+  dan snapshot undo memuat tabel `reminders`.
+- UI kalender `/:budgetId/calendar` dengan tampilan minggu, bulan (grid 6
+  minggu), dan tahun (12 mini-bulan); panel detail menampilkan pos dan status
+  target/funding dari month view; modal buat/ubah, tandai selesai, hapus, toast,
+  optimistic invalidation, shortcut `t/m/w/y`, panah, `n`, dan `Esc`. Menu
+  kalender ditambahkan di sidebar, navigasi mobile, dan command palette.
+- Tes: service recurrence/complete/calendar, kontrak OpenAPI, util kalender
+  frontend (termasuk validasi tanggal kabisat dan grid 6 minggu), serta skema
+  kontrak pengingat/kalender. Notifikasi (email/Telegram/WhatsApp/FCM) dan
+  rutinitas habit ditahan sesuai keputusan pengguna.
 
 ## P31 — tema Nuxt UI Sky/Mist tanpa warna kustom (2026-12-22)
 

@@ -156,6 +156,22 @@ sql:
 
   - engine: sqlite
     schema: db/schema.sql
+    queries: internal/features/reminders/queries.sql
+    gen:
+      go:
+        package: reminderssqlc
+        out: internal/features/reminders/sqlc
+        sql_package: database/sql
+        emit_prepared_queries: true
+        omit_unused_structs: true
+        overrides:
+          - column: "reminders.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+          - column: "schedules.amount_minor"
+            go_type: { import: "bajet/internal/platform/money", type: "Amount" }
+
+  - engine: sqlite
+    schema: db/schema.sql
     queries: internal/features/imports/queries.sql
     gen:
       go:

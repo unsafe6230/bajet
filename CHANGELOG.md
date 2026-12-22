@@ -25,6 +25,19 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Ditambahkan
 
+- Pengingat umum per anggaran dengan tanggal jatuh tempo, catatan, perkiraan
+  biaya, pos terkait, dan pengulangan harian/mingguan/bulanan/tahunan (termasuk
+  interval seperti 6 bulan). Menyelesaikan pengingat berulang memajukan tanggal
+  berikutnya; pengingat sekali selesai menjadi nonaktif. CRUD dan selesai masuk
+  undo tree.
+- Halaman **Kalender** (`/:budgetId/calendar`) dengan tampilan minggu, bulan,
+  dan tahun tanpa tampilan hari: agenda menggabungkan pengingat dan transaksi
+  terjadwal, panel detail menampilkan status pos/target terkait, modal buat/ubah
+  pengingat, tandai selesai/hapus, navigasi keyboard (`t`, `m`, `w`, `y`, panah,
+  `n`), serta API `GET /api/v1/budgets/{id}/calendar?from=&to=` dan
+  `GET/POST/PATCH/DELETE /api/v1/budgets/{id}/reminders`.
+- Notifikasi email/Telegram/WhatsApp/FCM dan rutinitas harian/mingguan/bulanan
+  ditahan untuk fase berikutnya.
 - Pos kini bisa dipindah antar kelompok lewat drag-and-drop: drop ke baris pos
   lain menyisipkan sebelum/sesudahnya, drop ke baris kelompok menaruhnya di
   awal/akhir kelompok. Grup pembayaran kartu tetap terkunci sehingga pos tidak

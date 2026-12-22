@@ -6,6 +6,7 @@ import { errorEnvelopeSchema } from "./error";
 import { healthSchema, readySchema } from "./health";
 import { categoryGroupListSchema, transferResultSchema } from "./ledger";
 import { meSchema } from "./me";
+import { calendarSchema, reminderListSchema } from "./reminders";
 
 describe("contracts", () => {
   test("health accepts the server payload", () => {
@@ -70,4 +71,33 @@ test("category group reorder result is a group list", () => {
     page: { page: 1, per_page: 1, total: 1, has_next: false },
   });
   expect(parsed.items[0]?.public_id).toBe("g1");
+});
+
+test("reminder list and calendar accept the server payload", () => {
+  const reminder = {
+    public_id: "rem_1",
+    title: "Ganti oli",
+    notes: "",
+    due_on: "2026-12-20",
+    recurrence: "monthly" as const,
+    repeat_every: 6,
+    lead_days: 7,
+    amount: "250000.00",
+    category_public_id: null,
+    category_name: null,
+    is_active: true,
+    last_done_on: null,
+    completed_at: null,
+  };
+  expect(
+    reminderListSchema.parse({ items: [reminder], page: { page: 1, per_page: 1, total: 1, has_next: false } }).items[0]
+      ?.title,
+  ).toBe("Ganti oli");
+  const calendar = calendarSchema.parse({
+    from: "2026-12-01",
+    to: "2026-12-31",
+    reminders: [{ ...reminder, date: "2026-12-20" }],
+    schedules: [],
+  });
+  expect(calendar.reminders[0]?.date).toBe("2026-12-20");
 });

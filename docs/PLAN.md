@@ -410,6 +410,7 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
 | **P8** | operasi: `bajet backup` (`VACUUM INTO` + tar lampiran), `bajet restore`, export CSV/JSON, upgrade notes, seed demo | backup → restore di mesin lain menghasilkan data identik |
 | **P9** | Mobile Expo (Android rilis, iOS menyusul): login device token, budget bulan, transaksi, upload statement, review import. **Status: selesai di working tree, belum di-commit.** | APK bisa dipakai harian untuk mencatat transaksi; kode iOS tidak di-fork
 | **P30** | Drag-and-drop urutan kelompok/pos; grup pembayaran kartu otomatis terkunci di slotnya (tidak harus paling bawah) | urutan tersimpan atomik + undo, grup kredit tidak bisa dipindah/diubah urutannya, tes backend + util frontend hijau
+| **P32a** | Pengingat umum per anggaran (recurrence, biaya perkiraan, pos terkait) + halaman kalender minggu/bulan/tahun | CRUD/complete + undo, occurrence akhir bulan/kabisat, kalender menggabungkan pengingat & jadwal, tes backend + kontrak + frontend hijau; notifikasi & rutinitas ditahan
 
 ## 11. Spike yang harus selesai sebelum fase terkait
 

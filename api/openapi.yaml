@@ -2496,6 +2496,189 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/reminders:
+    get:
+      tags: [ledger]
+      operationId: getReminders
+      summary: Daftar pengingat
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      responses:
+        "200":
+          description: Daftar pengingat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags: [ledger]
+      operationId: postReminder
+      summary: Buat pengingat
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderRequest"
+      responses:
+        "201":
+          description: Pengingat dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        "404":
+          description: Anggaran tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data pengingat tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/calendar:
+    get:
+      tags: [ledger]
+      operationId: getCalendar
+      summary: Agenda pengingat dan jadwal dalam rentang tanggal
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+      responses:
+        "200":
+          description: Agenda kalender
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Calendar"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Rentang tanggal tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/reminders/{reminder_id}:
+    patch:
+      tags: [ledger]
+      operationId: patchReminder
+      summary: Ubah pengingat
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/ReminderID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderUpdateRequest"
+      responses:
+        "200":
+          description: Pengingat setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        "404":
+          description: Pengingat tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data pengingat tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [ledger]
+      operationId: deleteReminder
+      summary: Hapus pengingat
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/ReminderID"
+      responses:
+        "204":
+          description: Pengingat dihapus
+        "404":
+          description: Pengingat tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/reminders/{reminder_id}/complete:
+    post:
+      tags: [ledger]
+      operationId: postReminderComplete
+      summary: Tandai pengingat selesai dan majukan tanggal berikutnya
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+        - $ref: "#/components/parameters/ReminderID"
+      responses:
+        "200":
+          description: Pengingat setelah diselesaikan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        "404":
+          description: Pengingat tidak ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Pengingat sudah selesai
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/imports:
     post:
       tags: [imports]
@@ -3129,6 +3312,13 @@ components:
         minLength: 1
     ScheduleID:
       name: schedule_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    ReminderID:
+      name: reminder_id
       in: path
       required: true
       schema:
@@ -3936,6 +4126,190 @@ components:
       properties:
         transaction_public_id:
           type: string
+    Reminder:
+      type: object
+      additionalProperties: false
+      required: [public_id, title, notes, due_on, recurrence, repeat_every, lead_days, amount, category_public_id, category_name, is_active, last_done_on, completed_at]
+      properties:
+        public_id:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+        due_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        recurrence:
+          type: string
+          enum: [none, daily, weekly, monthly, yearly]
+        repeat_every:
+          type: integer
+        lead_days:
+          type: integer
+        amount:
+          $ref: "#/components/schemas/Money"
+        category_public_id:
+          type: [string, "null"]
+        category_name:
+          type: [string, "null"]
+        is_active:
+          type: boolean
+        last_done_on:
+          type: [string, "null"]
+        completed_at:
+          type: [string, "null"]
+    ReminderList:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reminder"
+        page:
+          $ref: "#/components/schemas/Page"
+    ReminderRequest:
+      type: object
+      additionalProperties: false
+      required: [title, due_on]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        notes:
+          type: string
+          maxLength: 2000
+        due_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        recurrence:
+          type: string
+          enum: [none, daily, weekly, monthly, yearly]
+        repeat_every:
+          type: integer
+          minimum: 1
+          maximum: 120
+        lead_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+        amount:
+          $ref: "#/components/schemas/Money"
+        category_public_id:
+          type: string
+        is_active:
+          type: boolean
+    ReminderUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        notes:
+          type: string
+          maxLength: 2000
+        due_on:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        recurrence:
+          type: string
+          enum: [none, daily, weekly, monthly, yearly]
+        repeat_every:
+          type: integer
+          minimum: 1
+          maximum: 120
+        lead_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+        amount:
+          $ref: "#/components/schemas/Money"
+        category_public_id:
+          type: string
+        is_active:
+          type: boolean
+    CalendarReminder:
+      type: object
+      additionalProperties: false
+      required: [public_id, title, notes, date, due_on, recurrence, repeat_every, lead_days, amount, category_public_id, category_name, is_active, last_done_on, completed_at]
+      properties:
+        public_id:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+        date:
+          type: string
+        due_on:
+          type: string
+        recurrence:
+          type: string
+          enum: [none, daily, weekly, monthly, yearly]
+        repeat_every:
+          type: integer
+        lead_days:
+          type: integer
+        amount:
+          $ref: "#/components/schemas/Money"
+        category_public_id:
+          type: [string, "null"]
+        category_name:
+          type: [string, "null"]
+        is_active:
+          type: boolean
+        last_done_on:
+          type: [string, "null"]
+        completed_at:
+          type: [string, "null"]
+    CalendarSchedule:
+      type: object
+      additionalProperties: false
+      required: [public_id, name, date, due_on, frequency, amount, memo, account_public_id, category_public_id, category_name]
+      properties:
+        public_id:
+          type: string
+        name:
+          type: string
+        date:
+          type: string
+        due_on:
+          type: string
+        frequency:
+          type: string
+          enum: [weekly, monthly, yearly]
+        amount:
+          $ref: "#/components/schemas/Money"
+        memo:
+          type: string
+        account_public_id:
+          type: string
+        category_public_id:
+          type: [string, "null"]
+        category_name:
+          type: [string, "null"]
+    Calendar:
+      type: object
+      additionalProperties: false
+      required: [from, to, reminders, schedules]
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        reminders:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarReminder"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarSchedule"
     Health:
       type: object
       additionalProperties: false

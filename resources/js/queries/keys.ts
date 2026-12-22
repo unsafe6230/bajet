@@ -29,6 +29,8 @@ export const keys = {
   attachments: (budgetId: string, page = 1) => ["attachments", budgetId, page] as const,
   backup: ["backup"] as const,
   undo: (budgetId: string) => ["undo", budgetId] as const,
+  reminders: (budgetId: string) => ["reminders", budgetId] as const,
+  calendar: (budgetId: string, from: string, to: string) => ["calendar", budgetId, from, to] as const,
 };
 
 /** Assign, move, snooze, and target edits all change the month view. */

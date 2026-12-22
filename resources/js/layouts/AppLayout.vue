@@ -100,6 +100,12 @@ const navItems = computed(() => [
     to: `${budgetBase.value}/transactions`,
     active: route.name === "transactions",
   },
+  {
+    label: t("nav.calendar"),
+    icon: icons.calendar,
+    to: `${budgetBase.value}/calendar`,
+    active: route.name === "calendar",
+  },
   { label: t("nav.reflect"), icon: icons.reflect, to: `${budgetBase.value}/reflect`, active: route.name === "reflect" },
   {
     label: t("nav.import"),
@@ -121,6 +127,12 @@ const mobileNavItems = computed(() => [
     icon: icons.transactions,
     to: `${budgetBase.value}/transactions`,
     active: route.name === "transactions",
+  },
+  {
+    label: t("nav.calendar"),
+    icon: icons.calendar,
+    to: `${budgetBase.value}/calendar`,
+    active: route.name === "calendar",
   },
   { label: t("nav.reflect"), icon: icons.reflect, to: `${budgetBase.value}/reflect`, active: route.name === "reflect" },
   {
@@ -176,6 +188,11 @@ const paletteGroups = computed(() => [
         label: t("nav.transactions"),
         icon: icons.transactions,
         onSelect: () => void router.push(`${budgetBase.value}/transactions`),
+      },
+      {
+        label: t("nav.calendar"),
+        icon: icons.calendar,
+        onSelect: () => void router.push(`${budgetBase.value}/calendar`),
       },
       { label: t("nav.reflect"), icon: icons.reflect, onSelect: () => void router.push(`${budgetBase.value}/reflect`) },
       { label: t("nav.homeMenu"), icon: icons.home, onSelect: () => void router.push("/") },
@@ -455,7 +472,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
     <nav
       class="border-default bg-default fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
       :aria-label="t('nav.mobile')">
-      <div class="grid grid-cols-6">
+      <div class="grid grid-cols-7">
         <UButton
           v-for="item in mobileNavItems"
           :key="item.to"

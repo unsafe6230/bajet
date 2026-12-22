@@ -15,6 +15,7 @@ import (
 	"bajet/internal/features/imports"
 	"bajet/internal/features/passkeys"
 	"bajet/internal/features/payees"
+	"bajet/internal/features/reminders"
 	"bajet/internal/features/schedules"
 	"bajet/internal/features/setup"
 	"bajet/internal/features/transactions"
@@ -44,6 +45,7 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	transactionService := transactions.NewService(transactions.NewSQLRepository(a.db), a.now)
 	undoService := undo.NewService(undo.NewSQLRepository(a.db), a.now)
 	scheduleService := schedules.NewService(schedules.NewSQLRepository(a.db), a.now)
+	reminderService := reminders.NewService(reminders.NewSQLRepository(a.db), a.now)
 	importService := imports.NewService(
 		imports.NewSQLRepository(a.db),
 		a.db,
@@ -99,6 +101,7 @@ func (a *application) buildFeatures(dependencies Dependencies) {
 	a.undoSvc = undoService
 	a.undo = undo.NewHandler(undoService, a.log)
 	a.schedules = schedules.NewHandler(scheduleService, a.log)
+	a.reminders = reminders.NewHandler(reminderService, a.log)
 	a.imports = imports.NewHandler(importService, a.log)
 	a.importRunner = importService
 	if dependencies.Devices != nil {

@@ -117,6 +117,32 @@ func (a *application) register(app *fiber.App) {
 		a.trackUndo("budget.unsnooze"),
 		a.budget.Unsnooze,
 	)
+	api.Get("/budgets/:id/reminders", a.budgetScope, a.reminders.List)
+	api.Get("/budgets/:id/calendar", a.budgetScope, a.reminders.Calendar)
+	api.Post(
+		"/budgets/:id/reminders",
+		a.budgetScope,
+		a.trackUndo("reminder.create"),
+		a.reminders.Create,
+	)
+	api.Patch(
+		"/budgets/:id/reminders/:reminderID",
+		a.budgetScope,
+		a.trackUndo("reminder.update"),
+		a.reminders.Update,
+	)
+	api.Delete(
+		"/budgets/:id/reminders/:reminderID",
+		a.budgetScope,
+		a.trackUndo("reminder.delete"),
+		a.reminders.Delete,
+	)
+	api.Post(
+		"/budgets/:id/reminders/:reminderID/complete",
+		a.budgetScope,
+		a.trackUndo("reminder.complete"),
+		a.reminders.Complete,
+	)
 	api.Get("/budgets/:id/targets", a.budgetScope, a.budget.ListTargets)
 	api.Put(
 		"/budgets/:id/targets/:categoryID",

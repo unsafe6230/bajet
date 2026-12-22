@@ -42,6 +42,7 @@ const registry = {
   preferences: "i-material-symbols:tune-rounded",
   previous: "i-material-symbols:chevron-left-rounded",
   reconcile: "i-material-symbols:rule-rounded",
+  reminder: "i-material-symbols:notifications-active-rounded",
   redo: "i-material-symbols:redo-rounded",
   reflect: "i-material-symbols:analytics-rounded",
   refresh: "i-material-symbols:refresh-rounded",
