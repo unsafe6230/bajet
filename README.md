@@ -19,12 +19,14 @@ tahu ke mana uang pergi tanpa spreadsheet yang rapuh atau langganan bulanan.
   direview, duplikat ditandai, lalu commit idempoten. PDF asli tersimpan.
 - **Pencatatan harian cepat.** Pengeluaran, pemasukan, transfer, split, jadwal,
   dan rekonsiliasi saldo; angka rata kanan dan edit langsung di tabel.
-- **Web, desktop, Android.** Satu server dan satu data. Desktop Tauri 2 dan
-  aplikasi Android memasang perangkat lewat kode enam digit.
+- **Web PWA, desktop, Android.** Web bisa dipasang sebagai PWA (service worker
+  + manifest) dengan URL hash `#/...`, punya cache aset offline, dan memperbarui
+  versi hanya saat pengguna menekan Muat ulang. Desktop Tauri 2 dan aplikasi
+  Android memasang perangkat lewat kode enam digit.
 - **Backup satu berkas.** Snapshot SQLite + lampiran + manifest sha256; restore
   memverifikasi isi sebelum mengganti data.
 - **Self-hosted.** Tanpa layanan pihak ketiga, tanpa telemetri keluar, satu
-  image Docker.
+  executable tunggal dengan web tertanam (atau satu image Docker).
 
 ## Tangkapan layar
 
@@ -66,6 +68,15 @@ Build lokal:
 ```sh
 docker build -t ghcr.io/unsafe6230/bajet:1.0.1 .
 just build && ./build/bajet version
+```
+
+`just build` membangun SPA ke `internal/web/public` lalu meng-embed-nya ke
+`build/bajet`; executable itu bisa disalin ke mana saja dan dijalankan tanpa
+folder `public/` (seperti PocketBase):
+
+```sh
+./build/bajet --data-dir ./data
+# buka http://localhost:8080
 ```
 
 Panduan lengkap: [`docs/DEPLOY.md`](docs/DEPLOY.md).

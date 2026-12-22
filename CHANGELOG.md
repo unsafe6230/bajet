@@ -5,6 +5,23 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ## [Unreleased]
 
+### Ditambahkan
+
+- PWA installable dengan `vite-plugin-pwa`: manifest Bajet + ikon 192/512/
+  maskable, service worker precache aset/font, cache offline app shell, dan
+  `NetworkOnly` untuk API. Update memakai strategi prompt seperti Puspita:
+  pengguna mendapat kartu "Versi baru tersedia" dan aset baru baru aktif setelah
+  menekan `Muat ulang` (tidak otomatis update).
+- Vue Router memakai hash history (`#/...`) untuk web, executable tertanam,
+  desktop, dan host statis.
+
+### Diubah
+
+- SPA hasil build kini di-embed ke binary Go (`internal/web/public` via
+  `//go:embed`), sehingga `go build ./cmd/bajet` menghasilkan satu executable
+  yang menyajikan UI dan API tanpa folder `public/` eksternal; image Docker
+  runtime tidak lagi menyalin aset terpisah.
+
 ### Diperbaiki
 
 - Checkout undo tree ke cabang dengan LCA non-null kini hanya menerapkan patch

@@ -3,7 +3,6 @@
 .github
 node_modules
 build
-public
 data
 storage
 tmp

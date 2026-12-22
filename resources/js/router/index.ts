@@ -1,4 +1,4 @@
-import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw } from "vue-router";
+import { createRouter, createWebHashHistory, type RouteRecordRaw } from "vue-router";
 
 import { activeBudgetId } from "@/lib/activeBudget";
 import { setupStatusSchema } from "@/lib/contracts/auth";
@@ -56,9 +56,9 @@ export const routes: RouteRecordRaw[] = [
   { path: "/:pathMatch(.*)*", redirect: "/404" },
 ];
 
-// One place decides the history mode: the desktop shell loads the SPA from a
-// custom protocol where path history cannot resolve, web keeps clean URLs.
-export const router = createRouter({ history: isDesktop() ? createWebHashHistory() : createWebHistory(), routes });
+// Hash history works identically on web, embedded binary, custom protocol, and
+// static file hosts: every client route lives after #/ and needs no fallback.
+export const router = createRouter({ history: createWebHashHistory("/"), routes });
 
 async function setupRequired(): Promise<boolean> {
   try {

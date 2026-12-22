@@ -4,7 +4,7 @@
   "version": "1.0.1",
   "identifier": "id.prodak.bajet",
   "build": {
-    "frontendDist": "../../public",
+    "frontendDist": "../../internal/web/public",
     "devUrl": "http://localhost:5173",
     "beforeDevCommand": "bun run --cwd ../.. dev",
     "beforeBuildCommand": ""

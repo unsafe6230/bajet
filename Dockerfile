@@ -22,7 +22,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-COPY --from=frontend /src/public ./public
+COPY --from=frontend /src/internal/web/public ./internal/web/public
 
 # The native PDF reader links pdf_oxide's Rust static library. The installer
 # downloads it for this platform and writes the absolute paths into a file the
@@ -60,7 +60,6 @@ LABEL org.opencontainers.image.title="Bajet" \
 WORKDIR /app
 
 COPY --from=builder --chown=nonroot:nonroot /out/bajet ./bajet
-COPY --from=builder --chown=nonroot:nonroot /src/public ./public
 # distroless/base ships glibc but not libgcc_s, which cgo and the Rust PDF
 # engine need for unwinding; cc-debian13 would add libstdc++ we never use.
 COPY --from=builder --chown=nonroot:nonroot /out/libgcc_s.so.1 /usr/lib/x86_64-linux-gnu/libgcc_s.so.1

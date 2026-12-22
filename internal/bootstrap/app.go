@@ -99,7 +99,6 @@ type application struct {
 	backupSvc *backup.Service
 	now       func() time.Time
 	readiness ReadinessChecks
-	publicDir string
 
 	users        *users.Handler
 	auth         *auth.Handler
@@ -155,7 +154,6 @@ func NewApp(dependencies Dependencies) *fiber.App {
 		backupSvc: dependencies.Backup,
 		now:       now,
 		readiness: dependencies.Readiness,
-		publicDir: "public",
 	}
 	app.buildFeatures(dependencies)
 	fiberApp := fiber.New(fiber.Config{

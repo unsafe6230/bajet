@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P26 (uji akurasi undo tree + perbaikan checkout/prune)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P28 (PWA installable + hash router)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,57 @@ Tanggal: 2026-12-22. Fase terakhir: **P26 (uji akurasi undo tree + perbaikan che
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P28 — PWA installable dan hash router (2026-12-22)
+
+### Selesai
+
+- Vue Router kini selalu memakai `createWebHashHistory("/")`: semua rute klien
+  berada setelah `#/` (mis. `/#/login`, `/#/<budgetId>/budget/2026-12`) di web,
+  executable tertanam, desktop, dan host statis; server tidak butuh fallback
+  path khusus untuk navigasi klien.
+- `vite-plugin-pwa@2.0.0` ditambahkan dengan manifest `Bajet` (`standalone`,
+  ikon 192/512/maskable 512 di `resources/public/icons/`, theme sky, start URL
+  `/`), precache Workbox untuk seluruh aset build + font, `cleanupOutdatedCaches`,
+  dan `NetworkOnly` untuk `/api/`, `/health`, `/ready`. `index.html` mendapat
+  meta PWA/iOS dan link manifest yang disuntik plugin.
+- Strategi update mengikuti Puspita: `registerType` default **prompt**, bukan
+  auto-update; komponen `PwaReloadPrompt.vue` memakai `useRegisterSW` dan
+  menampilkan kartu "Versi baru tersedia" dengan tombol `Muat ulang`/`Tutup`
+  (serta pesan siap offline), dan mengecek update tiap jam lewat satu
+  registrasi SW. Aset lama tetap dipakai sampai pengguna memilih memuat ulang.
+- Tes `TestEmbeddedSPAServesIndexAndHashedAssets` diperluas: manifest tersaji
+  `application/manifest+json` berisi ikon, dan `index.html` memuat link
+  manifest. Verifikasi Playwright pada binary hasil embed: `/` redirect ke
+  `#/setup` (hash router), manifest 200, service worker aktif di `/sw.js`,
+  cache `workbox-precache-v2` terisi, 0 error konsol.
+- Build ulang aset menghasilkan `internal/web/public/sw.js`,
+  `workbox-*.js`, `manifest.webmanifest`, dan ikon PWA yang ikut ter-embed ke
+  executable.
+
+## P27 — SPA di-embed ke executable tunggal (2026-12-22)
+
+### Selesai
+
+- Build Vite dipindah ke `internal/web/public/` dan di-commit bersama repo;
+  package `internal/web` memakai `//go:embed all:public` sehingga
+  `go build ./cmd/bajet` menghasilkan satu executable yang sudah berisi SPA
+  tanpa folder `public/` eksternal.
+- `internal/bootstrap/static.go` menyajikan aset dari `embed.FS`: fallback
+  `index.html` untuk rute klien, `Cache-Control` immutable untuk `assets/*`,
+  `no-cache` untuk `index.html`, `404` untuk aset/API yang hilang, dan dukungan
+  `HEAD`. Field `publicDir` dihapus.
+- `Dockerfile` tidak lagi menyalin `public/` ke stage runtime; stage frontend
+  tetap membangun aset terbaru lalu menimpa `internal/web/public/` sebelum Go
+  build. `vite.config.ts`, `desktop/src-tauri/tauri.conf.json`, `.dockerignore`,
+  README, dan dokumen build diperbarui.
+- Tes `TestEmbeddedSPAServesIndexAndHashedAssets` memverifikasi `/` menyajikan
+  `index.html`, aset JS ter-hash tersaji dengan MIME `javascript` dan cache
+  immutable, rute klien fallback ke index, aset hilang 404, dan API tak dikenal
+  tetap 404 JSON.
+- Bukti standalone: binary `/tmp/bajet-single` dijalankan dari direktori `/tmp`
+  tanpa `public/`; `GET /` 200 berisi `<div id="app">`, aset `/assets/index-*.js`
+  200 `text/javascript`, rute `/budget/2026-12` 200, `/api/v1/setup` 200.
 
 ## P26 — uji akurasi undo tree bercabang dan batas 500 node (2026-12-22)
 

@@ -675,6 +675,11 @@ const messages = {
   "admin.siteVersion": "Versi",
   "admin.siteDatabase": "Basis data",
   "admin.siteLinksTitle": "Tautan pemeliharaan",
+  "pwa.offlineReady": "Aplikasi siap dipakai offline.",
+  "pwa.updateAvailable": "Versi baru tersedia. Muat ulang untuk memperbarui.",
+  "pwa.reload": "Muat ulang",
+  "pwa.updating": "Memperbarui…",
+  "pwa.close": "Tutup",
 } as const;
 
 export type MessageKey = keyof typeof messages;

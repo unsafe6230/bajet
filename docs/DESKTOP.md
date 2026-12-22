@@ -1,7 +1,7 @@
 # Desktop — Tauri 2
 
 Desktop adalah shell tipis untuk SPA yang sama dengan web. Tidak ada layar atau
-komponen UI khusus desktop; `public/` hasil `vite build` dimuat apa adanya oleh
+komponen UI khusus desktop; `internal/web/public/` hasil `vite build` dimuat apa adanya oleh
 WebView. Semua data tetap lewat `/api/v1` milik server yang sama.
 
 ```
@@ -26,8 +26,8 @@ lain yang diisi di layar pairing).
 ## Build
 
 ```sh
-just build          # SPA ke public/ + binary Go
-just desktop-build  # SPA ke public/ lalu tauri build (AppImage + deb di Linux)
+just build          # SPA ke internal/web/public/ + binary Go (SPA ter-embed)
+just desktop-build  # SPA ke internal/web/public/ lalu tauri build (AppImage + deb di Linux)
 just desktop-check  # cargo fmt --check + clippy -D warnings + cargo test
 ```
 
@@ -107,5 +107,6 @@ artefak rilis.
 - **Deep link registration** di Linux dipasang oleh paket `.deb`/AppImage saat
   instalasi; menjalankan binary mentah dari `target/release` tidak mendaftarkan
   skema, tetapi URL tetap diterima sebagai argumen dan diteruskan single-instance.
-- **Build SPA masuk `public/`**, yang tetap gitignored; artefak biner tidak
-  pernah di-commit.
+- **Build SPA masuk `internal/web/public/`** dan di-embed ke binary Go; folder
+  itu di-commit agar `go build ./cmd/bajet` menghasilkan executable lengkap
+  tanpa langkah Node. Artefak biner tetap tidak di-commit.
