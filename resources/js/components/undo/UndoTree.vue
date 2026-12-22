@@ -190,11 +190,13 @@ function branchAria(row: UndoTreeRow): string {
           <li v-for="row in rows" :key="row.key">
             <div class="flex items-start" :style="rowStyle(row)">
               <template v-if="row.kind === 'chip'">
-                <div class="mr-2 flex w-4 shrink-0 justify-center self-stretch">
-                  <UIcon
-                    :name="row.expanded ? icons.chevronDown : icons.next"
-                    class="text-muted mt-1 size-4 shrink-0"
-                    aria-hidden="true" />
+                <div class="mr-2 flex w-5 shrink-0 justify-center self-stretch">
+                  <span class="bg-elevated mt-1 flex size-5 shrink-0 items-center justify-center rounded-full">
+                    <UIcon
+                      :name="row.expanded ? icons.chevronDown : icons.next"
+                      class="text-muted size-3.5 shrink-0"
+                      aria-hidden="true" />
+                  </span>
                 </div>
                 <UButton
                   color="neutral"
@@ -214,10 +216,10 @@ function branchAria(row: UndoTreeRow): string {
               </template>
 
               <template v-else>
-                <div class="mr-2 flex w-4 shrink-0 justify-center self-stretch">
+                <div class="mr-2 flex w-5 shrink-0 justify-center self-stretch">
                   <span
                     :ref="(el) => setDotRef(row.key, el)"
-                    class="mt-2.5 size-2 shrink-0 rounded-full"
+                    class="mt-2.5 size-2.5 shrink-0 rounded-full"
                     :class="row.depth > 0 ? 'bg-primary/60' : 'bg-primary'"
                     aria-hidden="true" />
                 </div>
