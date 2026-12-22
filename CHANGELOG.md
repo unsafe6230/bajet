@@ -14,6 +14,16 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Ditambahkan
 
+- Drag-and-drop urutan kelompok dan pos di halaman anggaran (desktop dan kartu
+  mobile) dengan handle drag, indikator drop, optimistic update, dan fallback
+  menu naik/turun. Grup pembayaran kartu yang dibuat otomatis ditandai
+  `is_locked`, tidak bisa dipindah/dihapus/diisi pos baru, dan slotnya tetap
+  dipertahankan saat kelompok lain diurutkan.
+- API urutan baru `PUT /api/v1/budgets/{id}/category-groups/order` dan
+  `PUT /api/v1/budgets/{id}/categories/order` (atomik, satu langkah undo,
+  menolak perubahan pada grup terkunci dengan `409 locked`); response kelompok
+  dan month view kini memuat `is_locked`.
+
 - PWA installable dengan `vite-plugin-pwa`: manifest Bajet + ikon 192/512/
   maskable, service worker precache aset/font, cache offline app shell, dan
   `NetworkOnly` untuk API. Update memakai strategi prompt seperti Puspita:

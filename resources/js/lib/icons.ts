@@ -21,6 +21,7 @@ const registry = {
   delete: "i-material-symbols:delete-outline-rounded",
   device: "i-material-symbols:devices-rounded",
   down: "i-material-symbols:arrow-downward-rounded",
+  drag: "i-material-symbols:drag-indicator",
   edit: "i-material-symbols:edit-outline-rounded",
   empty: "i-material-symbols:inbox-outline-rounded",
   error: "i-material-symbols:error-outline-rounded",

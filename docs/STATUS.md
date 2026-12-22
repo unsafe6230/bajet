@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P29 (router Go disederhanakan untuk hash router)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P30 (drag-and-drop urutan kelompok/pos, grup pembayaran kartu terkunci)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,33 @@ Tanggal: 2026-12-22. Fase terakhir: **P29 (router Go disederhanakan untuk hash r
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P30 — drag-and-drop urutan kelompok/pos dengan grup kredit terkunci (2026-12-22)
+
+### Selesai
+
+- Kelompok dan pos di tabel anggaran kini bisa diurutkan dengan drag-and-drop
+  (pointer events, handle `drag-indicator`), termasuk di daftar kartu mobile;
+  menu naik/turun tetap tersedia sebagai fallback aksesibilitas.
+- Grup pembayaran kartu (`Pembayaran Kartu`, dideteksi dari
+  `accounts.payment_category_id`) ditandai `is_locked` di response kelompok dan
+  month view. Grup ini tidak punya handle drag, tidak bisa dijadikan target
+  drop, dan slot absolutnya dipertahankan saat grup lain diurutkan — tidak
+  dipaksa ke bawah, sesuai perilaku YNAB.
+- API baru `PUT /api/v1/budgets/{id}/category-groups/order` dan
+  `PUT /api/v1/budgets/{id}/categories/order` menerima daftar ID lengkap,
+  memvalidasi permutasi + batas 500, menolak perubahan urutan grup/pos terkunci
+  dengan `409 locked`, dan mencatat satu node undo (`group.reorder` /
+  `category.reorder`).
+- Backend menolak hapus/ubah urutan grup terkunci, menambah pos ke grup
+  terkunci, serta mengubah urutan atau memindahkan pos dari/ke grup terkunci.
+  Reorder berjalan dalam satu transaksi SQL; cache bulan/pos dioptimistic update
+  dengan rollback saat gagal.
+- Tes: service kategori (anchor terkunci, tolak reorder/delete/update terkunci),
+  month view (`is_locked`), bootstrap end-to-end (grup kredit dibuat otomatis,
+  reorder ditolak/diterima), dan util reorder frontend. Diverifikasi Playwright
+  pada binary hasil embed: handle drag muncul untuk kelompok/pos biasa, tidak ada
+  untuk `Pembayaran Kartu`, dan drag pos mengubah urutan lalu tersimpan.
 
 ## P29 — router Go disederhanakan untuk hash router (2026-12-22)
 

@@ -40,6 +40,7 @@ export const monthGroupSchema = z.object({
   name: z.string(),
   sort_order: z.number(),
   is_hidden: z.boolean(),
+  is_locked: z.boolean(),
   categories: z.array(monthCategorySchema),
 });
 

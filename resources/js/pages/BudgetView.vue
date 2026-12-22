@@ -8,6 +8,7 @@ import { z } from "zod";
 import AvailablePill from "@/components/budget/AvailablePill.vue";
 import CategoryPanel from "@/components/budget/CategoryPanel.vue";
 import InlineAmount from "@/components/budget/InlineAmount.vue";
+import ReorderHandle from "@/components/budget/ReorderHandle.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import UndoButtons from "@/components/undo/UndoButtons.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
@@ -19,6 +20,7 @@ import type { MonthCategory, MonthView } from "@/lib/contracts/budget";
 import { currentMonth, monthLabel, monthName, shiftMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
 import { formatMinor, formatMoney, minorFromWire, minorToWire, parseAmountInput } from "@/lib/money";
+import { reorderRelative, reorderWithAnchors } from "@/lib/reorder";
 import {
   fetchMonthView,
   useAssignmentMutation,
@@ -35,6 +37,8 @@ import {
   useCreateGroupMutation,
   useDeleteCategoryMutation,
   useDeleteGroupMutation,
+  useReorderCategoriesMutation,
+  useReorderGroupsMutation,
   useTransactionsQuery,
   useUpdateCategoryMutation,
   useUpdateGroupMutation,
@@ -53,6 +57,8 @@ interface BudgetRow {
   hidden: boolean;
   category: MonthCategory | null;
   pendingGroupId: string | null;
+  locked: boolean;
+  groupId: string;
   children: BudgetRow[];
 }
 
@@ -169,6 +175,8 @@ const rows = computed<BudgetRow[]>(() => {
         hidden: category.is_hidden,
         category,
         pendingGroupId: null,
+        locked: entry.group.is_locked,
+        groupId: entry.group.id,
         children: [],
       }));
       if (addingCategoryGroupId.value === entry.group.id) {
@@ -183,6 +191,8 @@ const rows = computed<BudgetRow[]>(() => {
           hidden: false,
           category: null,
           pendingGroupId: entry.group.id,
+          locked: false,
+          groupId: entry.group.id,
           children: [],
         });
       }
@@ -197,6 +207,8 @@ const rows = computed<BudgetRow[]>(() => {
         hidden: entry.group.is_hidden,
         category: null,
         pendingGroupId: null,
+        locked: entry.group.is_locked,
+        groupId: entry.group.id,
         children,
       };
     });
@@ -240,6 +252,169 @@ const removeGroup = useDeleteGroupMutation();
 const createCategory = useCreateCategoryMutation();
 const updateCategory = useUpdateCategoryMutation();
 const removeCategory = useDeleteCategoryMutation();
+const groupReorder = useReorderGroupsMutation();
+const categoryReorder = useReorderCategoriesMutation();
+
+interface DragState {
+  kind: "group" | "category";
+  id: string;
+  groupId: string;
+  overId: string | null;
+  after: boolean;
+  active: boolean;
+  startX: number;
+  startY: number;
+}
+
+const drag = ref<DragState | null>(null);
+const flatRows = computed<BudgetRow[]>(() =>
+  rows.value
+    .flatMap((group) => [group, ...(expanded.value[group.id] === false ? [] : group.children)])
+    .filter((row) => !row.pendingGroupId),
+);
+const rowsById = computed(() => new Map(flatRows.value.map((row) => [row.id, row])));
+
+function dragClass(row: BudgetRow): string {
+  const state = drag.value;
+  if (!state?.active) {
+    return "";
+  }
+  if (state.id === row.id) {
+    return "bajet-reorder-dragging";
+  }
+  if (state.overId === row.id) {
+    return state.after ? "bajet-reorder-after" : "bajet-reorder-before";
+  }
+  return "";
+}
+
+function locateRow(x: number, y: number): { row: BudgetRow; rect: DOMRect } | null {
+  const element = document.elementFromPoint(x, y) as HTMLElement | null;
+  if (!element) {
+    return null;
+  }
+  const tableRow = element.closest("tbody tr");
+  if (tableRow?.parentElement) {
+    const index = Array.from(tableRow.parentElement.children).indexOf(tableRow);
+    const row = flatRows.value[index];
+    if (row) {
+      return { row, rect: tableRow.getBoundingClientRect() };
+    }
+  }
+  const marker = element.closest<HTMLElement>("[data-reorder-id]");
+  if (!marker) {
+    return null;
+  }
+  const row = rowsById.value.get(marker.dataset.reorderId ?? "");
+  return row ? { row, rect: marker.getBoundingClientRect() } : null;
+}
+
+function validDropTarget(state: DragState, target: BudgetRow): boolean {
+  if (target.id === state.id || target.locked || target.pendingGroupId) {
+    return false;
+  }
+  return state.kind !== "category" || target.groupId === state.groupId;
+}
+
+function onDragMove(event: PointerEvent): void {
+  const state = drag.value;
+  if (!state) {
+    return;
+  }
+  if (!state.active) {
+    if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < 5) {
+      return;
+    }
+    state.active = true;
+    document.body.style.userSelect = "none";
+  }
+  event.preventDefault();
+  const target = locateRow(event.clientX, event.clientY);
+  if (!target || !validDropTarget(state, target.row)) {
+    state.overId = null;
+    return;
+  }
+  state.overId = target.row.id;
+  state.after = event.clientY > target.rect.top + target.rect.height / 2;
+}
+
+function finishDrag(): void {
+  window.removeEventListener("pointermove", onDragMove);
+  window.removeEventListener("pointerup", onDragEnd);
+  window.removeEventListener("pointercancel", cancelDrag);
+  document.body.style.userSelect = "";
+  drag.value = null;
+}
+
+function commitDrag(state: DragState): void {
+  const viewGroups = view.data.value?.groups ?? [];
+  if (state.kind === "group") {
+    const ids = viewGroups.map((group) => group.id);
+    const locked = new Set(viewGroups.filter((group) => group.is_locked).map((group) => group.id));
+    const next = reorderWithAnchors({
+      ids,
+      locked,
+      sourceId: state.id,
+      targetId: state.overId ?? "",
+      after: state.after,
+    });
+    if (next.join("|") !== ids.join("|")) {
+      groupReorder.mutate({ budgetId: budgetId.value, month: month.value, ids: next });
+    }
+    return;
+  }
+  const group = viewGroups.find((entry) => entry.id === state.groupId);
+  if (!group) {
+    return;
+  }
+  const currentIds = viewGroups.flatMap((entry) => entry.categories.map((category) => category.id));
+  const nextGroupIds = reorderRelative(
+    group.categories.map((category) => category.id),
+    state.id,
+    state.overId ?? "",
+    state.after,
+  );
+  const nextIds = viewGroups.flatMap((entry) =>
+    entry.id === state.groupId ? nextGroupIds : entry.categories.map((category) => category.id),
+  );
+  if (nextIds.join("|") !== currentIds.join("|")) {
+    categoryReorder.mutate({ budgetId: budgetId.value, month: month.value, ids: nextIds });
+  }
+}
+
+function onDragEnd(): void {
+  const state = drag.value;
+  if (!state) {
+    return;
+  }
+  if (state.active && state.overId && state.overId !== state.id) {
+    commitDrag(state);
+  }
+  finishDrag();
+}
+
+function cancelDrag(): void {
+  finishDrag();
+}
+
+function startDrag(event: PointerEvent, kind: DragState["kind"], row: BudgetRow): void {
+  if (drag.value || row.locked || row.pendingGroupId || filter.value !== "all") {
+    return;
+  }
+  drag.value = {
+    kind,
+    id: row.id,
+    groupId: row.groupId,
+    overId: null,
+    after: false,
+    active: false,
+    startX: event.clientX,
+    startY: event.clientY,
+  };
+  window.addEventListener("pointermove", onDragMove, { passive: false });
+  window.addEventListener("pointerup", onDragEnd);
+  window.addEventListener("pointercancel", cancelDrag);
+}
 
 function startGroupCreate(): void {
   newGroupName.value = "";
@@ -930,7 +1105,12 @@ function rowMenuFor(row: BudgetRow) {
   if (!row.category) {
     return [
       [
-        { label: t("budget.addCategory"), icon: icons.add, onSelect: () => startCategoryCreate(row.id) },
+        {
+          label: t("budget.addCategory"),
+          icon: icons.add,
+          disabled: row.locked,
+          onSelect: () => startCategoryCreate(row.id),
+        },
         { label: t("budget.editGroup"), icon: icons.edit, onSelect: () => openEditorFromMenu(row) },
       ],
       [
@@ -939,14 +1119,20 @@ function rowMenuFor(row: BudgetRow) {
           icon: row.hidden ? icons.show : icons.hide,
           onSelect: () => setHidden("group", row.id, !row.hidden),
         },
-        { label: t("settings.orderUp"), icon: icons.up, onSelect: () => moveGroup(row.id, -1) },
-        { label: t("settings.orderDown"), icon: icons.down, onSelect: () => moveGroup(row.id, 1) },
+        { label: t("settings.orderUp"), icon: icons.up, disabled: row.locked, onSelect: () => moveGroup(row.id, -1) },
+        {
+          label: t("settings.orderDown"),
+          icon: icons.down,
+          disabled: row.locked,
+          onSelect: () => moveGroup(row.id, 1),
+        },
       ],
       [
         {
           label: t("budget.deleteGroup"),
           icon: icons.delete,
           color: "error",
+          disabled: row.locked,
           onSelect: () => removeGroup.mutate({ budgetId: budgetId.value, groupId: row.id }),
         },
       ],
@@ -961,7 +1147,12 @@ function rowMenuFor(row: BudgetRow) {
     ],
     [
       { label: t("budget.editCategory"), icon: icons.edit, onSelect: () => openEditorFromMenu(row) },
-      { label: t("budget.addCategory"), icon: icons.add, onSelect: () => startCategoryCreate(contextGroupFor(row)) },
+      {
+        label: t("budget.addCategory"),
+        icon: icons.add,
+        disabled: row.locked,
+        onSelect: () => startCategoryCreate(contextGroupFor(row)),
+      },
       {
         label: row.hidden ? t("budget.unhide") : t("budget.hide"),
         icon: row.hidden ? icons.show : icons.hide,
@@ -969,12 +1160,18 @@ function rowMenuFor(row: BudgetRow) {
       },
     ],
     [
-      { label: t("settings.orderUp"), icon: icons.up, onSelect: () => moveCategory(row.id, -1) },
-      { label: t("settings.orderDown"), icon: icons.down, onSelect: () => moveCategory(row.id, 1) },
+      { label: t("settings.orderUp"), icon: icons.up, disabled: row.locked, onSelect: () => moveCategory(row.id, -1) },
+      {
+        label: t("settings.orderDown"),
+        icon: icons.down,
+        disabled: row.locked,
+        onSelect: () => moveCategory(row.id, 1),
+      },
       {
         label: t("budget.deleteCategory"),
         icon: icons.delete,
         color: "error",
+        disabled: row.locked,
         onSelect: () => removeCategory.mutate({ budgetId: budgetId.value, categoryId: row.id }),
       },
     ],
@@ -1048,6 +1245,10 @@ function rowClass(row: { original: BudgetRow }): string {
   }
   if (row.original.category?.id === selectedId.value) {
     classes.push("bajet-budget-row-selected");
+  }
+  const dragState = dragClass(row.original);
+  if (dragState !== "") {
+    classes.push(dragState);
   }
   return classes.join(" ");
 }
@@ -1205,6 +1406,11 @@ function selectChild(row: BudgetRow): void {
                 @click="cancelCategoryCreate" />
             </div>
             <div v-else-if="!row.original.category" class="flex items-center gap-2">
+              <ReorderHandle
+                :label="row.original.name"
+                :locked="row.original.locked"
+                :disabled="filter !== 'all'"
+                @start="(event: PointerEvent) => startDrag(event, 'group', row.original)" />
               <UButton
                 v-if="row.original.children.length > 0"
                 :icon="icons.next"
@@ -1222,6 +1428,7 @@ function selectChild(row: BudgetRow): void {
                 size="sm"
                 :label="t('budget.hidden')" />
               <UButton
+                v-if="!row.original.locked"
                 :icon="icons.add"
                 color="neutral"
                 variant="ghost"
@@ -1231,6 +1438,11 @@ function selectChild(row: BudgetRow): void {
             </div>
             <div v-else class="flex min-w-0 flex-col gap-1 md:pl-5">
               <div class="flex flex-wrap items-center gap-2">
+                <ReorderHandle
+                  :label="row.original.name"
+                  :locked="row.original.locked"
+                  :disabled="filter !== 'all'"
+                  @start="(event: PointerEvent) => startDrag(event, 'category', row.original)" />
                 <span class="text-highlighted text-sm font-medium">{{ row.original.name }}</span>
                 <UBadge
                   v-if="row.original.hidden"
@@ -1316,14 +1528,21 @@ function selectChild(row: BudgetRow): void {
         <UCard
           v-for="group in rows"
           :key="group.id"
-          :class="group.hidden ? 'opacity-60' : ''"
+          :data-reorder-id="group.id"
+          :class="[group.hidden ? 'opacity-60' : '', dragClass(group)]"
           :ui="{ body: 'p-0 sm:p-0' }">
           <template #header>
             <div class="flex items-center justify-between gap-2">
               <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <ReorderHandle
+                  :label="group.name"
+                  :locked="group.locked"
+                  :disabled="filter !== 'all'"
+                  @start="(event: PointerEvent) => startDrag(event, 'group', group)" />
                 <h2 class="text-highlighted text-sm font-semibold">{{ group.name }}</h2>
                 <UBadge v-if="group.hidden" color="neutral" variant="subtle" size="sm" :label="t('budget.hidden')" />
                 <UButton
+                  v-if="!group.locked"
                   :icon="icons.add"
                   color="neutral"
                   variant="ghost"
@@ -1343,7 +1562,8 @@ function selectChild(row: BudgetRow): void {
             <li
               v-for="row in group.children.filter((child) => !child.pendingGroupId)"
               :key="row.id"
-              :class="row.hidden ? 'opacity-60' : ''">
+              :data-reorder-id="row.id"
+              :class="[row.hidden ? 'opacity-60' : '', dragClass(row)]">
               <SwipeRow
                 :leading-label="t('budget.detail')"
                 :leading-icon="icons.target"
@@ -1357,6 +1577,11 @@ function selectChild(row: BudgetRow): void {
                 <div class="flex items-start justify-between gap-3 px-3 py-3">
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
+                      <ReorderHandle
+                        :label="row.name"
+                        :locked="row.locked"
+                        :disabled="filter !== 'all'"
+                        @start="(event: PointerEvent) => startDrag(event, 'category', row)" />
                       <UButton
                         color="neutral"
                         variant="ghost"

@@ -42,6 +42,7 @@ export const categoryGroupSchema = z.object({
   name: z.string(),
   sort_order: z.number(),
   is_hidden: z.boolean(),
+  is_locked: z.boolean(),
 });
 
 export const categorySchema = z.object({
@@ -102,6 +103,7 @@ export const reconciliationSchema = z.object({
 export type Account = z.infer<typeof accountSchema>;
 export type Category = z.infer<typeof categorySchema>;
 export type CategoryGroup = z.infer<typeof categoryGroupSchema>;
+export type CategoryList = z.infer<typeof categoryListSchema>;
 export type Payee = z.infer<typeof payeeSchema>;
 export type Transaction = z.infer<typeof transactionSchema>;
 export type TransactionList = z.infer<typeof transactionListSchema>;

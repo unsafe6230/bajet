@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { z } from "zod";
 
+import type { MonthView } from "@/lib/contracts/budget";
 import {
   accountListSchema,
   categoryListSchema,
   payeeListSchema,
   reconciliationSchema,
   transactionListSchema,
+  type CategoryList,
   type Transaction,
 } from "@/lib/contracts/ledger";
 import {
@@ -226,6 +228,146 @@ export function useReconcileMutation() {
     onSuccess: (_data, variables) => {
       void client.invalidateQueries({ queryKey: keys.accounts(variables.budgetId) });
       void client.invalidateQueries({ queryKey: ["transactions", variables.budgetId] });
+    },
+  });
+}
+
+export interface ReorderVariables {
+  budgetId: string;
+  month: string;
+  ids: string[];
+}
+
+function reorderGroups(groups: CategoryList["groups"], ids: string[]): CategoryList["groups"] {
+  const byId = new Map(groups.map((group) => [group.public_id, group]));
+  return ids.flatMap((id, index) => {
+    const group = byId.get(id);
+    return group ? [{ ...group, sort_order: index }] : [];
+  });
+}
+
+function reorderMonthGroups(groups: MonthView["groups"], ids: string[]): MonthView["groups"] {
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  return ids.flatMap((id, index) => {
+    const group = byId.get(id);
+    return group ? [{ ...group, sort_order: index }] : [];
+  });
+}
+
+function reorderCategoriesInGroups(groups: MonthView["groups"], ids: string[]): MonthView["groups"] {
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  return groups.map((group) => ({
+    ...group,
+    categories: [...group.categories].sort(
+      (left, right) => (rank.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.id) ?? Number.MAX_SAFE_INTEGER),
+    ),
+  }));
+}
+
+function reorderCategoryList(list: CategoryList, ids: string[]): CategoryList {
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  const nextOrder = new Map<string, number>();
+  const items = [...list.items]
+    .sort(
+      (left, right) =>
+        (rank.get(left.public_id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.public_id) ?? Number.MAX_SAFE_INTEGER),
+    )
+    .map((item) => {
+      const order = nextOrder.get(item.group_public_id) ?? 0;
+      nextOrder.set(item.group_public_id, order + 1);
+      return { ...item, sort_order: order };
+    });
+  return { ...list, items };
+}
+
+export function useReorderGroupsMutation() {
+  const client = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (variables: ReorderVariables) =>
+      requestJson(`/api/v1/budgets/${variables.budgetId}/category-groups/order`, categoryListSchema, {
+        method: "PUT",
+        body: { ids: variables.ids },
+      }),
+    onMutate: async (variables) => {
+      await client.cancelQueries({ queryKey: keys.categories(variables.budgetId) });
+      const previousCategories = client.getQueryData<CategoryList>(keys.categories(variables.budgetId));
+      const previousMonth = client.getQueryData<MonthView>(keys.month(variables.budgetId, variables.month));
+      if (previousCategories) {
+        client.setQueryData(keys.categories(variables.budgetId), {
+          ...previousCategories,
+          groups: reorderGroups(previousCategories.groups, variables.ids),
+        });
+      }
+      if (previousMonth) {
+        client.setQueryData(keys.month(variables.budgetId, variables.month), {
+          ...previousMonth,
+          groups: reorderMonthGroups(previousMonth.groups, variables.ids),
+        });
+      }
+      return { previousCategories, previousMonth };
+    },
+    onError: (cause, variables, context) => {
+      if (context?.previousCategories) {
+        client.setQueryData(keys.categories(variables.budgetId), context.previousCategories);
+      }
+      if (context?.previousMonth) {
+        client.setQueryData(keys.month(variables.budgetId, variables.month), context.previousMonth);
+      }
+      toast.add({ title: errorMessage(cause), color: "error", duration: 5000 });
+    },
+    onSuccess: (data, variables) => {
+      client.setQueryData(keys.categories(variables.budgetId), data);
+    },
+    onSettled: (_data, _error, variables) => {
+      void client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) });
+      void client.invalidateQueries({ queryKey: ["budget", variables.budgetId] });
+    },
+  });
+}
+
+export function useReorderCategoriesMutation() {
+  const client = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (variables: ReorderVariables) =>
+      requestJson(`/api/v1/budgets/${variables.budgetId}/categories/order`, categoryListSchema, {
+        method: "PUT",
+        body: { ids: variables.ids },
+      }),
+    onMutate: async (variables) => {
+      await client.cancelQueries({ queryKey: keys.categories(variables.budgetId) });
+      const previousCategories = client.getQueryData<CategoryList>(keys.categories(variables.budgetId));
+      const previousMonth = client.getQueryData<MonthView>(keys.month(variables.budgetId, variables.month));
+      if (previousCategories) {
+        client.setQueryData(
+          keys.categories(variables.budgetId),
+          reorderCategoryList(previousCategories, variables.ids),
+        );
+      }
+      if (previousMonth) {
+        client.setQueryData(keys.month(variables.budgetId, variables.month), {
+          ...previousMonth,
+          groups: reorderCategoriesInGroups(previousMonth.groups, variables.ids),
+        });
+      }
+      return { previousCategories, previousMonth };
+    },
+    onError: (cause, variables, context) => {
+      if (context?.previousCategories) {
+        client.setQueryData(keys.categories(variables.budgetId), context.previousCategories);
+      }
+      if (context?.previousMonth) {
+        client.setQueryData(keys.month(variables.budgetId, variables.month), context.previousMonth);
+      }
+      toast.add({ title: errorMessage(cause), color: "error", duration: 5000 });
+    },
+    onSuccess: (data, variables) => {
+      client.setQueryData(keys.categories(variables.budgetId), data);
+    },
+    onSettled: (_data, _error, variables) => {
+      void client.invalidateQueries({ queryKey: keys.categories(variables.budgetId) });
+      void client.invalidateQueries({ queryKey: ["budget", variables.budgetId] });
     },
   });
 }

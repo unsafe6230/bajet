@@ -357,3 +357,160 @@ func (m monthReply) available(categoryPublicID string) string {
 	}
 	return ""
 }
+
+func createGroupWithOrder(t *testing.T, owner *client, base, name string, order int) string {
+	t.Helper()
+	var created struct {
+		PublicID string `json:"public_id"`
+	}
+	reply := owner.post(t, base+"/category-groups", map[string]any{
+		"name": name, "sort_order": order,
+	})
+	if reply.status != http.StatusCreated {
+		t.Fatalf("create group %s: %d %s", name, reply.status, reply.body)
+	}
+	reply.decode(t, &created)
+	return created.PublicID
+}
+
+func TestCategoryReorderLocksPaymentGroup(t *testing.T) {
+	h := newHarness(t)
+	owner := h.seeded(t)
+	var budgets struct {
+		Items []struct {
+			PublicID string `json:"public_id"`
+		} `json:"items"`
+	}
+	owner.get(t, "/api/v1/budgets").decode(t, &budgets)
+	base := "/api/v1/budgets/" + budgets.Items[0].PublicID
+
+	createAccount(t, owner, base, "Kartu", "credit_card", "0.00")
+	first := createGroupWithOrder(t, owner, base, "Satu", 10)
+	second := createGroupWithOrder(t, owner, base, "Dua", 20)
+
+	type groupItem struct {
+		PublicID string `json:"public_id"`
+		Name     string `json:"name"`
+		Locked   bool   `json:"is_locked"`
+	}
+	var groups struct {
+		Items []groupItem `json:"items"`
+	}
+	owner.get(t, base+"/category-groups").decode(t, &groups)
+	ids := make([]string, 0, len(groups.Items))
+	lockedIndex := -1
+	lockedID := ""
+	for index, item := range groups.Items {
+		ids = append(ids, item.PublicID)
+		if item.Locked {
+			lockedIndex = index
+			lockedID = item.PublicID
+		}
+	}
+	if lockedIndex < 0 {
+		t.Fatalf("no locked payment group in %+v", groups.Items)
+	}
+	moved := append([]string(nil), ids...)
+	target := 0
+	if lockedIndex == 0 {
+		target = 1
+	}
+	moved[target], moved[lockedIndex] = moved[lockedIndex], moved[target]
+	bad := owner.do(
+		t,
+		http.MethodPut,
+		base+"/category-groups/order",
+		map[string]any{"ids": moved},
+		nil,
+	)
+	if bad.status != http.StatusConflict {
+		t.Fatalf("move locked group: %d %s", bad.status, bad.body)
+	}
+
+	valid := append([]string(nil), ids...)
+	swapA, swapB := -1, -1
+	for index, id := range ids {
+		if id == lockedID {
+			continue
+		}
+		if swapA < 0 {
+			swapA = index
+		} else if swapB < 0 {
+			swapB = index
+		}
+	}
+	if swapA >= 0 && swapB >= 0 {
+		valid[swapA], valid[swapB] = valid[swapB], valid[swapA]
+	}
+	ok := owner.do(
+		t,
+		http.MethodPut,
+		base+"/category-groups/order",
+		map[string]any{"ids": valid},
+		nil,
+	)
+	if ok.status != http.StatusOK {
+		t.Fatalf("reorder groups: %d %s", ok.status, ok.body)
+	}
+	var reordered struct {
+		Items []groupItem `json:"items"`
+	}
+	ok.decode(t, &reordered)
+	if len(reordered.Items) != len(ids) || reordered.Items[lockedIndex].PublicID != lockedID ||
+		!reordered.Items[lockedIndex].Locked {
+		t.Fatalf("locked group moved: %+v", reordered.Items)
+	}
+
+	createCategory(t, owner, base, first, "Listrik")
+	createCategory(t, owner, base, second, "Air")
+	type categoryItem struct {
+		PublicID      string `json:"public_id"`
+		GroupPublicID string `json:"group_public_id"`
+		Name          string `json:"name"`
+		SortOrder     int    `json:"sort_order"`
+	}
+	var categories struct {
+		Items  []categoryItem `json:"items"`
+		Groups []groupItem    `json:"groups"`
+	}
+	owner.get(t, base+"/categories").decode(t, &categories)
+	categoryIDs := make([]string, 0, len(categories.Items))
+	paymentCategory := categoryItem{}
+	for _, item := range categories.Items {
+		categoryIDs = append(categoryIDs, item.PublicID)
+		if item.GroupPublicID == lockedID {
+			paymentCategory = item
+		}
+	}
+	reversed := append([]string(nil), categoryIDs...)
+	for left, right := 0, len(reversed)-1; left < right; left, right = left+1, right-1 {
+		reversed[left], reversed[right] = reversed[right], reversed[left]
+	}
+	// The locked group holds one payment category, so its relative order is unchanged.
+	orderReply := owner.do(
+		t,
+		http.MethodPut,
+		base+"/categories/order",
+		map[string]any{"ids": reversed},
+		nil,
+	)
+	if orderReply.status != http.StatusOK {
+		t.Fatalf("reorder categories: %d %s", orderReply.status, orderReply.body)
+	}
+	if paymentCategory.PublicID != "" {
+		patch := owner.do(
+			t,
+			http.MethodPatch,
+			base+"/categories/"+paymentCategory.PublicID,
+			map[string]any{
+				"group_public_id": paymentCategory.GroupPublicID,
+				"name":            paymentCategory.Name,
+				"sort_order":      99,
+			},
+			nil,
+		)
+		if patch.status != http.StatusConflict {
+			t.Fatalf("patch locked category order: %d %s", patch.status, patch.body)
+		}
+	}
+}

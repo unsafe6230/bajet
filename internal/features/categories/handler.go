@@ -81,6 +81,22 @@ func (h *Handler) UpdateGroup(c fiber.Ctx) error {
 	return c.JSON(group.Response())
 }
 
+func (h *Handler) ReorderGroups(c fiber.Ctx) error {
+	scope, ok := access.InBudget(principal(c))
+	if !ok {
+		return notFound(c)
+	}
+	var request OrderRequest
+	if err := c.Bind().Body(&request); err != nil {
+		return badInput(c)
+	}
+	groups, err := h.service.ReorderGroups(c.Context(), scope.ID, request)
+	if err != nil {
+		return h.writeError(c, err)
+	}
+	return c.JSON(fiber.Map{"items": groupResponses(groups), "page": unpaged(len(groups))})
+}
+
 func (h *Handler) DeleteGroup(c fiber.Ctx) error {
 	scope, ok := access.InBudget(principal(c))
 	if !ok {
@@ -124,6 +140,28 @@ func (h *Handler) Update(c fiber.Ctx) error {
 	return c.JSON(category.Response())
 }
 
+func (h *Handler) ReorderCategories(c fiber.Ctx) error {
+	scope, ok := access.InBudget(principal(c))
+	if !ok {
+		return notFound(c)
+	}
+	var request OrderRequest
+	if err := c.Bind().Body(&request); err != nil {
+		return badInput(c)
+	}
+	items, groups, err := h.service.ReorderCategories(c.Context(), scope.ID, request)
+	if err != nil {
+		return h.writeError(c, err)
+	}
+	categories := make([]CategoryResponse, 0, len(items))
+	for _, item := range items {
+		categories = append(categories, item.Response())
+	}
+	return c.JSON(fiber.Map{
+		"items": categories, "groups": groupResponses(groups), "page": unpaged(len(categories)),
+	})
+}
+
 func (h *Handler) Delete(c fiber.Ctx) error {
 	scope, ok := access.InBudget(principal(c))
 	if !ok {
@@ -147,6 +185,9 @@ func (h *Handler) writeError(c fiber.Ctx, err error) error {
 	case errors.Is(err, ErrGroupInUse):
 		return httperror.Write(c, fiber.StatusConflict, "group_in_use",
 			"Kelompok ini masih punya pos.")
+	case errors.Is(err, ErrLocked):
+		return httperror.Write(c, fiber.StatusConflict, "locked",
+			"Urutan pos ini dikunci.")
 	default:
 		return h.internal(c, "category request failed", err)
 	}

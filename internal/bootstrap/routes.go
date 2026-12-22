@@ -204,6 +204,12 @@ func registerLedger(api fiber.Router, a *application) {
 		a.trackUndo("category.create"),
 		a.categories.Create,
 	)
+	api.Put(
+		"/budgets/:id/categories/order",
+		a.budgetScope,
+		a.trackUndo("category.reorder"),
+		a.categories.ReorderCategories,
+	)
 	api.Patch(
 		"/budgets/:id/categories/:categoryID",
 		a.budgetScope,
@@ -222,6 +228,12 @@ func registerLedger(api fiber.Router, a *application) {
 		a.budgetScope,
 		a.trackUndo("group.create"),
 		a.categories.CreateGroup,
+	)
+	api.Put(
+		"/budgets/:id/category-groups/order",
+		a.budgetScope,
+		a.trackUndo("group.reorder"),
+		a.categories.ReorderGroups,
 	)
 	api.Patch(
 		"/budgets/:id/category-groups/:groupID",

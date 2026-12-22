@@ -192,10 +192,16 @@ func (q *Queries) GetCategory(ctx context.Context, arg GetCategoryParams) (GetCa
 }
 
 const getCategoryGroup = `-- name: GetCategoryGroup :one
-SELECT id, public_id, budget_id, name, sort_order, is_hidden, created_at, updated_at
-FROM category_groups
-WHERE budget_id = ?1
-  AND public_id = ?2
+SELECT g.id, g.public_id, g.budget_id, g.name, g.sort_order, g.is_hidden,
+       g.created_at, g.updated_at,
+       EXISTS (
+           SELECT 1 FROM categories c
+           JOIN accounts a ON a.payment_category_id = c.id
+           WHERE c.group_id = g.id
+       ) AS is_locked
+FROM category_groups g
+WHERE g.budget_id = ?1
+  AND g.public_id = ?2
 `
 
 type GetCategoryGroupParams struct {
@@ -203,9 +209,21 @@ type GetCategoryGroupParams struct {
 	PublicID string
 }
 
-func (q *Queries) GetCategoryGroup(ctx context.Context, arg GetCategoryGroupParams) (CategoryGroup, error) {
+type GetCategoryGroupRow struct {
+	ID        int64
+	PublicID  string
+	BudgetID  int64
+	Name      string
+	SortOrder int64
+	IsHidden  int64
+	CreatedAt string
+	UpdatedAt string
+	IsLocked  bool
+}
+
+func (q *Queries) GetCategoryGroup(ctx context.Context, arg GetCategoryGroupParams) (GetCategoryGroupRow, error) {
 	row := q.queryRow(ctx, q.getCategoryGroupStmt, getCategoryGroup, arg.BudgetID, arg.PublicID)
-	var i CategoryGroup
+	var i GetCategoryGroupRow
 	err := row.Scan(
 		&i.ID,
 		&i.PublicID,
@@ -215,6 +233,7 @@ func (q *Queries) GetCategoryGroup(ctx context.Context, arg GetCategoryGroupPara
 		&i.IsHidden,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsLocked,
 	)
 	return i, err
 }
@@ -302,21 +321,39 @@ func (q *Queries) ListCategories(ctx context.Context, budgetID int64) ([]ListCat
 }
 
 const listCategoryGroups = `-- name: ListCategoryGroups :many
-SELECT id, public_id, budget_id, name, sort_order, is_hidden, created_at, updated_at
-FROM category_groups
-WHERE budget_id = ?1
-ORDER BY sort_order, name
+SELECT g.id, g.public_id, g.budget_id, g.name, g.sort_order, g.is_hidden,
+       g.created_at, g.updated_at,
+       EXISTS (
+           SELECT 1 FROM categories c
+           JOIN accounts a ON a.payment_category_id = c.id
+           WHERE c.group_id = g.id
+       ) AS is_locked
+FROM category_groups g
+WHERE g.budget_id = ?1
+ORDER BY g.sort_order, g.name
 `
 
-func (q *Queries) ListCategoryGroups(ctx context.Context, budgetID int64) ([]CategoryGroup, error) {
+type ListCategoryGroupsRow struct {
+	ID        int64
+	PublicID  string
+	BudgetID  int64
+	Name      string
+	SortOrder int64
+	IsHidden  int64
+	CreatedAt string
+	UpdatedAt string
+	IsLocked  bool
+}
+
+func (q *Queries) ListCategoryGroups(ctx context.Context, budgetID int64) ([]ListCategoryGroupsRow, error) {
 	rows, err := q.query(ctx, q.listCategoryGroupsStmt, listCategoryGroups, budgetID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []CategoryGroup
+	var items []ListCategoryGroupsRow
 	for rows.Next() {
-		var i CategoryGroup
+		var i ListCategoryGroupsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.PublicID,
@@ -326,6 +363,7 @@ func (q *Queries) ListCategoryGroups(ctx context.Context, budgetID int64) ([]Cat
 			&i.IsHidden,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.IsLocked,
 		); err != nil {
 			return nil, err
 		}

@@ -1,14 +1,26 @@
 -- name: ListCategoryGroups :many
-SELECT id, public_id, budget_id, name, sort_order, is_hidden, created_at, updated_at
-FROM category_groups
-WHERE budget_id = sqlc.arg(budget_id)
-ORDER BY sort_order, name;
+SELECT g.id, g.public_id, g.budget_id, g.name, g.sort_order, g.is_hidden,
+       g.created_at, g.updated_at,
+       EXISTS (
+           SELECT 1 FROM categories c
+           JOIN accounts a ON a.payment_category_id = c.id
+           WHERE c.group_id = g.id
+       ) AS is_locked
+FROM category_groups g
+WHERE g.budget_id = sqlc.arg(budget_id)
+ORDER BY g.sort_order, g.name;
 
 -- name: GetCategoryGroup :one
-SELECT id, public_id, budget_id, name, sort_order, is_hidden, created_at, updated_at
-FROM category_groups
-WHERE budget_id = sqlc.arg(budget_id)
-  AND public_id = sqlc.arg(public_id);
+SELECT g.id, g.public_id, g.budget_id, g.name, g.sort_order, g.is_hidden,
+       g.created_at, g.updated_at,
+       EXISTS (
+           SELECT 1 FROM categories c
+           JOIN accounts a ON a.payment_category_id = c.id
+           WHERE c.group_id = g.id
+       ) AS is_locked
+FROM category_groups g
+WHERE g.budget_id = sqlc.arg(budget_id)
+  AND g.public_id = sqlc.arg(public_id);
 
 -- name: CreateCategoryGroup :one
 INSERT INTO category_groups (public_id, budget_id, name, sort_order, is_hidden,

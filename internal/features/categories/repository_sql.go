@@ -30,6 +30,7 @@ func (r *SQLRepository) ListGroups(ctx context.Context, budgetID int64) ([]Group
 		result = append(result, Group{
 			ID: row.ID, PublicID: row.PublicID, BudgetID: row.BudgetID,
 			Name: row.Name, SortOrder: int(row.SortOrder), IsHidden: row.IsHidden == 1,
+			IsLocked: row.IsLocked,
 		})
 	}
 	return result, nil
@@ -52,6 +53,7 @@ func (r *SQLRepository) GetGroup(
 	return Group{
 		ID: row.ID, PublicID: row.PublicID, BudgetID: row.BudgetID,
 		Name: row.Name, SortOrder: int(row.SortOrder), IsHidden: row.IsHidden == 1,
+		IsLocked: row.IsLocked,
 	}, nil
 }
 
@@ -88,6 +90,37 @@ func (r *SQLRepository) UpdateGroup(ctx context.Context, group Group, at time.Ti
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (r *SQLRepository) ReorderGroups(
+	ctx context.Context,
+	budgetID int64,
+	groups []Group,
+	at time.Time,
+) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	queries := r.queries.WithTx(tx)
+	for _, group := range groups {
+		affected, err := queries.UpdateCategoryGroup(
+			ctx,
+			categoriessqlc.UpdateCategoryGroupParams{
+				Name: group.Name, SortOrder: int64(group.SortOrder),
+				IsHidden: boolInt(group.IsHidden), UpdatedAt: sqltime.Format(at),
+				BudgetID: budgetID, PublicID: group.PublicID,
+			},
+		)
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return ErrNotFound
+		}
+	}
+	return tx.Commit()
 }
 
 func (r *SQLRepository) DeleteGroup(ctx context.Context, budgetID int64, publicID string) error {
@@ -172,6 +205,38 @@ func (r *SQLRepository) Update(ctx context.Context, category Category, at time.T
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (r *SQLRepository) ReorderCategories(
+	ctx context.Context,
+	budgetID int64,
+	categories []Category,
+	at time.Time,
+) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	queries := r.queries.WithTx(tx)
+	for _, category := range categories {
+		affected, err := queries.UpdateCategory(
+			ctx,
+			categoriessqlc.UpdateCategoryParams{
+				GroupPublicID: category.GroupPublicID, Name: category.Name,
+				SortOrder: int64(category.SortOrder), IsHidden: boolInt(category.IsHidden),
+				UpdatedAt: sqltime.Format(at), BudgetID: budgetID,
+				PublicID: category.PublicID,
+			},
+		)
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return ErrNotFound
+		}
+	}
+	return tx.Commit()
 }
 
 func (r *SQLRepository) Delete(

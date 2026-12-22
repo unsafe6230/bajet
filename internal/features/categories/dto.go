@@ -7,6 +7,7 @@ type Group struct {
 	Name      string
 	SortOrder int
 	IsHidden  bool
+	IsLocked  bool
 }
 
 type Category struct {
@@ -27,6 +28,7 @@ type GroupResponse struct {
 	Name      string `json:"name"`
 	SortOrder int    `json:"sort_order"`
 	IsHidden  bool   `json:"is_hidden"`
+	IsLocked  bool   `json:"is_locked"`
 }
 
 type CategoryResponse struct {
@@ -51,9 +53,14 @@ type CategoryRequest struct {
 	IsHidden      bool   `json:"is_hidden,omitempty"`
 }
 
+type OrderRequest struct {
+	IDs []string `json:"ids"`
+}
+
 func (g Group) Response() GroupResponse {
 	return GroupResponse{
 		PublicID: g.PublicID, Name: g.Name, SortOrder: g.SortOrder, IsHidden: g.IsHidden,
+		IsLocked: g.IsLocked,
 	}
 }
 

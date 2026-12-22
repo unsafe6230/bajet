@@ -409,6 +409,7 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
 | **P7** | Desktop Tauri 2: shell SPA, keychain token, file dialog, updater; build macOS/Windows/Linux | installer ketiga OS dari satu build SPA; tidak ada komponen UI baru |
 | **P8** | operasi: `bajet backup` (`VACUUM INTO` + tar lampiran), `bajet restore`, export CSV/JSON, upgrade notes, seed demo | backup → restore di mesin lain menghasilkan data identik |
 | **P9** | Mobile Expo (Android rilis, iOS menyusul): login device token, budget bulan, transaksi, upload statement, review import. **Status: selesai di working tree, belum di-commit.** | APK bisa dipakai harian untuk mencatat transaksi; kode iOS tidak di-fork
+| **P30** | Drag-and-drop urutan kelompok/pos; grup pembayaran kartu otomatis terkunci di slotnya (tidak harus paling bawah) | urutan tersimpan atomik + undo, grup kredit tidak bisa dipindah/diubah urutannya, tes backend + util frontend hijau
 
 ## 11. Spike yang harus selesai sebelum fase terkait
 

@@ -1716,6 +1716,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/categories/order:
+    put:
+      tags: [ledger]
+      operationId: putCategoryOrder
+      summary: Ubah urutan pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderRequest"
+      responses:
+        "200":
+          description: Daftar pos setelah diurutkan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Urutan pos terkunci
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data urutan tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/budgets/{id}/categories/{category_id}:
     patch:
       tags: [ledger]
@@ -1831,6 +1872,47 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Data kelompok tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/budgets/{id}/category-groups/order:
+    put:
+      tags: [ledger]
+      operationId: putCategoryGroupOrder
+      summary: Ubah urutan kelompok pos
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BudgetID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderRequest"
+      responses:
+        "200":
+          description: Daftar kelompok setelah diurutkan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryGroupList"
+        "404":
+          description: Tidak ada atau pemanggil bukan anggota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Urutan kelompok terkunci
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Data urutan tidak valid
           content:
             application/json:
               schema:
@@ -3448,7 +3530,7 @@ components:
     CategoryGroup:
       type: object
       additionalProperties: false
-      required: [public_id, name, sort_order, is_hidden]
+      required: [public_id, name, sort_order, is_hidden, is_locked]
       properties:
         public_id:
           type: string
@@ -3457,6 +3539,8 @@ components:
         sort_order:
           type: integer
         is_hidden:
+          type: boolean
+        is_locked:
           type: boolean
     CategoryGroupList:
       type: object
@@ -3532,6 +3616,17 @@ components:
           type: integer
         is_hidden:
           type: boolean
+    OrderRequest:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            minLength: 1
     Payee:
       type: object
       additionalProperties: false
@@ -4432,7 +4527,7 @@ components:
     MonthGroup:
       type: object
       additionalProperties: false
-      required: [id, name, sort_order, is_hidden, categories]
+      required: [id, name, sort_order, is_hidden, is_locked, categories]
       properties:
         id:
           type: string
@@ -4441,6 +4536,8 @@ components:
         sort_order:
           type: integer
         is_hidden:
+          type: boolean
+        is_locked:
           type: boolean
         categories:
           type: array

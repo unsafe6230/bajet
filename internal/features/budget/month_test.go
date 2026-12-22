@@ -253,3 +253,23 @@ func TestGroupsSortByOrderThenName(t *testing.T) {
 		}
 	}
 }
+
+func TestPaymentGroupIsLocked(t *testing.T) {
+	input := baseInput("2026-01", 10, 20)
+	input.Accounts[1].PaymentCategoryID = categoryID(20)
+	result, err := Month(input)
+	if err != nil {
+		t.Fatalf("month: %v", err)
+	}
+	if !result.Groups[0].IsLocked {
+		t.Fatal("group containing payment category must be locked")
+	}
+	plain := baseInput("2026-01", 10)
+	result, err = Month(plain)
+	if err != nil {
+		t.Fatalf("month: %v", err)
+	}
+	if result.Groups[0].IsLocked {
+		t.Fatal("ordinary group must not be locked")
+	}
+}

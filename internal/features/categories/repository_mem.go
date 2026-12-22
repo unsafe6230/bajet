@@ -59,6 +59,32 @@ func (r *MemoryRepository) UpdateGroup(_ context.Context, group Group, _ time.Ti
 	return ErrNotFound
 }
 
+func (r *MemoryRepository) ReorderGroups(
+	_ context.Context,
+	budgetID int64,
+	groups []Group,
+	_ time.Time,
+) error {
+	byPublic := make(map[string]Group, len(groups))
+	for _, group := range groups {
+		if group.BudgetID != budgetID {
+			return ErrNotFound
+		}
+		byPublic[group.PublicID] = group
+	}
+	for index := range r.groups {
+		if r.groups[index].BudgetID != budgetID {
+			continue
+		}
+		updated, ok := byPublic[r.groups[index].PublicID]
+		if !ok {
+			return ErrNotFound
+		}
+		r.groups[index] = updated
+	}
+	return nil
+}
+
 func (r *MemoryRepository) DeleteGroup(_ context.Context, budgetID int64, publicID string) error {
 	for index, group := range r.groups {
 		if group.BudgetID != budgetID || group.PublicID != publicID {
@@ -122,6 +148,32 @@ func (r *MemoryRepository) Update(_ context.Context, category Category, _ time.T
 		}
 	}
 	return ErrNotFound
+}
+
+func (r *MemoryRepository) ReorderCategories(
+	_ context.Context,
+	budgetID int64,
+	categories []Category,
+	_ time.Time,
+) error {
+	byPublic := make(map[string]Category, len(categories))
+	for _, category := range categories {
+		if category.BudgetID != budgetID {
+			return ErrNotFound
+		}
+		byPublic[category.PublicID] = category
+	}
+	for index := range r.categories {
+		if r.categories[index].BudgetID != budgetID {
+			continue
+		}
+		updated, ok := byPublic[r.categories[index].PublicID]
+		if !ok {
+			continue
+		}
+		r.categories[index].SortOrder = updated.SortOrder
+	}
+	return nil
 }
 
 func (r *MemoryRepository) Delete(

@@ -124,6 +124,7 @@ type MonthGroup struct {
 	Name       string
 	SortOrder  int
 	IsHidden   bool
+	IsLocked   bool
 	Categories []MonthCategory
 }
 
@@ -234,6 +235,7 @@ func groupsFor(
 	snoozes map[string]bool,
 	month string,
 ) []MonthGroup {
+	locked := lockedGroupIDs(input)
 	result := make([]MonthGroup, 0, len(input.Groups))
 	for _, group := range input.Groups {
 		entry := MonthGroup{
@@ -241,6 +243,7 @@ func groupsFor(
 			Name:      group.Name,
 			SortOrder: group.SortOrder,
 			IsHidden:  group.IsHidden,
+			IsLocked:  locked[group.ID],
 		}
 		for _, category := range input.Categories {
 			if category.GroupID != group.ID {
@@ -268,6 +271,24 @@ func groupsFor(
 			return entry.Categories[left].Name < entry.Categories[right].Name
 		})
 		result = append(result, entry)
+	}
+	return result
+}
+
+func lockedGroupIDs(input MonthInput) map[int64]bool {
+	groupByCategory := make(map[int64]int64, len(input.Categories))
+	for _, category := range input.Categories {
+		groupByCategory[category.ID] = category.GroupID
+	}
+	result := make(map[int64]bool)
+	for _, account := range input.Accounts {
+		if account.Kind != "credit_card" || !account.IsOnBudget ||
+			account.PaymentCategoryID == nil {
+			continue
+		}
+		if groupID, ok := groupByCategory[*account.PaymentCategoryID]; ok {
+			result[groupID] = true
+		}
 	}
 	return result
 }

@@ -107,6 +107,7 @@ type MonthGroupResponse struct {
 	Name       string                  `json:"name"`
 	SortOrder  int                     `json:"sort_order"`
 	IsHidden   bool                    `json:"is_hidden"`
+	IsLocked   bool                    `json:"is_locked"`
 	Categories []MonthCategoryResponse `json:"categories"`
 }
 
@@ -219,6 +220,7 @@ func monthResponse(result MonthResult) MonthResponse {
 			Name:       group.Name,
 			SortOrder:  group.SortOrder,
 			IsHidden:   group.IsHidden,
+			IsLocked:   group.IsLocked,
 			Categories: categories,
 		})
 	}
