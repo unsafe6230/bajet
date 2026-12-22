@@ -15,6 +15,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   `Cmd/Ctrl+Z` / `Shift+Cmd/Ctrl+Z` (tidak mengganggu input), serta toast dengan
   aksi `Ulangi`/`Batalkan`.
 
+- Pohon **Riwayat perubahan** kini satu jalur untuk riwayat aktif, dengan chip
+  cabang lipat inline di titik cabang (menampilkan jumlah langkah dan subtree
+  bertingkat saat dibuka), garis connector vertikal dengan titik node, chip
+  bercabang memakai chevron di kolom connector, tanpa card pembungkus dan latar
+  baris hanya saat hover.
 - Menu **Administrasi** khusus admin (`/admin`) untuk mencari, menambah, mengubah
   profil, mengganti kata sandi, menjadikan/mencabut admin, dan mengaktifkan/
   menonaktifkan pengguna; API `POST /api/v1/users/{public_id}/admin` ditambahkan.

@@ -1,5 +1,5 @@
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { computed, ref, watch, type MaybeRefOrGetter } from "vue";
+import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
 
 import { t } from "@/i18n/id";
 import { undoShortLabel } from "@/lib/undo";
@@ -33,7 +33,7 @@ export function useUndo(budgetId: MaybeRefOrGetter<string>) {
       return;
     }
     try {
-      await step.mutateAsync({ budgetId: String(budgetId), action: "undo" });
+      await step.mutateAsync({ budgetId: toValue(budgetId), action: "undo" });
       toast.add({
         title: t("undo.doneUndo", { label: undoShortLabel(node) }),
         actions: [{ label: t("undo.redo"), onClick: () => void performRedo() }],
@@ -49,7 +49,7 @@ export function useUndo(budgetId: MaybeRefOrGetter<string>) {
     }
     const target = data.value?.nodes.find((node) => node.id === data.value?.redo_id) ?? null;
     try {
-      await step.mutateAsync({ budgetId: String(budgetId), action: "redo" });
+      await step.mutateAsync({ budgetId: toValue(budgetId), action: "redo" });
       toast.add({
         title: t("undo.doneRedo", { label: target ? undoShortLabel(target) : "" }),
         actions: [{ label: t("undo.undo"), onClick: () => void performUndo() }],
@@ -65,7 +65,7 @@ export function useUndo(budgetId: MaybeRefOrGetter<string>) {
     }
     const node = nodeId ? (data.value?.nodes.find((item) => item.id === nodeId) ?? null) : null;
     try {
-      await checkout.mutateAsync({ budgetId: String(budgetId), nodeId });
+      await checkout.mutateAsync({ budgetId: toValue(budgetId), nodeId });
       toast.add({ title: t("undo.doneCheckout", { label: node ? undoShortLabel(node) : t("undo.root") }) });
     } catch (cause) {
       showError(cause);

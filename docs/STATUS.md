@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P24 (riwayat linear tetap datar, bercabang hanya setelah undo lalu lanjut)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P25 (pohon undo satu jalur dengan cabang lipat inline)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,40 @@ Tanggal: 2026-12-22. Fase terakhir: **P24 (riwayat linear tetap datar, bercabang
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P25 — pohon undo satu jalur dengan cabang lipat inline (2026-12-22)
+
+### Selesai
+
+- `lib/undoTree.ts` memisahkan logika pohon: jalur aktif dari `head_id` ke akar
+  selalu tampil satu kolom (termasuk `Kondisi awal`), sedangkan anak non-aktif
+  di setiap titik cabang menjadi chip cabang lipat yang muncul **inline sebelum
+  melanjutkan anak aktif berikutnya**; cabang redo setelah undo muncul sebagai
+  chip di bawah HEAD.
+- Chip menampilkan label node akar cabang + jumlah langkah subtree
+  (`undo.branchCount`) dengan chevron di kolom connector (tanpa ikon branch dan
+  tanpa chevron kanan); klik chip membuka/menutup subtree secara lokal (state
+  `expanded` di `UndoTree.vue`), anak utama ditampilkan rantai inline, anak
+  tambahan menjadi chip bertingkat. Checkout mengosongkan state lipat dan jalur
+  aktif dihitung ulang.
+- Garis connector vertikal menghubungkan titik-titik node pada jalur aktif dan
+  subtree yang dibuka; chip cabang duduk di kolom connector yang sama sehingga
+  teksnya sejajar dengan node. Tampilan tanpa card pembungkus; baris memakai
+  `variant="ghost"` sehingga latar abu-abu hanya muncul saat hover, bukan
+  permanen di sepanjang jalur aktif. Node aktif tetap ditandai ring + badge
+  `Saat ini`.
+- Tes Bun `resources/js/lib/undoTree.test.ts` (5 tes) mencakup urutan chip di
+  titik cabang, ekspansi subtree, cabang redo di bawah HEAD, kondisi root saja,
+  dan pengurutan/anak subtree.
+
+### Bukti
+
+| Skenario Playwright | Hasil |
+| --- | --- |
+| Cabang `Cabang Uji` di antara riwayat | chip `Kelompok ditambahkan · 1 langkah` muncul inline sebelum node aktif; klik chip membuka baris cabang dengan indentasi dan border kiri |
+| Klik node di cabang | checkout berhasil, `head_id` pindah ke node cabang, jalur lama menjadi chip; toast `Kembali ke: …`; 0 request gagal |
+| Hover | baris jalur aktif transparan; latar hover hanya saat pointer di atas baris |
+| Gate | `bun test` 30 tes lulus, `bun run type-check`, `just check-ui`, dan `just verify` exit 0 |
 
 ## P24 — riwayat linear datar, bercabang hanya setelah undo lalu lanjut (2026-12-22)
 

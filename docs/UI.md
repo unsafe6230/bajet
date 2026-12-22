@@ -216,7 +216,7 @@ lewat token Nuxt UI; jangan menulis warna literal di `.vue`.
 | Anggota | `UUser` / `UAvatarGroup` |
 | Import PDF (P5) | `UFileUpload` + `UProgress` |
 | Skeleton saat memuat | `USkeleton` (bukan teks "Memuat…") |
-| Pohon riwayat undo | `USlideover` + `UndoTree` (`components/undo/UndoTree.vue`, `UndoTreeBranch.vue`); tombol `UndoButtons` di header halaman |
+| Pohon riwayat undo | `USlideover` + `UndoTree` (`components/undo/UndoTree.vue` + `lib/undoTree.ts`); tombol `UndoButtons` di header halaman |
 | Daftar anggaran setelah login | `BudgetsView` (`/`) tanpa sidebar; `UInput` cari + pilihan tampilan kisi (default)/daftar/tabel (`UTable`) yang tersimpan di localStorage |
 | Ganti anggaran di dalam anggaran | `UDropdownMenu` selector di header sidebar di sebelah `UDashboardSidebarCollapse`, pola `TeamsMenu` template dashboard Nuxt UI (ikon saja saat ciut); memilih anggaran mengganti `params.budgetId` di path |
 | Layout pasca-login | `PostLoginLayout` tanpa sidebar untuk `/budgets` dan `/admin*`; menu Administrasi hanya di sini, bukan di `AppLayout` |
@@ -275,9 +275,15 @@ menyorot baris terpilih dan latar baris grup; sel Sisa memakai `AvailablePill`.
 
 ### Riwayat perubahan (undo tree)
 
-- Pohon riwayat dibuka dari ikon `Riwayat` di navbar/topbar atau item Riwayat di
-  user menu; `UndoTree` merender cabang dari `parent_id` dengan node aktif
-  bertanda `Saat ini`, dan klik node memanggil checkout (termasuk `Kondisi awal`).
+- Pohon riwayat dibuka dari tombol `Riwayat` di header halaman/topbar;
+  `UndoTree` menampilkan jalur aktif `Kondisi awal` → HEAD dalam satu kolom.
+  Cabang non-aktif di titik cabang menjadi chip lipat inline (label + jumlah
+  langkah + chevron di kolom connector) sebelum melanjutkan anak aktif; garis
+  vertikal menghubungkan titik node, chip sejajar dengan connector, dan klik
+  chip membuka subtree bertingkat dengan garis sendiri, klik node memanggil
+  checkout.
+- Baris tidak dibungkus card; latar hover hanya muncul saat hover, node aktif
+  ditandai ring + badge `Saat ini`.
 - Shortcut `Cmd/Ctrl+Z` dan `Shift+Cmd/Ctrl+Z` tidak aktif saat fokus di input,
   textarea, select, atau contenteditable. Toast hasil undo/redo menyediakan aksi
   `Ulangi`/`Batalkan`.
