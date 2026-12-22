@@ -42,8 +42,8 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listUndoNodesStmt, err = db.PrepareContext(ctx, listUndoNodes); err != nil {
 		return nil, fmt.Errorf("error preparing query ListUndoNodes: %w", err)
 	}
-	if q.reparentUndoChildrenStmt, err = db.PrepareContext(ctx, reparentUndoChildren); err != nil {
-		return nil, fmt.Errorf("error preparing query ReparentUndoChildren: %w", err)
+	if q.mergeUndoNodeStmt, err = db.PrepareContext(ctx, mergeUndoNode); err != nil {
+		return nil, fmt.Errorf("error preparing query MergeUndoNode: %w", err)
 	}
 	if q.updateUndoNodeDepthStmt, err = db.PrepareContext(ctx, updateUndoNodeDepth); err != nil {
 		return nil, fmt.Errorf("error preparing query UpdateUndoNodeDepth: %w", err)
@@ -86,9 +86,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listUndoNodesStmt: %w", cerr)
 		}
 	}
-	if q.reparentUndoChildrenStmt != nil {
-		if cerr := q.reparentUndoChildrenStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing reparentUndoChildrenStmt: %w", cerr)
+	if q.mergeUndoNodeStmt != nil {
+		if cerr := q.mergeUndoNodeStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing mergeUndoNodeStmt: %w", cerr)
 		}
 	}
 	if q.updateUndoNodeDepthStmt != nil {
@@ -146,7 +146,7 @@ type Queries struct {
 	getUndoNodeByPublicIDStmt *sql.Stmt
 	insertUndoNodeStmt        *sql.Stmt
 	listUndoNodesStmt         *sql.Stmt
-	reparentUndoChildrenStmt  *sql.Stmt
+	mergeUndoNodeStmt         *sql.Stmt
 	updateUndoNodeDepthStmt   *sql.Stmt
 	upsertUndoHeadStmt        *sql.Stmt
 }
@@ -161,7 +161,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		getUndoNodeByPublicIDStmt: q.getUndoNodeByPublicIDStmt,
 		insertUndoNodeStmt:        q.insertUndoNodeStmt,
 		listUndoNodesStmt:         q.listUndoNodesStmt,
-		reparentUndoChildrenStmt:  q.reparentUndoChildrenStmt,
+		mergeUndoNodeStmt:         q.mergeUndoNodeStmt,
 		updateUndoNodeDepthStmt:   q.updateUndoNodeDepthStmt,
 		upsertUndoHeadStmt:        q.upsertUndoHeadStmt,
 	}

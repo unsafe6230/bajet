@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P25 (pohon undo satu jalur dengan cabang lipat inline)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P26 (uji akurasi undo tree + perbaikan checkout/prune)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,46 @@ Tanggal: 2026-12-22. Fase terakhir: **P25 (pohon undo satu jalur dengan cabang l
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P26 — uji akurasi undo tree bercabang dan batas 500 node (2026-12-22)
+
+### Selesai
+
+- Tes properti acak `TestUndoTreeRandomizedCheckoutConsistency` (3 seed, 90
+  langkah per seed) menjalankan campuran mutasi multi-tabel (pihak, transaksi,
+  split, alokasi, snooze, jadwal, saldo akun), undo, redo, dan checkout acak;
+  setiap langkah membandingkan snapshot penuh anggaran dengan state node yang
+  diharapkan serta memeriksa bentuk pohon, `active`, `on_head_path`, `depth`,
+  dan `redo`.
+- Tes tekanan `TestUndoTreePruneKeepsComplexTreeAccurate` membangun 500 node
+  dengan banyak cabang (minimal 10 node fork), lalu 60 mutasi tambahan untuk
+  memicu pruning; tes memastikan node tersisa tepat 500, minimal 10 fork masih
+  hidup, ada node tersisa yang di-reparent di bawah leluhur yang dipangkas,
+  sampel checkout ke 12 node bertahan akurat, checkout ke `Kondisi awal`
+  mengembalikan state awal setelah patch lama dikomposisikan, dan checkout ke
+  node terbaru akurat.
+- Fuzz test `FuzzDecodePatch` (validasi tabel/op/key/row patch) dan
+  `FuzzTreeResponse` (bentuk pohon dan flag aktif/jalur) ditambahkan; dijalankan
+  5 detik masing-masing tanpa kegagalan.
+- Dua bug akurasi ditemukan dan diperbaiki:
+  - `replayTo` saat checkout ke cabang dengan LCA non-null sebelumnya
+    menerapkan patch leluhur di atas LCA dan melewatkan anak menuju target;
+    sekarang hanya menerapkan rantai dari anak LCA sampai target.
+  - Pruning node lama yang punya anak kini mengomposisikan `forward_patch` dan
+    `inverse_patch` induk ke setiap anak sebelum reparent, sehingga checkout
+    melewati node yang sudah dipangkas tetap konsisten sampai `Kondisi awal`.
+  - `decodePatch` menolak op/tabel/key/row tidak valid alih-alih
+    mengabaikannya diam-diam; `depth` respons pohon dihitung ulang dari parent
+    agar tidak basi setelah reparent.
+
+### Bukti
+
+| Perintah | Hasil |
+| --- | --- |
+| `go test -count=1 ./internal/features/undo` | lulus (termasuk tes acak, tes prune 500 node, dan seed fuzz) |
+| `go test ./internal/features/undo -run '^$' -fuzz=FuzzDecodePatch -fuzztime=5s` | PASS (~156 ribu eksekusi) |
+| `go test ./internal/features/undo -run '^$' -fuzz=FuzzTreeResponse -fuzztime=5s` | PASS (~133 ribu eksekusi) |
+| `just verify` | exit 0 |
 
 ## P25 — pohon undo satu jalur dengan cabang lipat inline (2026-12-22)
 

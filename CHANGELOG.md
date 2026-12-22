@@ -5,6 +5,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ## [Unreleased]
 
+### Diperbaiki
+
+- Checkout undo tree ke cabang dengan LCA non-null kini hanya menerapkan patch
+  dari anak LCA sampai target (tidak lagi menerapkan ulang leluhur di atas LCA
+  atau melewatkan target).
+- Pruning batas 500 node mengomposisikan patch induk ke anak sebelum reparent,
+  sehingga checkout ke node lama maupun `Kondisi awal` tetap konsisten setelah
+  cabang lama dipangkas; patch tidak valid ditolak saat decode dan `depth`
+  respons dihitung ulang dari parent.
+- Ditambahkan tes properti acak, tes tekanan pohon 500 node bercabang, dan fuzz
+  test untuk patch serta respons pohon undo.
+
 ### Ditambahkan
 
 - Riwayat undo/redo bercabang per anggaran (dipakai bersama anggota): API pohon

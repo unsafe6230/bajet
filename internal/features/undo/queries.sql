@@ -51,5 +51,10 @@ DELETE FROM undo_nodes WHERE id = sqlc.arg(id);
 -- name: CountUndoNodes :one
 SELECT COUNT(*) FROM undo_nodes WHERE budget_id = sqlc.arg(budget_id);
 
--- name: ReparentUndoChildren :exec
-UPDATE undo_nodes SET parent_id = sqlc.narg(parent_id) WHERE parent_id = sqlc.arg(parent_id_old);
+-- name: MergeUndoNode :exec
+UPDATE undo_nodes
+SET parent_id = sqlc.narg(parent_id),
+    inverse_patch = sqlc.arg(inverse_patch),
+    forward_patch = sqlc.arg(forward_patch),
+    depth = sqlc.arg(depth)
+WHERE id = sqlc.arg(id);

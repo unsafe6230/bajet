@@ -143,9 +143,10 @@ func treeResponse(state State) TreeResponse {
 		response.RedoID = &id
 	}
 	for _, node := range state.Nodes {
+		depth := nodeDepth(node, byID)
 		response.Nodes = append(
 			response.Nodes,
-			nodeResponse(node, state.Head.HeadNodeID, publicByID, headPath),
+			nodeResponse(node, state.Head.HeadNodeID, publicByID, headPath, depth),
 		)
 	}
 	return response
@@ -164,11 +165,30 @@ func headPathSet(state State, byID map[int64]Node) map[int64]struct{} {
 	return path
 }
 
+func nodeDepth(node Node, byID map[int64]Node) int {
+	depth := 0
+	seen := map[int64]struct{}{node.ID: {}}
+	for id := node.ParentID; id != nil; {
+		if _, ok := seen[*id]; ok {
+			break
+		}
+		seen[*id] = struct{}{}
+		parent, ok := byID[*id]
+		if !ok {
+			break
+		}
+		depth++
+		id = parent.ParentID
+	}
+	return depth
+}
+
 func nodeResponse(
 	node Node,
 	headID *int64,
 	publicByID map[int64]string,
 	path map[int64]struct{},
+	depth int,
 ) NodeResponse {
 	var parentID *string
 	if node.ParentID != nil {
@@ -184,7 +204,7 @@ func nodeResponse(
 		LabelParams: parseLabelParams(node.LabelParams),
 		Target:      node.Target,
 		CreatedAt:   node.CreatedAt.UTC().Format(time.RFC3339),
-		Depth:       int(node.Depth),
+		Depth:       depth,
 		Active:      headID != nil && node.ID == *headID,
 		OnHeadPath:  onPath,
 	}

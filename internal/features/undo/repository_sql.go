@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"sort"
 	"time"
 
 	undosqlc "bajet/internal/features/undo/sqlc"
@@ -43,7 +44,7 @@ func (r *SQLRepository) Record(ctx context.Context, input RecordInput) (bool, er
 	if err != nil {
 		return false, err
 	}
-	if err := pruneNodes(ctx, queries, state.Nodes, newID); err != nil {
+	if err := pruneNodes(ctx, queries, input.BudgetID, newID); err != nil {
 		return false, err
 	}
 	err = upsertHead(ctx, queries, input.BudgetID, sql.NullInt64{Int64: newID, Valid: true},
@@ -84,36 +85,50 @@ func insertNode(
 }
 
 func depthFor(nodes []Node, parentID *int64) int64 {
-	if parentID == nil {
-		return 0
-	}
-	for _, node := range nodes {
-		if node.ID == *parentID {
-			return node.Depth + 1
+	depth := int64(0)
+	seen := make(map[int64]struct{})
+	for parentID != nil {
+		if _, ok := seen[*parentID]; ok {
+			break
 		}
+		seen[*parentID] = struct{}{}
+		node, ok := nodeByID(nodes, *parentID)
+		if !ok {
+			break
+		}
+		depth++
+		parentID = node.ParentID
 	}
-	return 0
+	return depth
 }
 
 func pruneNodes(
 	ctx context.Context,
 	queries *undosqlc.Queries,
-	existing []Node,
+	budgetID int64,
 	protectedID int64,
 ) error {
-	if len(existing)+1 <= maxNodes {
+	rows, err := queries.ListUndoNodes(ctx, budgetID)
+	if err != nil {
+		return err
+	}
+	if len(rows) <= maxNodes {
 		return nil
 	}
-	nodes := make(map[int64]Node, len(existing)+1)
-	for _, node := range existing {
+	nodes := make(map[int64]Node, len(rows))
+	for _, row := range rows {
+		node := nodeFromRow(row)
 		nodes[node.ID] = node
 	}
-	for len(nodes) >= maxNodes {
+	for len(nodes) > maxNodes {
 		candidate, ok := oldestPrunable(nodes, protectedID)
 		if !ok {
 			return nil
 		}
-		if err := queryChildren(ctx, queries, candidate); err != nil {
+		if err := absorbNode(ctx, queries, nodes, candidate); err != nil {
+			return err
+		}
+		if err := queries.DeleteUndoNode(ctx, candidate.ID); err != nil {
 			return err
 		}
 		delete(nodes, candidate.ID)
@@ -136,15 +151,73 @@ func oldestPrunable(nodes map[int64]Node, protectedID int64) (Node, bool) {
 	return selected, found
 }
 
-func queryChildren(ctx context.Context, queries *undosqlc.Queries, node Node) error {
-	err := queries.ReparentUndoChildren(ctx, undosqlc.ReparentUndoChildrenParams{
-		ParentID:    nullID(node.ParentID),
-		ParentIDOld: sql.NullInt64{Int64: node.ID, Valid: true},
-	})
-	if err != nil {
-		return err
+func absorbNode(
+	ctx context.Context,
+	queries *undosqlc.Queries,
+	nodes map[int64]Node,
+	candidate Node,
+) error {
+	for _, child := range childNodes(nodes, candidate.ID) {
+		forward, err := composeEncodedPatches(candidate.ForwardPatch, child.ForwardPatch)
+		if err != nil {
+			return err
+		}
+		inverse, err := composeEncodedPatches(child.InversePatch, candidate.InversePatch)
+		if err != nil {
+			return err
+		}
+		depth := nodeDepthInMap(candidate.ParentID, nodes) + 1
+		err = queries.MergeUndoNode(ctx, undosqlc.MergeUndoNodeParams{
+			ParentID:     nullID(candidate.ParentID),
+			InversePatch: inverse,
+			ForwardPatch: forward,
+			Depth:        depth,
+			ID:           child.ID,
+		})
+		if err != nil {
+			return err
+		}
+		child.ParentID = candidate.ParentID
+		child.ForwardPatch = forward
+		child.InversePatch = inverse
+		child.Depth = depth
+		nodes[child.ID] = child
 	}
-	return queries.DeleteUndoNode(ctx, node.ID)
+	return nil
+}
+
+func childNodes(nodes map[int64]Node, parentID int64) []Node {
+	children := make([]Node, 0)
+	for _, node := range nodes {
+		if node.ParentID != nil && *node.ParentID == parentID {
+			children = append(children, node)
+		}
+	}
+	sort.Slice(children, func(i, j int) bool { return children[i].ID < children[j].ID })
+	return children
+}
+
+func nodeDepthInMap(id *int64, nodes map[int64]Node) int64 {
+	if id == nil {
+		return -1
+	}
+	depth := int64(0)
+	seen := make(map[int64]struct{})
+	for id != nil {
+		if _, ok := seen[*id]; ok {
+			break
+		}
+		seen[*id] = struct{}{}
+		node, ok := nodes[*id]
+		if !ok {
+			break
+		}
+		id = node.ParentID
+		if id != nil {
+			depth++
+		}
+	}
+	return depth
 }
 
 func (r *SQLRepository) Undo(
@@ -317,12 +390,17 @@ func replayTo(ctx context.Context, tx *sql.Tx, nodes []Node, targetID, lca *int6
 		return nil
 	}
 	chain := ancestry(nodes, targetID)
-	for i := len(chain) - 1; i >= 0; i-- {
-		id := chain[i]
-		if lca != nil && id == *lca {
-			break
+	start := len(chain) - 1
+	if lca != nil {
+		for index, id := range chain {
+			if id == *lca {
+				start = index - 1
+				break
+			}
 		}
-		node, _ := nodeByID(nodes, id)
+	}
+	for i := start; i >= 0; i-- {
+		node, _ := nodeByID(nodes, chain[i])
 		if err := applyEncoded(ctx, tx, node.ForwardPatch); err != nil {
 			return err
 		}

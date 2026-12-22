@@ -371,6 +371,57 @@ func normalizeKeyArg(value any) any {
 	}
 }
 
+func composeEncodedPatches(first, second string) (string, error) {
+	firstPatch, err := decodePatch(first)
+	if err != nil {
+		return "", err
+	}
+	secondPatch, err := decodePatch(second)
+	if err != nil {
+		return "", err
+	}
+	return encodePatch(composePatches(firstPatch, secondPatch))
+}
+
+func composePatches(first, second Patch) Patch {
+	merged := make(Patch)
+	for _, def := range undoTableDefs {
+		ops := mergeTableOps(first[def.name], second[def.name])
+		if len(ops) > 0 {
+			merged[def.name] = ops
+		}
+	}
+	return merged
+}
+
+func mergeTableOps(first, second []RowOp) []RowOp {
+	byKey := make(map[string]RowOp, len(first)+len(second))
+	for _, op := range first {
+		byKey[rowOpKey(op)] = op
+	}
+	for _, op := range second {
+		byKey[rowOpKey(op)] = op
+	}
+	keys := make([]string, 0, len(byKey))
+	for key := range byKey {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	ops := make([]RowOp, 0, len(keys))
+	for _, key := range keys {
+		ops = append(ops, byKey[key])
+	}
+	return ops
+}
+
+func rowOpKey(op RowOp) string {
+	encoded, err := json.Marshal(op.Key)
+	if err != nil {
+		return ""
+	}
+	return string(encoded)
+}
+
 func encodePatch(patch Patch) (string, error) {
 	encoded, err := json.Marshal(patch)
 	return string(encoded), err
@@ -381,6 +432,9 @@ func decodePatch(raw string) (Patch, error) {
 	decoder.UseNumber()
 	var patch Patch
 	if err := decoder.Decode(&patch); err != nil {
+		return nil, err
+	}
+	if err := validatePatch(patch); err != nil {
 		return nil, err
 	}
 	for _, ops := range patch {
@@ -394,4 +448,51 @@ func decodePatch(raw string) (Patch, error) {
 		}
 	}
 	return patch, nil
+}
+
+func validatePatch(patch Patch) error {
+	for table, ops := range patch {
+		def, ok := tableDefByName(table)
+		if !ok {
+			return fmt.Errorf("unknown undo table %q", table)
+		}
+		for _, op := range ops {
+			if err := validateRowOp(def, op); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func validateRowOp(def tableDef, op RowOp) error {
+	if op.Op != opDelete && op.Op != opUpsert {
+		return fmt.Errorf("invalid undo op %q", op.Op)
+	}
+	if len(op.Key) != len(def.pk) {
+		return fmt.Errorf(
+			"undo key for %s has %d columns, want %d",
+			def.name,
+			len(op.Key),
+			len(def.pk),
+		)
+	}
+	if op.Op == opDelete {
+		return nil
+	}
+	for _, column := range def.pk {
+		if _, ok := op.Row[column]; !ok {
+			return fmt.Errorf("undo row for %s missing key %q", def.name, column)
+		}
+	}
+	return nil
+}
+
+func tableDefByName(name string) (tableDef, bool) {
+	for _, def := range undoTableDefs {
+		if def.name == name {
+			return def, true
+		}
+	}
+	return tableDef{}, false
 }

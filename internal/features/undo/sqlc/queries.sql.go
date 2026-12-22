@@ -183,17 +183,31 @@ func (q *Queries) ListUndoNodes(ctx context.Context, budgetID int64) ([]UndoNode
 	return items, nil
 }
 
-const reparentUndoChildren = `-- name: ReparentUndoChildren :exec
-UPDATE undo_nodes SET parent_id = ?1 WHERE parent_id = ?2
+const mergeUndoNode = `-- name: MergeUndoNode :exec
+UPDATE undo_nodes
+SET parent_id = ?1,
+    inverse_patch = ?2,
+    forward_patch = ?3,
+    depth = ?4
+WHERE id = ?5
 `
 
-type ReparentUndoChildrenParams struct {
-	ParentID    sql.NullInt64
-	ParentIDOld sql.NullInt64
+type MergeUndoNodeParams struct {
+	ParentID     sql.NullInt64
+	InversePatch string
+	ForwardPatch string
+	Depth        int64
+	ID           int64
 }
 
-func (q *Queries) ReparentUndoChildren(ctx context.Context, arg ReparentUndoChildrenParams) error {
-	_, err := q.exec(ctx, q.reparentUndoChildrenStmt, reparentUndoChildren, arg.ParentID, arg.ParentIDOld)
+func (q *Queries) MergeUndoNode(ctx context.Context, arg MergeUndoNodeParams) error {
+	_, err := q.exec(ctx, q.mergeUndoNodeStmt, mergeUndoNode,
+		arg.ParentID,
+		arg.InversePatch,
+		arg.ForwardPatch,
+		arg.Depth,
+		arg.ID,
+	)
 	return err
 }
 
