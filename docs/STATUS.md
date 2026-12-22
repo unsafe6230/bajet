@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P28 (PWA installable + hash router)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-22. Fase terakhir: **P29 (router Go disederhanakan untuk hash router)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,23 @@ Tanggal: 2026-12-22. Fase terakhir: **P28 (PWA installable + hash router)**. Ril
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P29 — router Go disederhanakan untuk hash router (2026-12-22)
+
+### Selesai
+
+- Karena rute klien berada setelah `#/`, server Go tidak lagi punya fallback
+  SPA untuk path sembarang. `app.Get("/", a.index)` hanya menyajikan
+  `index.html`; `app.Get("/*", a.asset)` hanya menyajikan file yang benar-benar
+  ada di `embed.FS` dan menolak path lain dengan `404 not_found`.
+- `resolveStatic` dan fallback `index.html` untuk path tanpa ekstensi dihapus.
+  Path dinormalisasi `path.Clean`, wajib `fs.ValidPath`, dan dotfile ditolak;
+  `/api/*` yang tidak dikenal tetap 404 JSON. `/index.html` tetap bisa diakses
+  sebagai file statis.
+- Tes `TestEmbeddedSPAServesIndexAndHashedAssets` diperbarui: `/` dan
+  `/index.html` 200, aset ter-hash + manifest 200, `/some/client/route`,
+  `/login`, `/budget/2026-12` semuanya 404, aset hilang 404, API tak dikenal
+  404 JSON.
 
 ## P28 — PWA installable dan hash router (2026-12-22)
 

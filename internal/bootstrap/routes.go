@@ -147,7 +147,8 @@ func (a *application) register(app *fiber.App) {
 	api.Post("/users/:publicID/active", admin, a.users.SetActive)
 	api.Post("/users/:publicID/admin", admin, a.users.SetAdmin)
 
-	app.Get("/*", a.spa)
+	app.Get("/", a.index)
+	app.Get("/*", a.asset)
 }
 
 // trackUndo snapshots budget data around one successful mutation. Imports are

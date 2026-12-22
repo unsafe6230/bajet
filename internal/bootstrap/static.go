@@ -19,17 +19,36 @@ const (
 	cacheNoStore   = "no-cache"
 )
 
-// spa serves embedded assets and falls back to index.html for client routes.
-func (a *application) spa(c fiber.Ctx) error {
+// index serves the embedded SPA shell at the only HTML route: "/".
+func (a *application) index(c fiber.Ctx) error {
+	return serveEmbedded(c, "index.html")
+}
+
+// asset serves exact embedded build files and rejects everything else. Client
+// routes live after "#/", so the server never needs an SPA path fallback.
+func (a *application) asset(c fiber.Ctx) error {
 	if c.Method() != fiber.MethodGet && c.Method() != fiber.MethodHead {
-		return httperror.Write(c, fiber.StatusNotFound, "not_found", "Rute tidak ditemukan.")
+		return notFoundRoute(c)
 	}
 	if strings.HasPrefix(c.Path(), "/api/") {
-		return httperror.Write(c, fiber.StatusNotFound, "not_found", "Rute tidak ditemukan.")
+		return notFoundRoute(c)
 	}
-	name, data, err := resolveStatic(c.Path())
+	cleaned := path.Clean("/" + c.Path())
+	relative := strings.TrimPrefix(cleaned, "/")
+	if relative == "" || relative == "." || !fs.ValidPath(relative) ||
+		strings.HasPrefix(relative, ".") {
+		return notFoundRoute(c)
+	}
+	return serveEmbedded(c, relative)
+}
+
+func serveEmbedded(c fiber.Ctx, name string) error {
+	if c.Method() != fiber.MethodGet && c.Method() != fiber.MethodHead {
+		return notFoundRoute(c)
+	}
+	data, err := fs.ReadFile(web.FS(), name)
 	if err != nil {
-		return httperror.Write(c, fiber.StatusNotFound, "not_found", "Rute tidak ditemukan.")
+		return notFoundRoute(c)
 	}
 	c.Set(fiber.HeaderContentType, contentType(name, data))
 	c.Set(fiber.HeaderCacheControl, cacheControl(name))
@@ -40,24 +59,8 @@ func (a *application) spa(c fiber.Ctx) error {
 	return c.Send(data)
 }
 
-func resolveStatic(requestPath string) (string, []byte, error) {
-	cleaned := path.Clean("/" + requestPath)
-	relative := strings.TrimPrefix(cleaned, "/")
-	if relative == "" || relative == "." {
-		return readAsset("index.html")
-	}
-	if info, err := fs.Stat(web.FS(), relative); err == nil && !info.IsDir() {
-		return readAsset(relative)
-	}
-	if strings.HasPrefix(relative, "assets/") || path.Ext(relative) != "" {
-		return "", nil, fs.ErrNotExist
-	}
-	return readAsset("index.html")
-}
-
-func readAsset(name string) (string, []byte, error) {
-	data, err := fs.ReadFile(web.FS(), name)
-	return name, data, err
+func notFoundRoute(c fiber.Ctx) error {
+	return httperror.Write(c, fiber.StatusNotFound, "not_found", "Rute tidak ditemukan.")
 }
 
 func contentType(name string, data []byte) string {

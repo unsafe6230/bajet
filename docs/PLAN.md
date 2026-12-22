@@ -123,7 +123,7 @@ Deviasi yang harus ditulis di `PILLARS.md` saat implementasi:
 | `platform/database` (pgx pool) | SQLite: satu koneksi tulis, `busy_timeout=5000`, `journal_mode=WAL`, `foreign_keys=on`, `synchronous=NORMAL` | `SetMaxOpenConns(1)` untuk penulis; reader lewat koneksi yang sama sampai terbukti perlu dua pool |
 | `config/database.go` | `DB_PATH` + `DATA_DIR` | validasi: direktori ada & bisa ditulis, file DB tidak boleh di tmpfs |
 | `config/valkey.go`, `rustfs.go`, `email.go`, `oauth`, `saml`, `totp` | dihapus | |
-| `platform/inertia`, `resources/views` (templ), `vite-go` | dihapus | SPA hasil Vite di-embed ke binary Go (`internal/web`); Fiber menyajikan aset lalu fallback SPA untuk `/*` |
+| `platform/inertia`, `resources/views` (templ), `vite-go` | dihapus | SPA hasil Vite di-embed ke binary Go (`internal/web`); Fiber hanya menyajikan `/` dan file aset yang ada (tanpa fallback path karena router memakai hash) |
 | `resources/js/pages/*` (Inertia, `defineOptions({layout})`) | `resources/js/routes/*` (Vue Router) + `resources/js/queries/*` (TanStack Query) | |
 | `features/apitoken` | dipertahankan, diubah menjadi **device token** (`name`, `platform`, `last_used_at`, `revoked_at`, scopes) | dipakai desktop/mobile |
 | `features/users`, `profile`, `passkeys`, `audit`, `system` | dipertahankan, disederhanakan | hapus 2FA, invite email, override permission |

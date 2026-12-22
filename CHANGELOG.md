@@ -5,6 +5,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ## [Unreleased]
 
+### Diubah
+
+- Router Go disederhanakan setelah hash router: hanya `/` yang menyajikan
+  `index.html`, path lain hanya menyajikan file embedded yang ada, dan path
+  klien lama (`/login`, `/budget/...`) mengembalikan `404 not_found` tanpa
+  fallback SPA.
+
 ### Ditambahkan
 
 - PWA installable dengan `vite-plugin-pwa`: manifest Bajet + ikon 192/512/

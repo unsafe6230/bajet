@@ -35,9 +35,16 @@ func TestEmbeddedSPAServesIndexAndHashedAssets(t *testing.T) {
 	if got := script.header.Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
 		t.Fatalf("asset cache-control=%q want %q", got, "public, max-age=31536000, immutable")
 	}
-	route := c.get(t, "/some/client/route")
-	if route.status != http.StatusOK || !bytes.Contains(route.body, []byte(`<div id="app">`)) {
-		t.Fatalf("SPA fallback status=%d body=%s", route.status, route.body)
+	for _, path := range []string{"/some/client/route", "/login", "/budget/2026-12"} {
+		route := c.get(t, path)
+		if route.status != http.StatusNotFound {
+			t.Fatalf("unknown path %s status=%d want 404", path, route.status)
+		}
+	}
+	indexHTML := c.get(t, "/index.html")
+	if indexHTML.status != http.StatusOK ||
+		!bytes.Contains(indexHTML.body, []byte(`<div id="app">`)) {
+		t.Fatalf("GET /index.html status=%d body=%s", indexHTML.status, indexHTML.body)
 	}
 	missing := c.get(t, "/assets/missing-file.js")
 	if missing.status != http.StatusNotFound {
