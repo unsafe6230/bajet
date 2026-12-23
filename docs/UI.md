@@ -312,6 +312,12 @@ adalah data baris, bukan `row.original`).
   `commitEdit`), atau komponen edit inline seperti `InlineTextCell`.
 - `loading` menampilkan skeleton, `empty-text` menampilkan `DataGridEmpty`.
   Layar yang punya kartu mobile terpisah tetap memakai cabang `isWide`.
+- `fill` membuat DataGrid mengambil sisa tinggi induk dan scroll hanya di dalam
+  area baris, sementara header kolom dan footer tetap terlihat. Pasangkan dengan
+  `AppLayout fill` (body tidak ikut scroll di desktop) serta induk `flex min-h-0
+  flex-1 flex-col`; filter/toolbar halaman dan paginasi menjadi `shrink-0`.
+  Register transaksi dan tabel anggaran memakai pola ini agar filter, header
+  tabel, dan paginasi diam sementara hanya baris yang bergulir.
 
 ### Form dalam modal
 

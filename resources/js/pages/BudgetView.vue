@@ -1262,10 +1262,33 @@ function selectChild(row: BudgetRow): void {
     selectedId.value = row.category.id;
   }
 }
+
+const content = ref<HTMLElement | null>(null);
+
+function forwardWheel(event: WheelEvent): void {
+  if (event.ctrlKey) {
+    return;
+  }
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest("[data-grid-scroll]")) {
+    return;
+  }
+  const aside = target?.closest("aside");
+  const panel = aside?.querySelector<HTMLElement>("[data-budget-panel-scroll]");
+  if (panel && panel.scrollHeight > panel.clientHeight + 1) {
+    return;
+  }
+  const scroll = content.value?.querySelector<HTMLElement>("[data-grid-scroll]");
+  if (!scroll || scroll.scrollHeight <= scroll.clientHeight) {
+    return;
+  }
+  event.preventDefault();
+  scroll.scrollTop += event.deltaY;
+}
 </script>
 
 <template>
-  <AppLayout :title="t('nav.budget')" hide-navbar>
+  <AppLayout :title="t('nav.budget')" hide-navbar fill>
     <template #toolbar>
       <header class="bajet-page-header px-4 py-3 sm:px-5">
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -1363,14 +1386,19 @@ function selectChild(row: BudgetRow): void {
       </header>
     </template>
 
-    <div class="grid gap-4 py-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div
+      ref="content"
+      class="grid gap-4 py-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)]"
+      @wheel="forwardWheel">
       <div
         v-if="isWide"
-        class="min-w-0 overflow-x-auto"
+        class="flex min-w-0 flex-col lg:min-h-0"
         @keydown.capture="openActiveRowMenu"
         @contextmenu.capture="captureBudgetContext">
         <DataGrid
           v-model:expanded="expanded"
+          fill
+          class="lg:min-h-0 lg:flex-1"
           :rows="rows"
           :columns="columns"
           :loading="view.isPending.value"
@@ -1642,8 +1670,8 @@ function selectChild(row: BudgetRow): void {
         <UEmpty v-if="rows.length === 0" :title="t('common.empty')" :icon="icons.empty" />
       </div>
 
-      <aside v-if="isDesktop" class="hidden lg:block">
-        <div class="sticky top-4">
+      <aside v-if="isDesktop" class="hidden min-h-0 lg:block">
+        <div data-budget-panel-scroll class="h-full overflow-y-auto">
           <CategoryPanel
             v-if="selected"
             :category="selected"

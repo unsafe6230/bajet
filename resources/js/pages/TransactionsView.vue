@@ -490,7 +490,7 @@ useShortcuts({
 </script>
 
 <template>
-  <AppLayout :title="t('transaction.title')" hide-navbar>
+  <AppLayout :title="t('transaction.title')" hide-navbar fill>
     <template #toolbar>
       <header class="bajet-page-header px-4 py-3 sm:px-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -518,8 +518,8 @@ useShortcuts({
       </header>
     </template>
 
-    <div class="space-y-0 py-0">
-      <div class="flex flex-wrap items-center gap-2.5 px-4 py-3">
+    <div class="space-y-0 py-0 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+      <div class="flex flex-wrap items-center gap-2.5 px-4 py-3 lg:shrink-0">
         <UInput
           ref="searchInput"
           v-model="search"
@@ -527,33 +527,41 @@ useShortcuts({
           :placeholder="t('transaction.searchPlaceholder')"
           :aria-label="t('common.search')"
           class="w-56" />
-        <USelectMenu
-          v-model="accountFilter"
-          :items="accountOptions"
-          label-key="label"
-          value-key="value"
-          :aria-label="t('transaction.filterAccount')"
-          class="w-44" />
-        <USelectMenu
-          v-model="categoryFilter"
-          :items="categoryOptions"
-          label-key="label"
-          value-key="value"
-          search-input
-          :aria-label="t('transaction.filterCategory')"
-          class="w-44" />
-        <USelectMenu
-          v-model="stateFilter"
-          :items="stateOptions"
-          label-key="label"
-          value-key="value"
-          :aria-label="t('transaction.filterState')"
-          class="w-40" />
+        <UFormField :label="t('transaction.filterAccount')" orientation="horizontal" size="sm">
+          <USelectMenu
+            v-model="accountFilter"
+            :items="accountOptions"
+            label-key="label"
+            value-key="value"
+            :aria-label="t('transaction.filterAccount')"
+            class="w-44" />
+        </UFormField>
+        <UFormField :label="t('transaction.filterCategory')" orientation="horizontal" size="sm">
+          <USelectMenu
+            v-model="categoryFilter"
+            :items="categoryOptions"
+            label-key="label"
+            value-key="value"
+            search-input
+            :aria-label="t('transaction.filterCategory')"
+            class="w-44" />
+        </UFormField>
+        <UFormField :label="t('transaction.filterState')" orientation="horizontal" size="sm">
+          <USelectMenu
+            v-model="stateFilter"
+            :items="stateOptions"
+            label-key="label"
+            value-key="value"
+            :aria-label="t('transaction.filterState')"
+            class="w-40" />
+        </UFormField>
       </div>
 
       <UContextMenu v-if="isWide" :items="contextMenuItems" :ui="{ content: 'w-52' }">
-        <div @contextmenu.capture="captureTransactionContext">
+        <div class="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col" @contextmenu.capture="captureTransactionContext">
           <DataGrid
+            fill
+            class="lg:min-h-0 lg:flex-1"
             :rows="items"
             :columns="columns"
             :get-row-id="rowId"
@@ -767,7 +775,7 @@ useShortcuts({
         </SwipeRow>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:shrink-0">
         <p class="text-muted text-sm">
           {{ t("transaction.page", { page: pageInfo?.page ?? 1 }) }} · {{ pageInfo?.total ?? 0 }}
         </p>

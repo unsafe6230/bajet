@@ -98,6 +98,7 @@ function onOpen(value: boolean): void {
   </span>
   <UButton
     v-else
+    data-grid-cell-trigger
     color="neutral"
     variant="ghost"
     size="xs"

@@ -91,6 +91,7 @@ const props = withDefaults(
     ariaLabel?: string;
     stickyHeader?: boolean;
     stickyFooter?: boolean;
+    fill?: boolean;
     showDefaultExpander?: boolean;
     virtual?: boolean;
     rowHeight?: number;
@@ -128,6 +129,7 @@ const props = withDefaults(
     loading: false,
     stickyHeader: true,
     stickyFooter: true,
+    fill: false,
     showDefaultExpander: true,
     contextMenu: false,
     virtual: false,
@@ -610,6 +612,7 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
   <div
     ref="root"
     class="data-grid flex min-w-0 flex-col"
+    :class="props.fill ? 'min-h-0' : ''"
     :data-density="grid.density.value"
     @copy="onRootCopy"
     @paste="onRootPaste">
@@ -630,8 +633,13 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
         :is-row-selected="grid.isRowSelected"
         :set-density="grid.setDensity" />
     </DataGridToolbar>
-    <div :class="$slots['mobile-card'] ? 'hidden lg:block' : ''">
-      <div ref="scrollRef" class="relative overflow-auto" :style="scrollContainerStyle">
+    <div :class="[$slots['mobile-card'] ? 'hidden lg:block' : '', props.fill ? 'flex min-h-0 flex-1 flex-col' : '']">
+      <div
+        ref="scrollRef"
+        data-grid-scroll
+        class="relative overflow-auto"
+        :class="props.fill ? 'min-h-0 flex-1' : ''"
+        :style="scrollContainerStyle">
         <div
           role="grid"
           :aria-label="props.ariaLabel"

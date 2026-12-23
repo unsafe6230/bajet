@@ -17,7 +17,13 @@ import { useLogoutMutation, useMeQuery } from "@/queries/auth";
 import { useBudgetsQuery } from "@/queries/budget";
 import { useAccountsQuery } from "@/queries/ledger";
 
-const props = defineProps<{ title?: string; hideNavbar?: boolean; hideUndo?: boolean }>();
+const props = defineProps<{ title?: string; hideNavbar?: boolean; hideUndo?: boolean; fill?: boolean }>();
+
+const panelBodyClass = computed(() =>
+  props.fill
+    ? "flex flex-col flex-1 min-h-0 overflow-y-auto gap-0 p-0 pb-20 sm:p-0 sm:pb-20 lg:overflow-hidden lg:pb-0"
+    : "flex flex-col flex-1 min-h-0 overflow-y-auto gap-0 p-0 pb-20 sm:p-0 sm:pb-20 lg:pb-0",
+);
 
 const route = useRoute();
 const router = useRouter();
@@ -432,9 +438,7 @@ useShortcuts({ palette: openPalette, search: openPalette });
       </template>
     </UDashboardSidebar>
 
-    <UDashboardPanel
-      id="main"
-      :ui="{ body: 'flex flex-col flex-1 min-h-0 overflow-y-auto gap-0 p-0 pb-20 sm:p-0 sm:pb-20 lg:pb-0' }">
+    <UDashboardPanel id="main" :ui="{ body: panelBodyClass }">
       <template #header>
         <UDashboardNavbar v-if="!hideNavbar" :title="title ?? budgetName" class="hidden lg:flex">
           <template #right>

@@ -104,7 +104,14 @@ const selectedClass = computed(() => {
   return props.column.pinned ? "ring-primary/40 ring-1 ring-inset" : "bg-primary/10";
 });
 
+function isInlineTrigger(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-grid-cell-trigger]") !== null;
+}
+
 function isInteractive(target: EventTarget | null): boolean {
+  if (isInlineTrigger(target)) {
+    return false;
+  }
   return (
     target instanceof Element &&
     target.closest("input, textarea, select, button, a, [contenteditable='true'], [draggable='true']") !== null
@@ -254,7 +261,7 @@ onBeforeUnmount(stopDrag);
     :tabindex="active ? 0 : -1"
     :data-grid-cell="`${rowIndex}:${columnIndex}`"
     :data-grid-column="column.id"
-    class="data-grid-cell focus-visible:ring-primary outline-none focus-visible:ring-2 focus-visible:ring-inset"
+    class="data-grid-cell focus-visible:ring-primary relative outline-none focus-visible:ring-2 focus-visible:ring-inset"
     :class="[alignClass, densityClass, pinnedClass, selectedClass, editingClass]"
     :style="pinnedStyle"
     @focus="onFocus"

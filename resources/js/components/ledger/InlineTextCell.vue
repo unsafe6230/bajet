@@ -90,6 +90,7 @@ function onKeydown(event: KeyboardEvent): void {
   </span>
   <UButton
     v-else
+    data-grid-cell-trigger
     color="neutral"
     variant="ghost"
     size="xs"

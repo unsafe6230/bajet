@@ -75,3 +75,9 @@ tr.bajet-reorder-after > td {
 .data-grid-row-drop-after {
   box-shadow: inset 0 -2px 0 0 var(--ui-primary);
 }
+
+[data-grid-cell-trigger]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
