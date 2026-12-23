@@ -81,6 +81,7 @@ function onKeydown(event: KeyboardEvent): void {
     :inputmode="type === 'decimal' ? 'decimal' : undefined"
     :aria-label="label"
     size="xs"
+    variant="ghost"
     class="w-full tabular-nums"
     :class="align === 'right' ? 'text-right' : ''"
     @keydown="onKeydown"

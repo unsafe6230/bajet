@@ -52,6 +52,7 @@ function onKeydown(event: KeyboardEvent): void {
     inputmode="decimal"
     autofocus
     size="sm"
+    variant="soft"
     class="w-full text-right tabular-nums"
     @keydown="onKeydown"
     @blur="commit" />

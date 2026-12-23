@@ -83,6 +83,7 @@ function onOpen(value: boolean): void {
     value-key="value"
     search-input
     size="xs"
+    variant="soft"
     class="w-full"
     :aria-label="label"
     :create-item="createItem"
