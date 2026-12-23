@@ -252,7 +252,9 @@ function onClick(event: MouseEvent): void {
     return;
   }
   cellRef.value?.focus();
-  props.rowClick?.({ event, row: props.row, rowId: props.rowId, rowIndex: props.rowIndex });
+  if (!isInlineTrigger(event.target)) {
+    props.rowClick?.({ event, row: props.row, rowId: props.rowId, rowIndex: props.rowIndex });
+  }
   if (grid.selectionMode.value === "row") {
     if (event.shiftKey) {
       grid.selectRow(props.rowId, { range: true });

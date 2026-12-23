@@ -2,8 +2,6 @@
 import { CalendarDate } from "@internationalized/date";
 import { computed, ref, watch } from "vue";
 
-import AvailablePill from "@/components/budget/AvailablePill.vue";
-import InlineAmount from "@/components/budget/InlineAmount.vue";
 import { t } from "@/i18n/id";
 import type { MonthCategory } from "@/lib/contracts/budget";
 import type { Transaction } from "@/lib/contracts/ledger";
@@ -41,9 +39,7 @@ const emit = defineEmits<{
 }>();
 
 const assigned = computed(() => minorFromWire(props.category.assigned_minor));
-const activity = computed(() => minorFromWire(props.category.activity_minor));
 const available = computed(() => minorFromWire(props.category.available_minor));
-const carry = computed(() => available.value - assigned.value - activity.value);
 const underfunded = computed(() => minorFromWire(props.category.target?.underfunded_minor ?? "0.00"));
 const targetAmount = computed(() => formatMoney(props.category.target?.amount_minor ?? "0.00"));
 
@@ -320,41 +316,6 @@ function recentLabel(entry: Transaction): string {
     </template>
 
     <div class="space-y-4 p-4">
-      <div class="space-y-1">
-        <div class="flex items-center justify-between gap-3">
-          <span class="text-muted text-xs font-medium">{{ t("budget.columnAvailable") }}</span>
-          <AvailablePill :value="category.available_minor" :category="category" size="md" />
-        </div>
-        <p v-if="available < 0" class="text-error text-right text-xs font-medium">
-          {{ t("budget.statusOver", { amount: formatMinor(Math.abs(available)) }) }}
-        </p>
-      </div>
-
-      <dl class="divide-default divide-y text-sm">
-        <div class="flex items-center justify-between gap-3 py-2.5">
-          <dt class="text-muted">{{ t("budget.carry") }}</dt>
-          <dd class="text-right tabular-nums" :class="carry < 0 ? 'text-error' : 'text-default'">
-            {{ formatMinor(carry) }}
-          </dd>
-        </div>
-        <div class="flex items-center justify-between gap-3 py-2.5">
-          <dt class="text-muted">{{ t("budget.columnAssigned") }}</dt>
-          <dd class="min-w-0">
-            <InlineAmount
-              :value="category.assigned_minor"
-              :label="`${t('budget.columnAssigned')} ${category.name}`"
-              @save="(minor: number) => emit('assign', minor)" />
-          </dd>
-        </div>
-        <div class="flex items-center justify-between gap-3 py-2.5">
-          <dt class="text-muted">{{ t("budget.columnActivity") }}</dt>
-          <dd class="text-right tabular-nums" :class="activity < 0 ? 'text-default' : 'text-success'">
-            {{ formatMinor(activity) }}
-          </dd>
-        </div>
-      </dl>
-
-      <USeparator />
       <section class="space-y-2">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-highlighted text-xs font-semibold">{{ t("settings.targets") }}</h3>

@@ -107,7 +107,7 @@ tabel pos, dan panel detail. Bahasa tetap Bahasa Indonesia sehari-hari
   dan `Sisa` memakai `AvailablePill` (hijau = target penuh, kuning = kurang,
   merah = lewat; tanpa target = teks biasa).
 - **Panel detail pos** menempel di kanan pada desktop dan slideover di mobile:
-  angka Sisa, rincian bulan lalu/dialokasikan/terpakai, kartu Target dengan
+  kartu Target dengan
   form inline dengan field berbeda per jadwal seperti video: tab `UTabs` 4
   pilihan (mingguan, bulanan, tahunan, khusus; `by_date` lama di backend tidak
   ditampilkan), `Yang dibutuhkan`/`Nominal target`; mingguan memilih hari
