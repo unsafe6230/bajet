@@ -133,7 +133,6 @@ const columns = computed<DataGridColumn<Transaction>[]>(() => {
       minWidth: 96,
     },
     { id: "state", header: "", align: "center", width: 48, minWidth: 48, resizable: false },
-    { id: "actions", header: "", width: 40, minWidth: 40, resizable: false },
   );
   return list;
 });
@@ -689,17 +688,6 @@ useShortcuts({
                   size="xs"
                   @click="toggleCleared(row)" />
               </UTooltip>
-            </template>
-
-            <template #cell-actions="{ row }">
-              <UDropdownMenu :items="rowMenu(row)" :content="{ align: 'end' }">
-                <UButton
-                  :icon="icons.more"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  :aria-label="t('common.actions')" />
-              </UDropdownMenu>
             </template>
           </DataGrid>
         </div>
