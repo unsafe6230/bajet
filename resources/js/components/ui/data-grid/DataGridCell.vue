@@ -3,7 +3,12 @@ import { computed, onBeforeUnmount, ref } from "vue";
 
 import { useDataGridContext } from "@/lib/data-grid/context";
 import { dataGridRowAriaIndex } from "@/lib/data-grid/headerGroups";
-import type { DataGridCellPosition, DataGridCellSlotProps, DataGridColumn } from "@/lib/data-grid/types";
+import type {
+  DataGridCellPosition,
+  DataGridCellSlotProps,
+  DataGridColumn,
+  DataGridRowClickEvent,
+} from "@/lib/data-grid/types";
 
 const props = defineProps<{
   row: T;
@@ -16,6 +21,7 @@ const props = defineProps<{
   hasChildren?: boolean;
   expanded?: boolean;
   toggleExpanded?: () => void;
+  rowClick?: (event: DataGridRowClickEvent<T>) => void;
   ariaRowIndex?: number;
 }>();
 
@@ -223,6 +229,7 @@ function onClick(event: MouseEvent): void {
     return;
   }
   cellRef.value?.focus();
+  props.rowClick?.({ event, row: props.row, rowId: props.rowId, rowIndex: props.rowIndex });
   if (grid.selectionMode.value === "row") {
     if (event.shiftKey) {
       grid.selectRow(props.rowId, { range: true });

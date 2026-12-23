@@ -181,6 +181,13 @@ export interface DataGridContextMenuEvent<T = unknown> extends DataGridCellEvent
   y: number;
 }
 
+export interface DataGridRowClickEvent<T = unknown> {
+  event: MouseEvent;
+  row: T;
+  rowId: string;
+  rowIndex: number;
+}
+
 export interface DataGridCellSlotProps<T = unknown> {
   row: T;
   rowId: DataGridRowId;

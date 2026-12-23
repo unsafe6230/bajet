@@ -412,6 +412,7 @@ Setiap fase berakhir dengan `just verify` hijau dan bisa di-`docker run`.
 | **P30** | Drag-and-drop urutan kelompok/pos; grup pembayaran kartu otomatis terkunci di slotnya (tidak harus paling bawah) | urutan tersimpan atomik + undo, grup kredit tidak bisa dipindah/diubah urutannya, tes backend + util frontend hijau
 | **P32a** | Pengingat umum per anggaran (recurrence, biaya perkiraan, pos terkait) + halaman kalender minggu/bulan/tahun | CRUD/complete + undo, occurrence akhir bulan/kabisat, kalender menggabungkan pengingat & jadwal, tes backend + kontrak + frontend hijau; notifikasi & rutinitas ditahan
 | **P32b** | Login pihak ketiga (OIDC, Google, Apple) dengan goth + pengaturan admin untuk registrasi publik | konfigurasi provider tersimpan di DB tanpa membocorkan secret, callback state tervalidasi, registrasi publik bisa dibuka/ditutup, tes backend + kontrak + frontend hijau
+| **P33** | DataGrid komposit: fondasi, tata letak/kolom (resize, pin, urut, sembunyi), seleksi + clipboard, edit inline + menu konteks, baris bersarang + urut ulang, virtualisasi + mode server manual; migrasi register Transaksi dan tabel anggaran desktop | lebar/urutan/pin/sembunyi tersimpan per `gridId`, seleksi sel/baris/rentang + salin TSV, edit inline + validasi, menu konteks, baris bersarang + drag urut, virtualisasi tinggi tetap, paginasi manual milik pemanggil; tes util frontend + type-check + gate hijau; `UTable` tetap untuk tabel ringkas lain dan kartu mobile tidak berubah
 
 ## 11. Spike yang harus selesai sebelum fase terkait
 

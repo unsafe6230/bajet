@@ -10,6 +10,7 @@ import CategoryPanel from "@/components/budget/CategoryPanel.vue";
 import InlineAmount from "@/components/budget/InlineAmount.vue";
 import ReorderHandle from "@/components/budget/ReorderHandle.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
+import DataGrid from "@/components/ui/data-grid/DataGrid.vue";
 import UndoButtons from "@/components/undo/UndoButtons.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
@@ -17,6 +18,7 @@ import AppLayout from "@/layouts/AppLayout.vue";
 import { useBudgetSummary } from "@/lib/activeBudget";
 import { useRouteBudgetId } from "@/lib/budgetRoute";
 import type { MonthCategory, MonthView } from "@/lib/contracts/budget";
+import type { DataGridColumn, DataGridRowClickEvent } from "@/lib/data-grid/types";
 import { currentMonth, monthLabel, monthName, shiftMonth } from "@/lib/dates";
 import { icons } from "@/lib/icons";
 import { formatMinor, formatMoney, minorFromWire, minorToWire, parseAmountInput } from "@/lib/money";
@@ -62,13 +64,6 @@ interface BudgetRow {
   children: BudgetRow[];
 }
 
-interface BudgetColumn {
-  id: string;
-  header: string;
-  accessorKey?: string;
-  meta?: { class?: { th?: string; td?: string } };
-}
-
 const filters = computed(() => [
   { value: "all", label: t("budget.filterAll") },
   { value: "under", label: t("budget.filterUnder") },
@@ -77,16 +72,12 @@ const filters = computed(() => [
   { value: "skipped", label: t("budget.filterSkipped") },
 ]);
 
-const columns: BudgetColumn[] = [
-  { id: "name", header: t("budget.group"), accessorKey: "name" },
-  { id: "assigned", header: t("budget.columnAssigned"), meta: { class: { th: "text-right", td: "text-right" } } },
-  {
-    id: "activity",
-    header: t("budget.columnActivity"),
-    meta: { class: { th: "hidden text-right sm:table-cell", td: "hidden text-right sm:table-cell" } },
-  },
-  { id: "available", header: t("budget.columnAvailable"), meta: { class: { th: "text-right", td: "text-right" } } },
-  { id: "actions", header: "", meta: { class: { th: "w-10", td: "w-10" } } },
+const columns: DataGridColumn<BudgetRow>[] = [
+  { id: "name", header: t("budget.group"), minWidth: 220 },
+  { id: "assigned", header: t("budget.columnAssigned"), align: "right", width: 128, minWidth: 110 },
+  { id: "activity", header: t("budget.columnActivity"), align: "right", width: 120, minWidth: 100 },
+  { id: "available", header: t("budget.columnAvailable"), align: "right", width: 136, minWidth: 110 },
+  { id: "actions", header: "", width: 40, minWidth: 40, resizable: false },
 ];
 
 const route = useRoute();
@@ -293,12 +284,12 @@ function locateRow(x: number, y: number): { row: BudgetRow; rect: DOMRect } | nu
   if (!element) {
     return null;
   }
-  const tableRow = element.closest("tbody tr");
-  if (tableRow) {
-    const marker = tableRow.querySelector<HTMLElement>("[data-reorder-id]");
-    const row = rowsById.value.get(marker?.dataset.reorderId ?? "");
+  const gridRow = element.closest<HTMLElement>("[data-row-id]");
+  const gridRowId = gridRow?.dataset.rowId;
+  if (gridRow && gridRowId) {
+    const row = rowsById.value.get(gridRowId);
     if (row) {
-      return { row, rect: tableRow.getBoundingClientRect() };
+      return { row, rect: gridRow.getBoundingClientRect() };
     }
   }
   const marker = element.closest<HTMLElement>("[data-reorder-id]");
@@ -715,18 +706,12 @@ function moveCategory(id: string, delta: number): void {
 
 function captureBudgetContext(event: MouseEvent): void {
   const element = event.target as HTMLElement | null;
-  const rowElement = element?.closest("tbody tr");
-  if (!rowElement) {
+  const rowElement = element?.closest<HTMLElement>("[data-row-id]");
+  const rowIdValue = rowElement?.dataset.rowId;
+  if (!rowIdValue) {
     return;
   }
-  const body = rowElement.parentElement;
-  if (!body) {
-    return;
-  }
-  const index = Array.from(body.children).indexOf(rowElement);
-  const flat = rows.value.flatMap((group) => [group, ...(expanded.value[group.id] === false ? [] : group.children)]);
-  const name = rowElement.querySelector("td")?.innerText.trim().split("\n")[0] ?? "";
-  const row = flat.find((entry) => entry.name === name) ?? flat[index];
+  const row = rowsById.value.get(rowIdValue);
   if (!row || row.pendingGroupId) {
     return;
   }
@@ -750,15 +735,15 @@ function absolute(wire: string): string {
   return formatMinor(Math.abs(minorFromWire(wire)));
 }
 
-function assignRow(row: { original: BudgetRow }, minor: number): void {
-  if (row.original.category) {
-    assign(row.original.category, minor);
+function assignRow(row: BudgetRow, minor: number): void {
+  if (row.category) {
+    assign(row.category, minor);
   }
 }
 
-function selectRow(_event: Event, row: { original: BudgetRow }): void {
-  if (row.original.category) {
-    selectedId.value = row.original.category.id;
+function selectRow(event: DataGridRowClickEvent<BudgetRow>): void {
+  if (event.row.category) {
+    selectedId.value = event.row.category.id;
   }
 }
 
@@ -787,7 +772,7 @@ function openActiveRowMenu(event: KeyboardEvent): void {
   if (!target || target.closest("button, input, a, [contenteditable]")) {
     return;
   }
-  const trigger = target.closest("tr")?.querySelector<HTMLButtonElement>("[data-row-actions]");
+  const trigger = target.closest("[data-row-id]")?.querySelector<HTMLButtonElement>("[data-row-actions]");
   if (!trigger) {
     return;
   }
@@ -1257,15 +1242,15 @@ function fundedColor(category: MonthCategory): "success" | "warning" | "error" {
   return underfunded > 0 ? "warning" : "success";
 }
 
-function rowClass(row: { original: BudgetRow }): string {
-  const classes = row.original.category ? [] : ["bg-elevated/40"];
-  if (row.original.hidden) {
+function rowClass(row: BudgetRow): string {
+  const classes = row.category ? [] : ["bg-elevated/40"];
+  if (row.hidden) {
     classes.push("opacity-60");
   }
-  if (row.original.category?.id === selectedId.value) {
+  if (row.category?.id === selectedId.value) {
     classes.push("bg-primary/10");
   }
-  const dragState = dragClass(row.original);
+  const dragState = dragClass(row);
   if (dragState !== "") {
     classes.push(dragState);
   }
@@ -1384,22 +1369,22 @@ function selectChild(row: BudgetRow): void {
         class="min-w-0 overflow-x-auto"
         @keydown.capture="openActiveRowMenu"
         @contextmenu.capture="captureBudgetContext">
-        <UTable
+        <DataGrid
           v-model:expanded="expanded"
-          :data="rows"
+          :rows="rows"
           :columns="columns"
           :loading="view.isPending.value"
           :get-row-id="rowId"
           :get-sub-rows="subRows"
-          :on-select="selectRow"
-          :meta="{ class: { tr: rowClass } }"
-          :empty="t('common.empty')"
-          :ui="{
-            th: 'px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted',
-            td: 'px-2 py-1.5 align-middle empty:hidden',
-          }">
-          <template #name-cell="{ row }">
-            <div v-if="row.original.pendingGroupId" class="flex items-center gap-2 md:pl-5">
+          :row-class="rowClass"
+          :empty-text="t('common.empty')"
+          :aria-label="t('budget.title')"
+          :show-default-expander="false"
+          grid-id="budget"
+          sticky-header
+          @row-click="selectRow">
+          <template #cell-name="{ row, expanded, toggleExpanded }">
+            <div v-if="row.pendingGroupId" class="flex items-center gap-2 md:pl-5">
               <UInput
                 v-model="newCategoryName"
                 data-new-category-input
@@ -1424,123 +1409,100 @@ function selectChild(row: BudgetRow): void {
                 :aria-label="t('common.cancel')"
                 @click="cancelCategoryCreate" />
             </div>
-            <div v-else-if="!row.original.category" :data-reorder-id="row.original.id" class="flex items-center gap-2">
+            <div v-else-if="!row.category" class="flex items-center gap-2">
               <ReorderHandle
-                :label="row.original.name"
-                :locked="row.original.locked"
+                :label="row.name"
+                :locked="row.locked"
                 :disabled="filter !== 'all'"
-                @start="(event: PointerEvent) => startDrag(event, 'group', row.original)" />
+                @start="(event: PointerEvent) => startDrag(event, 'group', row)" />
               <UButton
-                v-if="row.original.children.length > 0"
+                v-if="row.children.length > 0"
                 :icon="icons.next"
                 color="neutral"
                 variant="ghost"
                 size="xs"
-                :aria-label="t('budget.toggleGroup', { name: row.original.name })"
-                :class="row.getIsExpanded() ? 'rotate-90' : ''"
-                @click="row.toggleExpanded()" />
-              <span class="text-highlighted text-sm font-semibold">{{ row.original.name }}</span>
-              <UBadge
-                v-if="row.original.hidden"
-                color="neutral"
-                variant="subtle"
-                size="sm"
-                :label="t('budget.hidden')" />
+                :aria-label="t('budget.toggleGroup', { name: row.name })"
+                :class="expanded ? 'rotate-90' : ''"
+                @click="toggleExpanded?.()" />
+              <span class="text-highlighted text-sm font-semibold">{{ row.name }}</span>
+              <UBadge v-if="row.hidden" color="neutral" variant="subtle" size="sm" :label="t('budget.hidden')" />
               <UButton
-                v-if="!row.original.locked"
+                v-if="!row.locked"
                 :icon="icons.add"
                 color="neutral"
                 variant="ghost"
                 size="xs"
-                :aria-label="`${t('budget.addCategory')} ${row.original.name}`"
-                @click.stop="startCategoryCreate(row.original.id)" />
+                :aria-label="`${t('budget.addCategory')} ${row.name}`"
+                @click.stop="startCategoryCreate(row.id)" />
             </div>
-            <div v-else :data-reorder-id="row.original.id" class="flex min-w-0 flex-col gap-1 md:pl-5">
+            <div v-else class="flex min-w-0 flex-col gap-1 md:pl-5">
               <div class="flex flex-wrap items-center gap-2">
                 <ReorderHandle
-                  :label="row.original.name"
-                  :locked="row.original.locked"
+                  :label="row.name"
+                  :locked="row.locked"
                   :disabled="filter !== 'all'"
-                  @start="(event: PointerEvent) => startDrag(event, 'category', row.original)" />
-                <span class="text-highlighted text-sm font-medium">{{ row.original.name }}</span>
-                <UBadge
-                  v-if="row.original.hidden"
-                  color="neutral"
-                  variant="subtle"
-                  size="sm"
-                  :label="t('budget.hidden')" />
-                <UBadge
-                  v-if="row.original.snoozed"
-                  color="warning"
-                  variant="subtle"
-                  size="sm"
-                  :label="t('budget.snoozed')" />
+                  @start="(event: PointerEvent) => startDrag(event, 'category', row)" />
+                <span class="text-highlighted text-sm font-medium">{{ row.name }}</span>
+                <UBadge v-if="row.hidden" color="neutral" variant="subtle" size="sm" :label="t('budget.hidden')" />
+                <UBadge v-if="row.snoozed" color="warning" variant="subtle" size="sm" :label="t('budget.snoozed')" />
               </div>
               <p
-                v-if="row.original.category && categoryHint(row.original.category)"
+                v-if="row.category && categoryHint(row.category)"
                 class="text-xs"
-                :class="minorFromWire(row.original.available) < 0 ? 'text-error font-medium' : 'text-muted'">
-                {{ categoryHint(row.original.category) }}
+                :class="minorFromWire(row.available) < 0 ? 'text-error font-medium' : 'text-muted'">
+                {{ categoryHint(row.category) }}
               </p>
               <UProgress
-                v-if="row.original.category?.target && !row.original.snoozed"
-                :model-value="fundedPercent(row.original.category)"
-                :color="fundedColor(row.original.category)"
+                v-if="row.category?.target && !row.snoozed"
+                :model-value="fundedPercent(row.category)"
+                :color="fundedColor(row.category)"
                 size="xs"
                 class="max-w-48" />
             </div>
           </template>
 
-          <template #assigned-cell="{ row }">
-            <span
-              v-if="!row.original.category && !row.original.pendingGroupId"
-              class="text-highlighted text-sm font-medium tabular-nums">
-              {{ formatMoney(row.original.assigned) }}
+          <template #cell-assigned="{ row }">
+            <span v-if="!row.category && !row.pendingGroupId" class="text-highlighted text-sm font-medium tabular-nums">
+              {{ formatMoney(row.assigned) }}
             </span>
             <InlineAmount
-              v-else-if="row.original.category"
-              :value="row.original.category.assigned_minor"
-              :label="`${t('budget.columnAssigned')} ${row.original.name}`"
+              v-else-if="row.category"
+              :value="row.category.assigned_minor"
+              :label="`${t('budget.columnAssigned')} ${row.name}`"
               @save="(minor: number) => assignRow(row, minor)" />
           </template>
 
-          <template #activity-cell="{ row }">
+          <template #cell-activity="{ row }">
             <span
-              v-if="!row.original.pendingGroupId"
+              v-if="!row.pendingGroupId"
               class="tabular-nums"
-              :class="!row.original.category ? 'text-highlighted text-sm font-medium' : 'text-muted text-sm'">
-              {{ formatMoney(row.original.activity) }}
+              :class="!row.category ? 'text-highlighted text-sm font-medium' : 'text-muted text-sm'">
+              {{ formatMoney(row.activity) }}
             </span>
           </template>
 
-          <template #available-cell="{ row }">
+          <template #cell-available="{ row }">
             <span
-              v-if="!row.original.category && !row.original.pendingGroupId"
+              v-if="!row.category && !row.pendingGroupId"
               class="text-sm font-semibold tabular-nums"
-              :class="minorFromWire(row.original.available) < 0 ? 'text-error' : 'text-highlighted'">
-              {{ formatMoney(row.original.available) }}
+              :class="minorFromWire(row.available) < 0 ? 'text-error' : 'text-highlighted'">
+              {{ formatMoney(row.available) }}
             </span>
-            <AvailablePill
-              v-else-if="row.original.category"
-              :value="row.original.available"
-              :category="row.original.category" />
+            <AvailablePill v-else-if="row.category" :value="row.available" :category="row.category" />
           </template>
 
-          <template #actions-cell="{ row }">
-            <UDropdownMenu
-              v-if="!row.original.pendingGroupId"
-              :items="rowMenuFor(row.original)"
-              :content="{ align: 'end' }">
+          <template #cell-actions="{ row }">
+            <UDropdownMenu v-if="!row.pendingGroupId" :items="rowMenuFor(row)" :content="{ align: 'end' }">
               <UButton
                 :icon="icons.more"
                 color="neutral"
                 variant="ghost"
                 size="xs"
                 data-row-actions
-                :aria-label="t('budget.actionsFor', { name: row.original.name })" />
+                :aria-label="t('budget.actionsFor', { name: row.name })" />
             </UDropdownMenu>
           </template>
-        </UTable>
+        </DataGrid>
       </div>
 
       <div v-else class="min-w-0 space-y-3">

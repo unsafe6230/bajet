@@ -39,6 +39,7 @@ import type {
   DataGridFocus,
   DataGridGetRowId,
   DataGridRowClass,
+  DataGridRowClickEvent,
   DataGridRowDropPosition,
   DataGridRowDropTarget,
   DataGridRowId,
@@ -90,6 +91,7 @@ const props = withDefaults(
     ariaLabel?: string;
     stickyHeader?: boolean;
     stickyFooter?: boolean;
+    showDefaultExpander?: boolean;
     virtual?: boolean;
     rowHeight?: number;
     overscan?: number;
@@ -126,6 +128,7 @@ const props = withDefaults(
     loading: false,
     stickyHeader: true,
     stickyFooter: true,
+    showDefaultExpander: true,
     contextMenu: false,
     virtual: false,
     rowHeight: DEFAULT_ROW_HEIGHT,
@@ -158,6 +161,7 @@ const emit = defineEmits<{
   "update:expanded": [state: DataGridExpandedState];
   "expanded-change": [state: DataGridExpandedState];
   "row-reorder": [event: DataGridRowReorderEvent<T>];
+  "row-click": [event: DataGridRowClickEvent<T>];
 }>();
 
 const root = ref<HTMLElement | null>(null);
@@ -560,6 +564,10 @@ const context: DataGridContext<T> = {
 
 provide(DATA_GRID_CONTEXT, context as unknown as DataGridContext<unknown>);
 
+function handleRowClick(event: DataGridRowClickEvent<T>): void {
+  emit("row-click", event);
+}
+
 const renderedRows = computed(() => {
   const hasExpandedSlot = Boolean(slots.expanded);
   let detailCount = 0;
@@ -667,9 +675,11 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
                 :row-index="entry.node.rowIndex"
                 :row-id="entry.node.rowId"
                 :depth="entry.node.depth"
+                :show-default-expander="props.showDefaultExpander"
                 :has-children="entry.node.hasChildren"
                 :expanded="entry.node.expanded"
                 :toggle-expanded="() => grid.toggleRowExpanded(entry.node.rowId)"
+                :row-click="handleRowClick"
                 :aria-row-index="entry.rowAriaIndex"
                 :class="props.rowClass?.(entry.node.row, entry.node.rowIndex)"
                 :style="rowStyleFor(entry.node)"

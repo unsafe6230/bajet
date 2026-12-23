@@ -7,6 +7,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
 
 ### Diubah
 
+- Register transaksi desktop (`TransactionsView`) dan tabel anggaran desktop
+  (`BudgetView`) kini memakai `DataGrid`; `UTable` tetap dipakai untuk tabel
+  ringkas lain dan kartu mobile tidak berubah.
+- Tabel anggaran desktop memakai baris bersarang `DataGrid`
+  (`getSubRows`/`expanded`), kontrol buka/tutup + handle drag sendiri
+  (`showDefaultExpander=false`), `rowClass`, dan klik baris untuk memilih pos;
+  drag-and-drop, klik kanan edit, edit nominal inline, panel detail, serta
+  kartu mobile tetap.
 - Tema disamakan dengan dokumen Nuxt UI (Sky/Mist, Figtree, Material Symbols,
   radius 0.25rem, default `MD, Soft`): `vite.config.ts` memuat mapping ikon dan
   default varian soft untuk tombol/badge/input, `global.css` memakai variabel
@@ -24,6 +32,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
   fallback SPA.
 
 ### Ditambahkan
+
+- Komponen `DataGrid` komposit beserta util `lib/data-grid/*`: tata letak kolom
+  (resize, pin, urut, sembunyi, tersimpan per `gridId`), seleksi sel/baris/
+  rentang + salin tempel TSV, edit inline dengan validasi, menu konteks, baris
+  bersarang + urut ulang, header grup/footer lengket, kartu mobile, virtualisasi
+  tinggi baris tetap, dan mode manual untuk paginasi server.
 
 - Login pihak ketiga dengan `github.com/markbates/goth`: OIDC, Google, dan
   Apple. Admin dapat mengatur provider dan membuka/menutup registrasi publik di

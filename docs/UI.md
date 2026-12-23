@@ -192,7 +192,7 @@ warna memakai token semantik Nuxt UI (`bg-default`, `bg-elevated`, `text-error`,
 | Layout beranda | `UDashboardGroup` + `UDashboardSidebar` + `UDashboardPanel` + `UDashboardNavbar` + `UDashboardToolbar` |
 | Sidebar/nav | `UNavigationMenu` di dalam `UDashboardSidebar`, `UDashboardSidebarToggle` |
 | Konten terpusat (auth, setup) | `UContainer` + `UCard` |
-| Tabel data | `DataGrid` untuk register transaksi (`gridId`, seleksi, clipboard, resize kolom, `#cell-<kolom>` slot) atau `UTable` (`v-model:row-selection`, `#<kolom>-cell` slot, `:loading`) |
+| Tabel data | `DataGrid` untuk register transaksi dan tabel anggaran desktop (`gridId`, seleksi, clipboard, resize kolom, baris bersarang, `#cell-<kolom>` slot) atau `UTable` untuk tabel ringkas lain (`v-model:row-selection`, `#<kolom>-cell` slot, `:loading`) |
 | Tab pilihan | `UTabs` (`variant="pill"`, `:content="false"`) |
 | Baris kosong | `UEmpty` (icon, title, action; `variant="naked"` bila di dalam `UCard`) |
 | Tombol | `UButton` (+ `UFieldGroup` untuk tombol bulan) |
@@ -238,34 +238,17 @@ warna memakai token semantik Nuxt UI (`bg-default`, `bg-elevated`, `text-error`,
 
 ### Tabel anggaran
 
-```vue
-<UTable
-  :data="rows"
-  :columns="columns"
-  :loading="query.isPending.value"
-  v-model:expanded="expanded"
-  @select="select"
->
-  <template #name-cell="{ row }">
-    <span :class="{ 'opacity-50': row.original.isHidden }">{{ row.original.name }}</span>
-    <UBadge v-if="row.original.target" ... />
-  </template>
-  <template #assigned-cell="{ row }">
-    <InlineAmount :value="row.original.assignedMinor" @save="assign(row.original, $event)" />
-  </template>
-</UTable>
-```
-
-Baris grup memakai `expanded` + `row.original.children`; subtotal grup dihitung
-di `queries/budget.ts`, bukan di template. `meta.class.tr` dipakai untuk
-menyorot baris terpilih dan latar baris grup; sel Sisa memakai `AvailablePill`.
+Tabel anggaran desktop (`BudgetView`) memakai `DataGrid` dengan baris grup dan
+pos lewat `getSubRows`; kartu mobile tetap cabang terpisah. Subtotal grup
+dihitung di `queries/budget.ts`, bukan di template. Sel Sisa memakai
+`AvailablePill`. Pola lengkap ada di bagian Grid data.
 
 ### Grid data (`DataGrid`)
 
 `DataGrid` (`components/ui/data-grid/DataGrid.vue`) dipakai untuk register
-transaksi; `UTable` tetap untuk tabel ringkas lain. Slot sel bernama
-`#cell-<id>` dengan props `{ row, rowId, rowIndex, ... }` (`row` adalah data
-baris, bukan `row.original`).
+transaksi dan tabel anggaran desktop; `UTable` tetap untuk tabel ringkas lain.
+Slot sel bernama `#cell-<id>` dengan props `{ row, rowId, rowIndex, ... }` (`row`
+adalah data baris, bukan `row.original`).
 
 ```vue
 <DataGrid
@@ -286,7 +269,39 @@ baris, bukan `row.original`).
 ```
 
 - `gridId` menyimpan lebar, urutan, pin, dan kolom tersembunyi di localStorage
-  (`bajet:data-grid:v1:<gridId>`); `defaultColumnLayout` mengatur awal.
+  (`bajet:data-grid:v1:<gridId>`); `defaultColumnLayout` mengatur awal. Register
+  transaksi memakai `gridId="transactions"`, tabel anggaran `gridId="budget"`.
+- Baris bersarang memakai `getSubRows` + `expanded` terkontrol
+  (`v-model:expanded`, `getRowId`). `BudgetView` memakai `@row-click` untuk
+  memilih pos (`{ event, row, rowId, rowIndex }`, target interaktif diabaikan)
+  dan `row-class` untuk latar grup, baris tersembunyi/terpilih, serta indikator
+  drag (`bajet-reorder-*`).
+
+```vue
+<DataGrid
+  v-model:expanded="expanded"
+  :rows="rows"
+  :columns="columns"
+  :get-row-id="rowId"
+  :get-sub-rows="subRows"
+  :loading="view.isPending.value"
+  :row-class="rowClass"
+  :empty-text="t('common.empty')"
+  :aria-label="t('budget.title')"
+  :show-default-expander="false"
+  grid-id="budget"
+  sticky-header
+  @row-click="selectRow">
+  <template #cell-name="{ row, expanded, toggleExpanded }">...</template>
+</DataGrid>
+```
+
+- `show-default-expander="false"` mematikan tombol buka/tutup, spacer, dan
+  indentasi bawaan agar pemanggil bisa memakai kontrol sendiri (di anggaran:
+  `ReorderHandle`, tombol buka/tutup aksesibel, dan indentasi pos). Prop ini
+  default `true` untuk pemakai lain.
+- Seleksi baris tetap memakai `selection-mode="row"`/`range`; klik baris biasa
+  memakai `@row-click` tanpa mengubah mode seleksi.
 - `selection-mode="range"` menyalakan seleksi sel dan salin TSV. Sel berisi
   tombol/input tetap interaktif sehingga double-click edit inline dan menu baris
   bekerja; jangan menonaktifkan seleksi global.

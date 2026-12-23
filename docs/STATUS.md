@@ -1,6 +1,6 @@
 # Status — Bajet
 
-Tanggal: 2026-12-22. Fase terakhir: **P32b (login OIDC/Google/Apple dan registrasi publik)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
+Tanggal: 2026-12-23. Fase terakhir: **P33 (DataGrid komposit dan migrasi Transaksi + Anggaran)**. Rilis terakhir: **v1.0.1** (tema `sky`/`mist` + logo
 "tinta"; tanpa perubahan data atau API). P0–P9 selesai dan ter-commit
 (`2e357a4` P9, `fb8c01e` rilis 1.0.0, `a5f8b10` rilis 1.0.1).
 
@@ -13,6 +13,45 @@ Tanggal: 2026-12-22. Fase terakhir: **P32b (login OIDC/Google/Apple dan registra
 | `just verify` | exit 0 (frontend, Go, hygiene, `desktop-check` 11 test, `mobile-check` 25 test) |
 | Publikasi image | workflow `Release image` pada push tag `v1.0.1` → success (`gh run list`) |
 | Deploy | container `bajet` di VM di-recreate ke `ghcr.io/unsafe6230/bajet:1.0.1` (`a5f8b103…`, 2026-12-13T11:22:41Z); `/health` → `{"status":"ok","version":"1.0.1"}`, `/ready` → database+sessions `ok`, status `healthy` |
+
+## P33 — DataGrid komposit dan migrasi Transaksi + Anggaran (2026-12-23)
+
+### Selesai
+
+- Fondasi `DataGrid` (`components/ui/data-grid/DataGrid.vue`, `lib/data-grid/*`):
+  `useDataGrid` untuk kolom, urutan, sort, densitas, layout tersimpan di
+  localStorage per `gridId` (`bajet:data-grid:v1:<gridId>`), seleksi sel/baris/
+  rentang + salin tempel TSV, edit inline (commit/validasi/batal), menu konteks,
+  resize/pin/urut/sembunyi kolom, header grup + footer lengket, dan slot kartu
+  mobile.
+- Baris bersarang lewat `getSubRows` + `expanded` terkontrol (`v-model:expanded`,
+  `getRowId`) dengan batas kedalaman/anti-siklus; urut ulang baris menjaga slot
+  baris terkunci; `showDefaultExpander=false` memungkinkan kontrol buka/tutup,
+  handle drag, dan indentasi sendiri. Virtualisasi tinggi baris tetap dan mode
+  manual (`manualSorting`, `totalRows`) untuk paginasi server.
+- Register transaksi desktop (`TransactionsView`) bermigrasi ke `DataGrid`
+  (`gridId="transactions"`, `selection-mode="range"`): edit inline tanggal,
+  penerima, pos, akun, catatan, dan nominal; salin TSV; menu konteks; modal dan
+  paginasi server tetap. Kartu mobile tidak berubah.
+- Tabel anggaran desktop (`BudgetView`) bermigrasi ke `DataGrid`
+  (`gridId="budget"`, `show-default-expander=false`): baris grup/pos lewat
+  `getSubRows` + `expanded`, tombol buka/tutup grup, `ReorderHandle` dan drag
+  kelompok/pos, `rowClass` (grup, tersembunyi, terpilih, indikator drag),
+  `@row-click` memilih pos, klik kanan popover edit lewat `[data-row-id]`,
+  edit nominal inline, `AvailablePill`, menu baris, shortcut, dan panel detail
+  tetap. Kartu mobile dan seluruh perilakunya tidak berubah.
+- Tes: `bun test resources/js` 163 lulus (21 file, termasuk suite
+  `lib/data-grid/*`), `bun x vue-tsc --build`, `just check-ui`,
+  `just check-icons`, `just format-check`, dan `just verify` hijau.
+
+### Catatan
+
+- `UTable` tetap dipakai untuk tabel ringkas lain; hanya register transaksi dan
+  tabel anggaran desktop yang pindah ke `DataGrid`.
+- Virtualisasi `DataGrid` mengasumsikan tinggi baris tetap (`rowHeight`);
+  paginasi server sepenuhnya milik pemanggil lewat `manualSorting`/`totalRows`.
+- Layout kolom disimpan per `gridId`; `BudgetView` memakai `gridId="budget"`
+  bersama semua anggaran, `TransactionsView` memakai `gridId="transactions"`.
 
 ## P32b — login OIDC/Google/Apple dan registrasi publik (2026-12-22)
 
