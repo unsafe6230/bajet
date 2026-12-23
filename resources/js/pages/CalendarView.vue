@@ -295,29 +295,17 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <UFieldGroup>
-              <UButton
-                :icon="icons.previous"
-                color="neutral"
-                variant="outline"
-                :aria-label="t('calendar.prev')"
-                @click="shift(-1)" />
-              <UButton color="neutral" variant="ghost" :label="t('calendar.today')" @click="goToday" />
-              <UButton
-                :icon="icons.next"
-                color="neutral"
-                variant="outline"
-                :aria-label="t('calendar.next')"
-                @click="shift(1)" />
+              <UButton :icon="icons.previous" color="neutral" :aria-label="t('calendar.prev')" @click="shift(-1)" />
+              <UButton color="neutral" :label="t('calendar.today')" @click="goToday" />
+              <UButton :icon="icons.next" color="neutral" :aria-label="t('calendar.next')" @click="shift(1)" />
             </UFieldGroup>
-            <UFieldGroup>
-              <UButton
-                v-for="option in viewOptions"
-                :key="option.value"
-                :label="option.label"
-                color="neutral"
-                :variant="view === option.value ? 'soft' : 'ghost'"
-                @click="setView(option.value as CalendarView)" />
-            </UFieldGroup>
+            <UTabs
+              :items="viewOptions"
+              :model-value="view"
+              :content="false"
+              size="sm"
+              :aria-label="t('calendar.view')"
+              @update:model-value="(value: string | number) => setView(String(value) as CalendarView)" />
             <UButton :icon="icons.add" :label="t('calendar.newReminder')" @click="openCreate" />
           </div>
         </div>

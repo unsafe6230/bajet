@@ -732,6 +732,7 @@ const messages = {
   "admin.siteSaveFailed": "Gagal menyimpan pengaturan situs.",
   "nav.calendar": "Kalender",
   "calendar.title": "Kalender",
+  "calendar.view": "Tampilan kalender",
   "calendar.week": "Minggu",
   "calendar.month": "Bulan",
   "calendar.year": "Tahun",
