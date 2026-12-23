@@ -527,16 +527,19 @@ useShortcuts({
           :placeholder="t('transaction.searchPlaceholder')"
           :aria-label="t('common.search')"
           class="w-56" />
-        <UFormField :label="t('transaction.filterAccount')" orientation="horizontal" size="sm">
+        <UFieldGroup>
+          <UBadge color="neutral" variant="subtle" :label="t('transaction.filterAccount')" />
           <USelectMenu
+            variant="outline"
             v-model="accountFilter"
             :items="accountOptions"
             label-key="label"
             value-key="value"
             :aria-label="t('transaction.filterAccount')"
             class="w-44" />
-        </UFormField>
-        <UFormField :label="t('transaction.filterCategory')" orientation="horizontal" size="sm">
+        </UFieldGroup>
+        <UFieldGroup>
+          <UBadge color="neutral" variant="outline" :label="t('transaction.filterCategory')" />
           <USelectMenu
             v-model="categoryFilter"
             :items="categoryOptions"
@@ -545,8 +548,9 @@ useShortcuts({
             search-input
             :aria-label="t('transaction.filterCategory')"
             class="w-44" />
-        </UFormField>
-        <UFormField :label="t('transaction.filterState')" orientation="horizontal" size="sm">
+        </UFieldGroup>
+        <UFieldGroup>
+          <UBadge color="neutral" variant="outline" :label="t('transaction.filterState')" />
           <USelectMenu
             v-model="stateFilter"
             :items="stateOptions"
@@ -554,7 +558,7 @@ useShortcuts({
             value-key="value"
             :aria-label="t('transaction.filterState')"
             class="w-40" />
-        </UFormField>
+        </UFieldGroup>
       </div>
 
       <UContextMenu v-if="isWide" :items="contextMenuItems" :ui="{ content: 'w-52' }">
