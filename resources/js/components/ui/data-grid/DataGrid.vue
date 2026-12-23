@@ -2,7 +2,12 @@
 import { computed, nextTick, provide, ref, shallowRef, useSlots, type StyleValue } from "vue";
 
 import { DATA_GRID_CONTEXT, type DataGridContext, type DataGridDropTarget } from "@/lib/data-grid/context";
-import { dataGridHeaderRowCount, resolveHeaderGroups, type ResolvedHeaderGroup } from "@/lib/data-grid/headerGroups";
+import {
+  dataGridHeaderRowCount,
+  dataGridRowAriaIndex,
+  resolveHeaderGroups,
+  type ResolvedHeaderGroup,
+} from "@/lib/data-grid/headerGroups";
 import { clampColumnWidth, numericLength } from "@/lib/data-grid/layout";
 import { columnValue } from "@/lib/data-grid/rowModel";
 import type {
@@ -17,9 +22,15 @@ import type {
   DataGridEditCommitEvent,
   DataGridEditingCell,
   DataGridEditErrorEvent,
+  DataGridExpandedState,
   DataGridFocus,
   DataGridGetRowId,
   DataGridRowClass,
+  DataGridRowDropPosition,
+  DataGridRowDropTarget,
+  DataGridRowId,
+  DataGridRowNode,
+  DataGridRowReorderEvent,
   DataGridSelection,
   DataGridSelectionMode,
   DataGridSort,
@@ -63,6 +74,18 @@ const props = withDefaults(
     defaultEditing?: DataGridEditingCell | null;
     contextMenu?: boolean;
     contextMenuLabel?: string;
+    getSubRows?: (row: T) => readonly T[] | undefined;
+    expanded?: DataGridExpandedState;
+    defaultExpanded?: DataGridExpandedState;
+    rowReorder?: boolean;
+    lockedRowIds?: readonly DataGridRowId[];
+    canReorderRow?: (context: {
+      row: T;
+      rowId: DataGridRowId;
+      targetRow: T;
+      targetId: DataGridRowId;
+      position: DataGridRowDropPosition;
+    }) => boolean;
   }>(),
   { loading: false, stickyHeader: true, stickyFooter: true, contextMenu: false },
 );
@@ -88,11 +111,16 @@ const emit = defineEmits<{
   "edit-cancel": [event: DataGridEditCancelEvent<T>];
   "edit-error": [event: DataGridEditErrorEvent<T>];
   "context-menu": [event: DataGridContextMenuEvent<T>];
+  "update:expanded": [state: DataGridExpandedState];
+  "expanded-change": [state: DataGridExpandedState];
+  "row-reorder": [event: DataGridRowReorderEvent<T>];
 }>();
 
 const root = ref<HTMLElement | null>(null);
 const draggingColumnId = ref<string | null>(null);
 const dropTarget = ref<DataGridDropTarget | null>(null);
+const draggingRowId = ref<string | null>(null);
+const rowDropTarget = ref<DataGridRowDropTarget | null>(null);
 
 const grid = useDataGrid<T>({
   rows: () => props.rows,
@@ -140,6 +168,17 @@ const grid = useDataGrid<T>({
   onEditCommit: (event) => emit("edit-commit", event),
   onEditCancel: (event) => emit("edit-cancel", event),
   onEditError: (event) => emit("edit-error", event),
+  getSubRows: props.getSubRows,
+  expanded: () => props.expanded,
+  defaultExpanded: props.defaultExpanded,
+  onExpandedChange: (state) => {
+    emit("update:expanded", state);
+    emit("expanded-change", state);
+  },
+  rowReorder: () => props.rowReorder,
+  lockedRowIds: () => props.lockedRowIds,
+  canReorderRow: props.canReorderRow,
+  onRowReorder: (event) => emit("row-reorder", event as DataGridRowReorderEvent<T>),
 });
 
 async function writeClipboardText(text: string): Promise<void> {
@@ -310,6 +349,8 @@ const context: DataGridContext<T> = {
   headerRowCount,
   draggingColumnId,
   dropTarget,
+  draggingRowId,
+  rowDropTarget,
   columnResizeLabel: computed(() => props.columnResizeLabel),
   onCellKeydown: handleCellKeydown,
   openContextMenu,
@@ -321,10 +362,35 @@ const context: DataGridContext<T> = {
   setDropTarget: (target) => {
     dropTarget.value = target;
   },
+  setDraggingRow: (rowId) => {
+    draggingRowId.value = rowId;
+  },
+  setRowDropTarget: (target) => {
+    rowDropTarget.value = target;
+  },
 };
 
 provide(DATA_GRID_CONTEXT, context as unknown as DataGridContext<unknown>);
 
+const renderedRows = computed(() => {
+  const hasExpandedSlot = Boolean(slots.expanded);
+  let detailCount = 0;
+  return grid.rowNodes.value.map((node: DataGridRowNode<T>) => {
+    const rowAriaIndex = dataGridRowAriaIndex(node.rowIndex, headerRowCount.value) + detailCount;
+    const showDetail = hasExpandedSlot && node.hasChildren && node.expanded;
+    const detailAriaIndex = showDetail ? rowAriaIndex + 1 : null;
+    if (showDetail) {
+      detailCount += 1;
+    }
+    return { node, rowAriaIndex, detailAriaIndex };
+  });
+});
+const ariaRowCount = computed(
+  () =>
+    headerRowCount.value +
+    grid.rowCount.value +
+    renderedRows.value.filter((entry) => entry.detailAriaIndex !== null).length,
+);
 const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
 </script>
 
@@ -355,7 +421,7 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
         <div
           role="grid"
           :aria-label="props.ariaLabel"
-          :aria-rowcount="grid.rowCount.value + headerRowCount"
+          :aria-rowcount="ariaRowCount"
           :aria-colcount="grid.columnCount.value"
           :aria-multiselectable="grid.selectionMode.value !== 'none' ? true : undefined"
           :aria-busy="props.loading ? 'true' : undefined"
@@ -384,25 +450,45 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
             </template>
           </DataGridEmpty>
           <div v-else role="rowgroup">
-            <DataGridRow
-              v-for="(row, rowIndex) in grid.sortedRows.value"
-              :key="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
-              :row="row"
-              :row-index="rowIndex"
-              :row-id="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
-              :class="props.rowClass?.(row, rowIndex)"
-              :style="props.rowStyle?.(row, rowIndex)"
-              :cell-class="props.cellClass"
-              :cell-style="props.cellStyle">
-              <template
-                v-for="(column, columnIndex) in grid.columns.value"
-                :key="column.id"
-                #[`cell-${column.id}`]="cellProps">
-                <slot :name="`cell-${column.id}`" v-bind="cellProps">
-                  {{ columnValue(row, column) ?? "" }}
-                </slot>
-              </template>
-            </DataGridRow>
+            <template v-for="entry in renderedRows" :key="entry.node.rowId">
+              <DataGridRow
+                :row="entry.node.row"
+                :row-index="entry.node.rowIndex"
+                :row-id="entry.node.rowId"
+                :depth="entry.node.depth"
+                :has-children="entry.node.hasChildren"
+                :expanded="entry.node.expanded"
+                :toggle-expanded="() => grid.toggleRowExpanded(entry.node.rowId)"
+                :aria-row-index="entry.rowAriaIndex"
+                :class="props.rowClass?.(entry.node.row, entry.node.rowIndex)"
+                :style="props.rowStyle?.(entry.node.row, entry.node.rowIndex)"
+                :cell-class="props.cellClass"
+                :cell-style="props.cellStyle">
+                <template v-for="column in grid.columns.value" :key="column.id" #[`cell-${column.id}`]="cellProps">
+                  <slot :name="`cell-${column.id}`" v-bind="cellProps">
+                    {{ columnValue(entry.node.row, column) ?? "" }}
+                  </slot>
+                </template>
+              </DataGridRow>
+              <div
+                v-if="entry.detailAriaIndex !== null"
+                role="row"
+                :aria-rowindex="entry.detailAriaIndex"
+                :data-grid-detail-for="entry.node.rowId"
+                class="data-grid-detail-row border-default border-b">
+                <div role="gridcell" aria-colindex="1" :aria-colspan="grid.columnCount.value" class="px-3 py-2">
+                  <slot
+                    name="expanded"
+                    :row="entry.node.row"
+                    :row-id="entry.node.rowId"
+                    :row-index="entry.node.rowIndex"
+                    :depth="entry.node.depth"
+                    :expanded="entry.node.expanded"
+                    :toggle-expanded="() => grid.toggleRowExpanded(entry.node.rowId)"
+                    :close="() => grid.setRowExpanded(entry.node.rowId, false)" />
+                </div>
+              </div>
+            </template>
           </div>
         </div>
         <DataGridFooter v-if="$slots.footer" :sticky="props.stickyFooter">
@@ -441,16 +527,21 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
       </div>
       <div v-else role="list" class="border-default bg-default border-y">
         <div
-          v-for="(row, rowIndex) in grid.sortedRows.value"
-          :key="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
+          v-for="node in grid.rowNodes.value"
+          :key="node.rowId"
           role="listitem"
-          :data-row-id="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
+          :data-row-id="node.rowId"
+          :data-depth="node.depth"
           class="border-default border-b px-3 py-3 last:border-b-0">
           <slot
             name="mobile-card"
-            :row="row"
-            :row-index="rowIndex"
-            :row-id="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
+            :row="node.row"
+            :row-index="node.rowIndex"
+            :row-id="node.rowId"
+            :depth="node.depth"
+            :has-children="node.hasChildren"
+            :expanded="node.expanded"
+            :toggle-expanded="() => grid.toggleRowExpanded(node.rowId)"
             :columns="grid.columns.value"
             :layout="grid.columnLayout.value"
             :selection="grid.selection.value"

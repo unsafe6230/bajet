@@ -15,6 +15,35 @@ export type DataGridRowId = string | number;
 
 export type DataGridGetRowId<T> = (row: T, index: number) => DataGridRowId;
 
+export type DataGridExpandedState = Record<string, boolean>;
+
+export type DataGridRowDropPosition = "before" | "after";
+
+export interface DataGridRowNode<T = unknown> {
+  row: T;
+  rowId: string;
+  rowIndex: number;
+  depth: number;
+  parentId: string | null;
+  hasChildren: boolean;
+  expanded: boolean;
+}
+
+export interface DataGridRowDropTarget {
+  rowId: string;
+  position: DataGridRowDropPosition;
+}
+
+export interface DataGridRowReorderEvent<T = unknown> {
+  rowId: string;
+  targetId: string;
+  position: DataGridRowDropPosition;
+  /** Visible row ids (expanded children included) after the move. */
+  order: string[];
+  row?: T;
+  targetRow?: T;
+}
+
 export type DataGridPinnedSide = "left" | "right";
 
 export type DataGridColumnWidth = number | string;
@@ -163,6 +192,10 @@ export interface DataGridCellSlotProps<T = unknown> {
   isEditable: boolean;
   draft: unknown;
   error: string | null;
+  depth?: number;
+  hasChildren?: boolean;
+  expanded?: boolean;
+  toggleExpanded?: () => void;
   startEdit: (initialValue?: unknown) => boolean;
   setEditDraft: (value: unknown) => void;
   commitEdit: (value?: unknown) => boolean;

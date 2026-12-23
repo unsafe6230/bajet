@@ -4,10 +4,19 @@ import {
   buildRowIds,
   columnValue,
   compareValues,
+  DATA_GRID_MAX_ROW_DEPTH,
+  findRowNode,
+  flattenRows,
   normalizeSort,
+  reorderRowIds,
+  reorderRowsWithLocks,
+  resolveExpandedState,
   resolveRowId,
+  rowIdsFromNodes,
+  setExpandedState,
   sortDirectionFor,
   sortRows,
+  toggleExpandedState,
   toggleSort,
 } from "./rowModel";
 import type { DataGridColumn } from "./types";
@@ -155,5 +164,135 @@ describe("sort state", () => {
   test("reports direction for a column", () => {
     expect(sortDirectionFor([{ columnId: "a", direction: "desc" }], "a")).toBe("desc");
     expect(sortDirectionFor([{ columnId: "a", direction: "desc" }], "b")).toBeNull();
+  });
+});
+
+interface TreeRow {
+  id: string;
+  name: string;
+  children?: TreeRow[];
+}
+
+const treeRows: TreeRow[] = [
+  {
+    id: "a",
+    name: "A",
+    children: [
+      { id: "a1", name: "A1", children: [{ id: "a11", name: "A11" }] },
+      { id: "a2", name: "A2" },
+    ],
+  },
+  { id: "b", name: "B" },
+];
+
+const getTreeSubRows = (row: TreeRow) => row.children;
+
+describe("row hierarchy", () => {
+  test("flattens visible rows with depth, parent, and visibility metadata", () => {
+    const collapsed = flattenRows(treeRows, { getSubRows: getTreeSubRows });
+    expect(
+      collapsed.map((node) => [node.rowId, node.rowIndex, node.depth, node.parentId, node.hasChildren, node.expanded]),
+    ).toEqual([
+      ["a", 0, 0, null, true, false],
+      ["b", 1, 0, null, false, false],
+    ]);
+
+    const expanded = flattenRows(treeRows, { getSubRows: getTreeSubRows, expanded: { a: true } });
+    expect(expanded.map((node) => [node.rowId, node.rowIndex, node.depth, node.parentId, node.expanded])).toEqual([
+      ["a", 0, 0, null, true],
+      ["a1", 1, 1, "a", false],
+      ["a2", 2, 1, "a", false],
+      ["b", 3, 0, null, false],
+    ]);
+
+    const nested = flattenRows(treeRows, { getSubRows: getTreeSubRows, expanded: { a: true, a1: true } });
+    expect(nested.map((node) => [node.rowId, node.rowIndex, node.depth, node.parentId])).toEqual([
+      ["a", 0, 0, null],
+      ["a1", 1, 1, "a"],
+      ["a11", 2, 2, "a1"],
+      ["a2", 3, 1, "a"],
+      ["b", 4, 0, null],
+    ]);
+  });
+
+  test("supports getRowId, ignores stale expanded ids, and does not mutate inputs", () => {
+    const snapshot = JSON.stringify(treeRows);
+    const expanded = { "row-a": true, ghost: true };
+    const nodes = flattenRows(treeRows, { getSubRows: getTreeSubRows, getRowId: (row) => `row-${row.id}`, expanded });
+    expect(nodes.map((node) => node.rowId)).toEqual(["row-a", "row-a1", "row-a2", "row-b"]);
+    expect(expanded).toEqual({ "row-a": true, ghost: true });
+    expect(JSON.stringify(treeRows)).toBe(snapshot);
+    expect(findRowNode(nodes, "row-a1")?.parentId).toBe("row-a");
+    expect(findRowNode(nodes, "missing")).toBeUndefined();
+    expect(rowIdsFromNodes(nodes)).toEqual(["row-a", "row-a1", "row-a2", "row-b"]);
+  });
+
+  test("stops cycles and caps deep hierarchies", () => {
+    const self: TreeRow = { id: "self", name: "Self" };
+    self.children = [self];
+    const selfNodes = flattenRows([self], { getSubRows: getTreeSubRows, expanded: { self: true } });
+    expect(selfNodes.map((node) => [node.rowId, node.hasChildren, node.expanded])).toEqual([["self", false, false]]);
+
+    const left: TreeRow = { id: "left", name: "Left" };
+    const right: TreeRow = { id: "right", name: "Right" };
+    left.children = [right];
+    right.children = [left];
+    const cycleNodes = flattenRows([left], { getSubRows: getTreeSubRows, expanded: { left: true, right: true } });
+    expect(cycleNodes.map((node) => node.rowId)).toEqual(["left", "right"]);
+    expect(cycleNodes[1]?.hasChildren).toBe(false);
+
+    let deep: TreeRow = { id: `d${DATA_GRID_MAX_ROW_DEPTH + 20}`, name: "Deep" };
+    for (let index = DATA_GRID_MAX_ROW_DEPTH + 19; index >= 1; index -= 1) {
+      deep = { id: `d${index}`, name: `Deep ${index}`, children: [deep] };
+    }
+    const deepExpanded = Object.fromEntries(
+      Array.from({ length: DATA_GRID_MAX_ROW_DEPTH + 20 }, (_, index) => [`d${index + 1}`, true]),
+    );
+    const deepNodes = flattenRows([deep], { getSubRows: getTreeSubRows, expanded: deepExpanded });
+    expect(deepNodes).toHaveLength(DATA_GRID_MAX_ROW_DEPTH);
+    expect(deepNodes.at(-1)?.depth).toBe(DATA_GRID_MAX_ROW_DEPTH - 1);
+  });
+
+  test("updates expanded state without mutating the previous map", () => {
+    const initial = { a: true };
+    const set = setExpandedState(initial, "b", true);
+    expect(set).toEqual({ a: true, b: true });
+    expect(initial).toEqual({ a: true });
+    expect(setExpandedState(set, 2, false)).toEqual({ a: true, b: true, "2": false });
+
+    const toggledOn = toggleExpandedState(initial, "b");
+    expect(toggledOn).toEqual({ a: true, b: true });
+    const toggledOff = toggleExpandedState(toggledOn, "a");
+    expect(toggledOff).toEqual({ a: false, b: true });
+    expect(initial).toEqual({ a: true });
+
+    expect(resolveExpandedState(undefined, { a: true })).toEqual({ a: true });
+    expect(resolveExpandedState({ b: false }, { a: true })).toEqual({ b: false });
+  });
+});
+
+describe("row reorder", () => {
+  test("moves row ids before or after a target and validates drops", () => {
+    const ids = ["a", "b", "c"];
+    expect(reorderRowIds(ids, "c", "a", "before")).toEqual(["c", "a", "b"]);
+    expect(reorderRowIds(ids, "a", "c", "after")).toEqual(["b", "c", "a"]);
+    expect(reorderRowIds(ids, "a", "a", "before")).toEqual(["a", "b", "c"]);
+    expect(reorderRowIds(ids, "missing", "a", "before")).toEqual(["a", "b", "c"]);
+    expect(reorderRowIds(ids, "a", "missing", "after")).toEqual(["a", "b", "c"]);
+    expect(ids).toEqual(["a", "b", "c"]);
+  });
+
+  test("keeps locked rows in absolute slots and refuses locked drags or targets", () => {
+    const ids = ["a", "locked", "b", "c", "lockedTwo", "d"];
+    const moved = reorderRowsWithLocks(ids, "d", "a", "before", ["locked", "lockedTwo"]);
+    expect(moved).toEqual(["d", "locked", "a", "b", "lockedTwo", "c"]);
+    expect(moved[1]).toBe("locked");
+    expect(moved[4]).toBe("lockedTwo");
+    expect(ids).toEqual(["a", "locked", "b", "c", "lockedTwo", "d"]);
+
+    const locked = new Set(["locked"]);
+    expect(reorderRowsWithLocks(["a", "locked", "b"], "locked", "a", "before", locked)).toEqual(["a", "locked", "b"]);
+    expect(reorderRowsWithLocks(["a", "locked", "b"], "b", "locked", "before", locked)).toEqual(["a", "locked", "b"]);
+    expect(reorderRowsWithLocks(["a", "b"], "a", "a", "after", new Set())).toEqual(["a", "b"]);
   });
 });

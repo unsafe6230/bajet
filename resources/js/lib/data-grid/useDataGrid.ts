@@ -26,10 +26,17 @@ import {
   type ResolvedDataGridColumn,
 } from "./layout";
 import {
-  buildRowIds,
   columnValue,
+  findRowNode,
+  flattenRows,
   normalizeSort,
+  resolveExpandedState,
+  reorderRowsWithLocks,
+  rowIdKey,
+  rowIdsFromNodes,
+  setExpandedState,
   sortRows,
+  toggleExpandedState,
   toggleSort as toggleSortState,
   type DataGridSortInput,
   type ToggleSortOptions,
@@ -64,11 +71,15 @@ import type {
   DataGridEditErrorEvent,
   DataGridEditingCell,
   DataGridFocus,
+  DataGridExpandedState,
   DataGridGetRowId,
   DataGridPinnedSide,
   DataGridReorderEvent,
   DataGridResizeEvent,
+  DataGridRowDropPosition,
   DataGridRowId,
+  DataGridRowNode,
+  DataGridRowReorderEvent,
   DataGridSelection,
   DataGridSelectionMode,
   DataGridSort,
@@ -113,6 +124,20 @@ export interface UseDataGridOptions<T> {
   onEditCommit?: (event: DataGridEditCommitEvent<T>) => void;
   onEditCancel?: (event: DataGridEditCancelEvent<T>) => void;
   onEditError?: (event: DataGridEditErrorEvent<T>) => void;
+  getSubRows?: (row: T) => readonly T[] | undefined;
+  expanded?: MaybeRefOrGetter<DataGridExpandedState | undefined>;
+  defaultExpanded?: DataGridExpandedState;
+  onExpandedChange?: (state: DataGridExpandedState) => void;
+  rowReorder?: MaybeRefOrGetter<boolean | undefined>;
+  lockedRowIds?: MaybeRefOrGetter<readonly DataGridRowId[] | undefined>;
+  canReorderRow?: (context: {
+    row: T;
+    rowId: DataGridRowId;
+    targetRow: T;
+    targetId: DataGridRowId;
+    position: DataGridRowDropPosition;
+  }) => boolean;
+  onRowReorder?: (event: DataGridRowReorderEvent<T>) => void;
 }
 
 export interface UseDataGridReturn<T> {
@@ -123,8 +148,22 @@ export interface UseDataGridReturn<T> {
   allColumns: ComputedRef<readonly ResolvedDataGridColumn<T>[]>;
   hiddenColumns: ComputedRef<readonly ResolvedDataGridColumn<T>[]>;
   sortedRows: ComputedRef<readonly T[]>;
+  visibleRows: ComputedRef<readonly T[]>;
+  rowNodes: ComputedRef<readonly DataGridRowNode<T>[]>;
+  hasRowHierarchy: ComputedRef<boolean>;
   rowIds: ComputedRef<readonly string[]>;
   rowCount: ComputedRef<number>;
+  expanded: ComputedRef<DataGridExpandedState>;
+  rowReorder: ComputedRef<boolean>;
+  lockedRowIds: ComputedRef<readonly DataGridRowId[]>;
+  isRowExpanded: (rowId: DataGridRowId) => boolean;
+  toggleRowExpanded: (rowId: DataGridRowId) => boolean;
+  setRowExpanded: (rowId: DataGridRowId, expanded: boolean) => boolean;
+  rowHasChildren: (rowId: DataGridRowId) => boolean;
+  isRowLocked: (rowId: DataGridRowId) => boolean;
+  canDropRow: (rowId: DataGridRowId, targetId: DataGridRowId, position: DataGridRowDropPosition) => boolean;
+  moveRow: (rowId: DataGridRowId, targetId: DataGridRowId, position: DataGridRowDropPosition) => boolean;
+  reorderRows: (rowId: DataGridRowId, targetId: DataGridRowId, position: DataGridRowDropPosition) => boolean;
   columnCount: ComputedRef<number>;
   gridTemplate: ComputedRef<string>;
   gridStyle: ComputedRef<Record<string, string>>;
@@ -304,10 +343,38 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
   });
   const pinnedOffsets = computed<DataGridPinnedOffsets>(() => resolvedLayout.value.offsets);
 
-  const sortedRows = computed(() => sortRows(rows.value, sourceColumns.value, sort.value));
-  const rowIds = computed(() => buildRowIds(sortedRows.value, options.getRowId));
-  const rowCount = computed(() => sortedRows.value.length);
+  const internalExpanded = ref<DataGridExpandedState>({ ...options.defaultExpanded });
+
+  function controlledExpanded(): DataGridExpandedState | undefined {
+    return options.expanded ? toValue(options.expanded) : undefined;
+  }
+
+  const expanded = computed<DataGridExpandedState>(() =>
+    resolveExpandedState(controlledExpanded(), internalExpanded.value),
+  );
+
+  const rowNodes = computed<DataGridRowNode<T>[]>(() => {
+    const sourceSubRows = options.getSubRows;
+    const getSubRows = sourceSubRows
+      ? (row: T) => sortRows(sourceSubRows(row) ?? [], sourceColumns.value, sort.value)
+      : undefined;
+    return flattenRows(sortRows(rows.value, sourceColumns.value, sort.value), {
+      getRowId: options.getRowId,
+      getSubRows,
+      expanded: expanded.value,
+    });
+  });
+  const visibleRows = computed(() => rowNodes.value.map((node) => node.row));
+  const sortedRows = visibleRows;
+  const hasRowHierarchy = computed(() => rowNodes.value.some((node) => node.hasChildren));
+  const rowIds = computed(() => rowIdsFromNodes(rowNodes.value));
+  const rowCount = computed(() => rowNodes.value.length);
   const columnCount = computed(() => columns.value.length);
+  const rowReorder = computed(() => Boolean(options.rowReorder ? toValue(options.rowReorder) : false));
+  const lockedRowIds = computed<readonly DataGridRowId[]>(() => {
+    return options.lockedRowIds ? (toValue(options.lockedRowIds) ?? []) : [];
+  });
+  const lockedRowKeys = computed(() => new Set(lockedRowIds.value.map(rowIdKey)));
   const gridTemplate = computed(() => buildGridTemplate(columns.value));
   const gridStyle = computed(() => ({ [DATA_GRID_COLUMNS_VAR]: gridTemplate.value }));
 
@@ -562,6 +629,95 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
   function resetColumnLayout(): void {
     const defaults = pruneColumnLayout(options.defaultColumnLayout, sourceColumns.value);
     applyLayout(defaults);
+  }
+
+  function applyExpanded(next: DataGridExpandedState): void {
+    if (sameRecord(expanded.value, next)) {
+      return;
+    }
+    if (controlledExpanded() === undefined) {
+      internalExpanded.value = next;
+    }
+    options.onExpandedChange?.(next);
+  }
+
+  function rowNodeFor(rowId: DataGridRowId): DataGridRowNode<T> | undefined {
+    return findRowNode(rowNodes.value, rowIdKey(rowId));
+  }
+
+  function isRowExpanded(rowId: DataGridRowId): boolean {
+    return expanded.value[rowIdKey(rowId)] === true;
+  }
+
+  function rowHasChildren(rowId: DataGridRowId): boolean {
+    return rowNodeFor(rowId)?.hasChildren ?? false;
+  }
+
+  function setRowExpanded(rowId: DataGridRowId, value: boolean): boolean {
+    const node = rowNodeFor(rowId);
+    if (!node || !node.hasChildren || isRowExpanded(rowId) === value) {
+      return false;
+    }
+    applyExpanded(setExpandedState(expanded.value, rowIdKey(rowId), value));
+    return true;
+  }
+
+  function toggleRowExpanded(rowId: DataGridRowId): boolean {
+    const node = rowNodeFor(rowId);
+    if (!node || !node.hasChildren) {
+      return false;
+    }
+    const next = toggleExpandedState(expanded.value, rowIdKey(rowId));
+    if (sameRecord(expanded.value, next)) {
+      return false;
+    }
+    applyExpanded(next);
+    return true;
+  }
+
+  function isRowLocked(rowId: DataGridRowId): boolean {
+    return lockedRowKeys.value.has(rowIdKey(rowId));
+  }
+
+  function canDropRow(rowId: DataGridRowId, targetId: DataGridRowId, position: DataGridRowDropPosition): boolean {
+    if (!rowReorder.value) {
+      return false;
+    }
+    const activeKey = rowIdKey(rowId);
+    const targetKey = rowIdKey(targetId);
+    if (activeKey === targetKey || isRowLocked(activeKey) || isRowLocked(targetKey)) {
+      return false;
+    }
+    const activeNode = findRowNode(rowNodes.value, activeKey);
+    const targetNode = findRowNode(rowNodes.value, targetKey);
+    if (!activeNode || !targetNode) {
+      return false;
+    }
+    if (!options.canReorderRow) {
+      return true;
+    }
+    return options.canReorderRow({
+      row: activeNode.row,
+      rowId: activeKey,
+      targetRow: targetNode.row,
+      targetId: targetKey,
+      position,
+    });
+  }
+
+  function moveRow(rowId: DataGridRowId, targetId: DataGridRowId, position: DataGridRowDropPosition): boolean {
+    if (!canDropRow(rowId, targetId, position)) {
+      return false;
+    }
+    const activeKey = rowIdKey(rowId);
+    const targetKey = rowIdKey(targetId);
+    const currentOrder = rowIds.value;
+    const nextOrder = reorderRowsWithLocks(currentOrder, activeKey, targetKey, position, lockedRowKeys.value);
+    if (sameOrder(currentOrder, nextOrder)) {
+      return false;
+    }
+    options.onRowReorder?.({ rowId: activeKey, targetId: targetKey, position, order: nextOrder });
+    return true;
   }
 
   function cellEventAt(rowIndex: number, colIndex: number): DataGridCellEvent<T> | null {
@@ -857,8 +1013,22 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     allColumns,
     hiddenColumns,
     sortedRows,
+    visibleRows,
+    rowNodes,
+    hasRowHierarchy,
     rowIds,
     rowCount,
+    expanded,
+    rowReorder,
+    lockedRowIds,
+    isRowExpanded,
+    toggleRowExpanded,
+    setRowExpanded,
+    rowHasChildren,
+    isRowLocked,
+    canDropRow,
+    moveRow,
+    reorderRows: moveRow,
     columnCount,
     gridTemplate,
     gridStyle,

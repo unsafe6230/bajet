@@ -8,8 +8,10 @@ import type {
   DataGridColumn,
   DataGridColumnLayout,
   DataGridDensity,
+  DataGridExpandedState,
   DataGridReorderEvent,
   DataGridResizeEvent,
+  DataGridRowReorderEvent,
   DataGridSelection,
   DataGridSort,
 } from "./types";
@@ -666,5 +668,185 @@ describe("useDataGrid editing", () => {
     grid.handleKeydown({ key: "F2" });
     expect(grid.isEditing("1", "name")).toBe(true);
     expect(started).toHaveLength(2);
+  });
+});
+
+describe("useDataGrid hierarchy", () => {
+  interface TreeRow {
+    id: string;
+    name: string;
+    amount?: number;
+    children?: TreeRow[];
+  }
+
+  const treeRows: TreeRow[] = [
+    {
+      id: "g2",
+      name: "Beta",
+      children: [
+        { id: "g2b", name: "Zeta" },
+        { id: "g2a", name: "Alpha" },
+      ],
+    },
+    {
+      id: "g1",
+      name: "Alpha",
+      children: [
+        { id: "g1b", name: "Child B" },
+        { id: "g1a", name: "Child A" },
+      ],
+    },
+  ];
+
+  const treeColumns: DataGridColumn<TreeRow>[] = [
+    { id: "name", header: "Name", accessor: (row) => row.name, editable: true },
+    { id: "amount", header: "Amount", align: "right", accessor: (row) => row.amount ?? 0 },
+  ];
+
+  test("flattens sub rows, expands uncontrolled state, and sorts children recursively", () => {
+    const changes: DataGridExpandedState[] = [];
+    const grid = useDataGrid({
+      rows: treeRows,
+      columns: treeColumns,
+      getRowId: (row) => row.id,
+      getSubRows: (row) => row.children,
+      defaultSort: [{ columnId: "name", direction: "asc" }],
+      onExpandedChange: (state) => changes.push(state),
+    });
+    expect(grid.rowNodes.value.map((node) => [node.rowId, node.rowIndex, node.depth, node.parentId])).toEqual([
+      ["g1", 0, 0, null],
+      ["g2", 1, 0, null],
+    ]);
+    expect(grid.rowCount.value).toBe(2);
+    expect(grid.rowIds.value).toEqual(["g1", "g2"]);
+    expect(grid.sortedRows.value.map((row) => row.id)).toEqual(["g1", "g2"]);
+    expect(grid.visibleRows.value).toBe(grid.sortedRows.value);
+    expect(grid.rowNodes.value[0]).toMatchObject({ hasChildren: true, expanded: false });
+
+    expect(grid.toggleRowExpanded("g1")).toBe(true);
+    expect(changes).toEqual([{ g1: true }]);
+    expect(grid.rowIds.value).toEqual(["g1", "g1a", "g1b", "g2"]);
+    expect(grid.rowNodes.value.map((node) => node.depth)).toEqual([0, 1, 1, 0]);
+    expect(grid.rowCount.value).toBe(4);
+    expect(grid.isRowExpanded("g1")).toBe(true);
+    expect(grid.rowHasChildren("g1")).toBe(true);
+    expect(grid.rowHasChildren("g1a")).toBe(false);
+    expect(grid.rowHasChildren("missing")).toBe(false);
+
+    expect(grid.setRowExpanded("g1", false)).toBe(true);
+    expect(changes.at(-1)).toEqual({ g1: false });
+    expect(grid.rowIds.value).toEqual(["g1", "g2"]);
+    expect(grid.toggleRowExpanded("g1a")).toBe(false);
+    expect(grid.setRowExpanded("missing", true)).toBe(false);
+    expect(changes).toHaveLength(2);
+  });
+
+  test("supports controlled expanded state and default expansion", async () => {
+    const expanded = ref<DataGridExpandedState>({ g1: true });
+    const changes: DataGridExpandedState[] = [];
+    const grid = useDataGrid({
+      rows: treeRows,
+      columns: treeColumns,
+      getRowId: (row) => row.id,
+      getSubRows: (row) => row.children,
+      expanded,
+      onExpandedChange: (state) => {
+        changes.push(state);
+        expanded.value = state;
+      },
+    });
+    expect(grid.rowIds.value).toEqual(["g2", "g1", "g1b", "g1a"]);
+    grid.setRowExpanded("g1", false);
+    expect(changes.at(-1)).toEqual({ g1: false });
+    expect(grid.rowIds.value).toEqual(["g2", "g1"]);
+    await nextTick();
+    expect(grid.rowCount.value).toBe(2);
+    grid.toggleRowExpanded("g1");
+    expect(changes.at(-1)).toEqual({ g1: true });
+    expect(grid.rowIds.value).toEqual(["g2", "g1", "g1b", "g1a"]);
+
+    const defaultGrid = useDataGrid({
+      rows: treeRows,
+      columns: treeColumns,
+      getRowId: (row) => row.id,
+      getSubRows: (row) => row.children,
+      defaultExpanded: { g1: true, ghost: true },
+    });
+    expect(defaultGrid.rowIds.value).toEqual(["g2", "g1", "g1b", "g1a"]);
+  });
+
+  test("clamps focus, selection, and editing when a parent collapses", async () => {
+    const grid = useDataGrid({
+      rows: treeRows,
+      columns: treeColumns,
+      getRowId: (row) => row.id,
+      getSubRows: (row) => row.children,
+      defaultExpanded: { g1: true },
+      selectionMode: "range",
+      defaultSelection: { anchor: { rowIndex: 3, colIndex: 0 }, focus: { rowIndex: 3, colIndex: 0 }, rows: [] },
+    });
+    grid.focusCell(3, 0);
+    expect(grid.startEdit({ rowId: "g1a", columnId: "name" })).toBe(true);
+    expect(grid.editing.value).not.toBeNull();
+    grid.setRowExpanded("g1", false);
+    await nextTick();
+    expect(grid.rowIds.value).toEqual(["g2", "g1"]);
+    expect(grid.rowCount.value).toBe(2);
+    expect(grid.focus.value).toEqual({ rowIndex: 1, colIndex: 0 });
+    expect(grid.selection.value.focus).toEqual({ rowIndex: 1, colIndex: 0 });
+    expect(grid.selection.value.anchor).toEqual({ rowIndex: 1, colIndex: 0 });
+    expect(grid.editing.value).toBeNull();
+    expect(grid.editDraft.value).toBeUndefined();
+  });
+
+  test("moves rows while preserving locked slots and honoring canReorderRow", () => {
+    interface ReorderRow {
+      id: string;
+      name: string;
+    }
+    const reorderRows: ReorderRow[] = [
+      { id: "1", name: "One" },
+      { id: "2", name: "Two" },
+      { id: "3", name: "Three" },
+      { id: "4", name: "Four" },
+    ];
+    const reorderColumns: DataGridColumn<ReorderRow>[] = [{ id: "name", header: "Name", accessor: (row) => row.name }];
+    const events: DataGridRowReorderEvent[] = [];
+    const contexts: Array<{ rowId: string; targetId: string; position: "before" | "after" }> = [];
+    const grid = useDataGrid({
+      rows: reorderRows,
+      columns: reorderColumns,
+      getRowId: (row) => row.id,
+      rowReorder: true,
+      lockedRowIds: ["2"],
+      canReorderRow: (context) => {
+        contexts.push({ rowId: String(context.rowId), targetId: String(context.targetId), position: context.position });
+        return !(context.rowId === "3" && context.targetId === "1" && context.position === "before");
+      },
+      onRowReorder: (event) => events.push(event),
+    });
+    expect(grid.canDropRow("1", "1", "before")).toBe(false);
+    expect(grid.canDropRow("2", "1", "before")).toBe(false);
+    expect(grid.canDropRow("1", "2", "before")).toBe(false);
+    expect(grid.canDropRow("1", "missing", "before")).toBe(false);
+    expect(grid.canDropRow("3", "1", "before")).toBe(false);
+    expect(grid.canDropRow("1", "3", "after")).toBe(true);
+    expect(contexts.at(-1)).toEqual({ rowId: "1", targetId: "3", position: "after" });
+
+    expect(grid.moveRow("3", "1", "before")).toBe(false);
+    expect(events).toHaveLength(0);
+    expect(grid.moveRow("4", "1", "before")).toBe(true);
+    expect(events).toEqual([{ rowId: "4", targetId: "1", position: "before", order: ["4", "2", "1", "3"] }]);
+    expect(reorderRows.map((row) => row.id)).toEqual(["1", "2", "3", "4"]);
+
+    const disabled = useDataGrid({
+      rows: reorderRows,
+      columns: reorderColumns,
+      getRowId: (row) => row.id,
+      onRowReorder: (event) => events.push(event),
+    });
+    expect(disabled.canDropRow("1", "2", "before")).toBe(false);
+    expect(disabled.reorderRows("1", "2", "before")).toBe(false);
+    expect(events).toHaveLength(1);
   });
 });

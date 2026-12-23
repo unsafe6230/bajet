@@ -12,6 +12,11 @@ const props = defineProps<{
   columnIndex: number;
   rowId: string;
   value: unknown;
+  depth?: number;
+  hasChildren?: boolean;
+  expanded?: boolean;
+  toggleExpanded?: () => void;
+  ariaRowIndex?: number;
 }>();
 
 const grid = useDataGridContext<T>();
@@ -20,6 +25,9 @@ let dragging = false;
 let lastRowIndex = -1;
 let lastColIndex = -1;
 
+const rowAriaIndex = computed(
+  () => props.ariaRowIndex ?? dataGridRowAriaIndex(props.rowIndex, grid.headerRowCount.value),
+);
 const active = computed(() => grid.isActiveCell(props.rowIndex, props.columnIndex));
 const selected = computed(() => grid.isCellSelected(props.rowIndex, props.columnIndex, props.rowId));
 const editing = computed(() => grid.isEditing(props.rowId, props.column.id));
@@ -43,6 +51,10 @@ const slotProps = computed<DataGridCellSlotProps<T>>(() => ({
   isEditable: editable.value,
   draft: editing.value ? grid.editDraft.value : undefined,
   error: editing.value ? grid.editError.value : null,
+  depth: props.depth ?? 0,
+  hasChildren: props.hasChildren ?? false,
+  expanded: props.expanded ?? false,
+  toggleExpanded: props.toggleExpanded,
   startEdit: (initialValue?: unknown) =>
     grid.startEdit({ rowIndex: props.rowIndex, colIndex: props.columnIndex }, initialValue),
   setEditDraft: grid.setEditDraft,
@@ -88,7 +100,8 @@ const selectedClass = computed(() => {
 
 function isInteractive(target: EventTarget | null): boolean {
   return (
-    target instanceof Element && target.closest("input, textarea, select, button, a, [contenteditable='true']") !== null
+    target instanceof Element &&
+    target.closest("input, textarea, select, button, a, [contenteditable='true'], [draggable='true']") !== null
   );
 }
 
@@ -229,7 +242,7 @@ onBeforeUnmount(stopDrag);
     ref="cellRef"
     role="gridcell"
     :aria-colindex="columnIndex + 1"
-    :aria-rowindex="dataGridRowAriaIndex(rowIndex, grid.headerRowCount.value)"
+    :aria-rowindex="rowAriaIndex"
     :aria-selected="grid.selectionMode.value !== 'none' ? (selected ? 'true' : 'false') : undefined"
     :tabindex="active ? 0 : -1"
     :data-grid-cell="`${rowIndex}:${columnIndex}`"

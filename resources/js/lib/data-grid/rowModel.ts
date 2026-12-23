@@ -1,7 +1,10 @@
+import { reorderRelative, reorderWithAnchors } from "../reorder";
 import type {
   DataGridColumn,
+  DataGridExpandedState,
   DataGridGetRowId,
   DataGridRowId,
+  DataGridRowNode,
   DataGridSort,
   DataGridSortDirection,
   DataGridSortItem,
@@ -158,4 +161,126 @@ export function toggleSort(sort: DataGridSortInput, columnId: string, options: T
 export function sortDirectionFor(sort: DataGridSortInput, columnId: string): DataGridSortDirection | null {
   const item = normalizeSort(sort).find((entry) => entry.columnId === columnId);
   return item?.direction ?? null;
+}
+
+export interface FlattenRowsOptions<T> {
+  getRowId?: DataGridGetRowId<T>;
+  getSubRows?: (row: T) => readonly T[] | undefined;
+  expanded?: DataGridExpandedState;
+}
+
+export const DATA_GRID_MAX_ROW_DEPTH = 256;
+
+interface RowEntry<T> {
+  row: T;
+  rowId: string;
+}
+
+export function flattenRows<T>(rows: readonly T[], options: FlattenRowsOptions<T> = {}): DataGridRowNode<T>[] {
+  const { getRowId, getSubRows, expanded } = options;
+
+  function entriesOf(siblings: readonly T[]): RowEntry<T>[] {
+    return siblings.map((row, index) => ({ row, rowId: rowIdKey(resolveRowId(row, index, getRowId)) }));
+  }
+
+  function visit(
+    entries: readonly RowEntry<T>[],
+    parentId: string | null,
+    depth: number,
+    ancestors: ReadonlySet<string>,
+  ) {
+    for (const entry of entries) {
+      if (ancestors.has(entry.rowId)) {
+        continue;
+      }
+      const path = new Set(ancestors);
+      path.add(entry.rowId);
+      const children = entriesOf(getSubRows?.(entry.row) ?? []).filter((child) => !path.has(child.rowId));
+      const hasChildren = children.length > 0;
+      const isExpanded = hasChildren && expanded?.[entry.rowId] === true;
+      nodes.push({
+        row: entry.row,
+        rowId: entry.rowId,
+        rowIndex: nodes.length,
+        depth,
+        parentId,
+        hasChildren,
+        expanded: isExpanded,
+      });
+      if (isExpanded && depth + 1 < DATA_GRID_MAX_ROW_DEPTH) {
+        visit(children, entry.rowId, depth + 1, path);
+      }
+    }
+  }
+
+  const nodes: DataGridRowNode<T>[] = [];
+  visit(entriesOf(rows), null, 0, new Set());
+  return nodes;
+}
+
+export function findRowNode<T>(
+  nodes: readonly DataGridRowNode<T>[],
+  rowId: DataGridRowId,
+): DataGridRowNode<T> | undefined {
+  const key = rowIdKey(rowId);
+  return nodes.find((node) => node.rowId === key);
+}
+
+export function rowIdsFromNodes<T>(nodes: readonly DataGridRowNode<T>[]): string[] {
+  return nodes.map((node) => node.rowId);
+}
+
+export function setExpandedState(
+  state: DataGridExpandedState,
+  rowId: DataGridRowId,
+  expanded: boolean,
+): DataGridExpandedState {
+  return { ...state, [rowIdKey(rowId)]: expanded };
+}
+
+export function toggleExpandedState(state: DataGridExpandedState, rowId: DataGridRowId): DataGridExpandedState {
+  const key = rowIdKey(rowId);
+  return { ...state, [key]: !(state[key] === true) };
+}
+
+export function resolveExpandedState(
+  controlled: DataGridExpandedState | undefined,
+  fallback: DataGridExpandedState = {},
+): DataGridExpandedState {
+  return controlled === undefined ? fallback : controlled;
+}
+
+function lockedKeySet(lockedIds?: ReadonlySet<string> | readonly DataGridRowId[]): ReadonlySet<string> {
+  if (!lockedIds) {
+    return new Set();
+  }
+  if (lockedIds instanceof Set) {
+    return new Set(Array.from(lockedIds, (id) => rowIdKey(id)));
+  }
+  return new Set((lockedIds as readonly DataGridRowId[]).map(rowIdKey));
+}
+
+export function reorderRowIds(
+  ids: readonly string[],
+  activeId: string,
+  targetId: string,
+  position: "before" | "after",
+): string[] {
+  return reorderRelative([...ids], activeId, targetId, position === "after");
+}
+
+type ReorderRowsWithLocksTail = [
+  position: "before" | "after",
+  lockedIds?: ReadonlySet<string> | readonly DataGridRowId[],
+];
+
+export function reorderRowsWithLocks(
+  ids: readonly string[],
+  activeId: string,
+  targetId: string,
+  ...tail: ReorderRowsWithLocksTail
+): string[] {
+  const [position, lockedIds] = tail;
+  const locked = lockedKeySet(lockedIds);
+  return reorderWithAnchors({ ids: [...ids], locked, sourceId: activeId, targetId, after: position === "after" });
 }

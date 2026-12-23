@@ -9,4 +9,5 @@ export { default as DataGridHeaderCell } from "./DataGridHeaderCell.vue";
 export { default as DataGridLoading } from "./DataGridLoading.vue";
 export { default as DataGridResizeHandle } from "./DataGridResizeHandle.vue";
 export { default as DataGridRow } from "./DataGridRow.vue";
+export { default as DataGridRowDragHandle } from "./DataGridRowDragHandle.vue";
 export { default as DataGridToolbar } from "./DataGridToolbar.vue";

@@ -67,3 +67,11 @@ tr.bajet-reorder-after > td {
 .data-grid-dragging {
   opacity: 0.45;
 }
+
+.data-grid-row-drop-before {
+  box-shadow: inset 0 2px 0 0 var(--ui-primary);
+}
+
+.data-grid-row-drop-after {
+  box-shadow: inset 0 -2px 0 0 var(--ui-primary);
+}
