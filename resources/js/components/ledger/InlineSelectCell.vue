@@ -76,6 +76,7 @@ function onOpen(value: boolean): void {
 <template>
   <USelectMenu
     v-if="editing"
+    data-grid-cell-editor
     :model-value="draft"
     :items="items"
     :open="open"
@@ -83,7 +84,7 @@ function onOpen(value: boolean): void {
     value-key="value"
     search-input
     size="xs"
-    variant="soft"
+    variant="ghost"
     class="w-full"
     :aria-label="label"
     :create-item="createItem"

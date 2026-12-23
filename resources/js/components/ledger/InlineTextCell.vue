@@ -77,6 +77,7 @@ function onKeydown(event: KeyboardEvent): void {
     v-if="editing"
     ref="input"
     v-model="draft"
+    data-grid-cell-editor
     :type="type === 'date' ? 'date' : 'text'"
     :inputmode="type === 'decimal' ? 'decimal' : undefined"
     :aria-label="label"

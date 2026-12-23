@@ -48,11 +48,12 @@ function onKeydown(event: KeyboardEvent): void {
   <UInput
     v-if="editing"
     v-model="draft"
+    data-grid-cell-editor
     :aria-label="label"
     inputmode="decimal"
     autofocus
     size="sm"
-    variant="soft"
+    variant="ghost"
     class="w-full text-right tabular-nums"
     @keydown="onKeydown"
     @blur="commit" />

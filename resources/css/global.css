@@ -86,3 +86,8 @@ tr.bajet-reorder-after > td {
 [data-grid-cell-trigger]:active {
   background-color: transparent;
 }
+
+[data-grid-cell-editor]:hover,
+[data-grid-cell-editor]:active {
+  background-color: transparent;
+}
