@@ -130,7 +130,11 @@ function setView(nextView: CalendarView): void {
   updateQuery(nextView, anchorDate.value);
 }
 
+const monthDirection = ref<"next" | "prev">("next");
+const monthTransition = computed(() => `month-${monthDirection.value}`);
+
 function shift(delta: number): void {
+  monthDirection.value = delta < 0 ? "prev" : "next";
   const next = shiftCalendarDate(view.value, anchor.value, delta);
   updateQuery(view.value, isoDate(next));
 }
@@ -342,14 +346,17 @@ onUnmounted(() => {
           :title="t('common.error')"
           :actions="[{ label: t('common.retry'), onClick: () => calendar.refetch() }]" />
         <div v-if="view === 'month'" @wheel="onMonthWheel">
-          <MonthGrid
-            :days="days"
-            :events="grouped"
-            :selected-date="selectedDate"
-            :month="anchor.getUTCMonth()"
-            :today="today"
-            @select-date="selectDate"
-            @select-event="selectEvent" />
+          <Transition :name="monthTransition" mode="out-in">
+            <MonthGrid
+              :key="anchorDate.slice(0, 7)"
+              :days="days"
+              :events="grouped"
+              :selected-date="selectedDate"
+              :month="anchor.getUTCMonth()"
+              :today="today"
+              @select-date="selectDate"
+              @select-event="selectEvent" />
+          </Transition>
         </div>
         <YearGrid
           v-else
