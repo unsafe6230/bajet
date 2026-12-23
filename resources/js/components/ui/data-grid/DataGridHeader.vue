@@ -7,7 +7,7 @@ const grid = useDataGridContext();
 </script>
 
 <template>
-  <div role="rowgroup" class="bg-default" :class="grid.stickyHeader.value ? 'sticky top-0 z-10' : ''">
+  <div role="rowgroup" class="bg-default" :class="grid.stickyHeader.value ? 'sticky top-0 z-20' : ''">
     <div
       role="row"
       :aria-rowindex="1"

@@ -1,12 +1,23 @@
-import { inject, type ComputedRef, type InjectionKey } from "vue";
+import { inject, type ComputedRef, type InjectionKey, type Ref } from "vue";
 
 import type { UseDataGridReturn } from "./useDataGrid";
+
+export interface DataGridDropTarget {
+  columnId: string;
+  position: "before" | "after";
+}
 
 export interface DataGridContext<T = unknown> extends UseDataGridReturn<T> {
   loading: ComputedRef<boolean>;
   stickyHeader: ComputedRef<boolean>;
+  draggingColumnId: Ref<string | null>;
+  dropTarget: Ref<DataGridDropTarget | null>;
+  columnResizeLabel: ComputedRef<string | undefined>;
   onCellKeydown: (event: KeyboardEvent, rowIndex: number, colIndex: number) => void;
   focusCellElement: (rowIndex: number, colIndex: number) => void;
+  autoFitColumn: (columnId: string) => void;
+  setDraggingColumn: (columnId: string | null) => void;
+  setDropTarget: (target: DataGridDropTarget | null) => void;
 }
 
 export const DATA_GRID_CONTEXT: InjectionKey<DataGridContext<unknown>> = Symbol("data-grid");

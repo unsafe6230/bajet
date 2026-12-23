@@ -2,7 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import { nextTick, ref } from "vue";
 
-import type { DataGridColumn, DataGridDensity, DataGridSort } from "./types";
+import { dataGridLayoutStorageKey, type DataGridLayoutStorage } from "./layout";
+import type {
+  DataGridColumn,
+  DataGridColumnLayout,
+  DataGridDensity,
+  DataGridReorderEvent,
+  DataGridResizeEvent,
+  DataGridSort,
+} from "./types";
 import { useDataGrid } from "./useDataGrid";
 
 interface Row {
@@ -16,9 +24,24 @@ const rows: Row[] = [
 ];
 
 const columns: DataGridColumn<Row>[] = [
-  { id: "name", header: "Name", accessor: (row) => row.name, sortable: true },
-  { id: "actions", header: "", width: 48 },
+  { id: "name", header: "Name", accessor: (row) => row.name, sortable: true, minWidth: 80, maxWidth: 240 },
+  { id: "amount", header: "Amount", width: 120, pinned: "right" },
+  { id: "actions", header: "", width: 48, hideable: false, resizable: false },
 ];
+
+function memoryStorage(initial: Record<string, string> = {}): DataGridLayoutStorage & { values: Map<string, string> } {
+  const values = new Map<string, string>(Object.entries(initial));
+  return {
+    values,
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => {
+      values.set(key, value);
+    },
+    removeItem: (key) => {
+      values.delete(key);
+    },
+  };
+}
 
 describe("useDataGrid", () => {
   test("sorts rows and builds row ids, template, and active cell", () => {
@@ -30,12 +53,12 @@ describe("useDataGrid", () => {
     });
     expect(grid.sortedRows.value.map((row) => row.id)).toEqual(["2", "1"]);
     expect(grid.rowIds.value).toEqual(["2", "1"]);
-    expect(grid.columnCount.value).toBe(2);
-    expect(grid.gridTemplate.value).toBe("1fr minmax(0, 48px)");
+    expect(grid.columnCount.value).toBe(3);
+    expect(grid.gridTemplate.value).toBe("minmax(80px, 240px) minmax(0, 120px) minmax(0, 48px)");
     grid.focusCell(1, 0);
     expect(grid.activeCell.value?.rowId).toBe("1");
     grid.setFocus({ rowIndex: 99, colIndex: 99 });
-    expect(grid.focus.value).toEqual({ rowIndex: 1, colIndex: 1 });
+    expect(grid.focus.value).toEqual({ rowIndex: 1, colIndex: 2 });
   });
 
   test("toggles uncontrolled sort and density and notifies listeners", () => {
@@ -102,9 +125,153 @@ describe("useDataGrid", () => {
   test("clamps focus when rows shrink", async () => {
     const currentRows = ref<Row[]>(rows);
     const grid = useDataGrid({ rows: currentRows, columns, defaultSort: [] });
-    grid.focusCell(1, 1);
+    grid.focusCell(1, 2);
     currentRows.value = rows.slice(0, 1);
     await nextTick();
-    expect(grid.focus.value).toEqual({ rowIndex: 0, colIndex: 1 });
+    expect(grid.focus.value).toEqual({ rowIndex: 0, colIndex: 2 });
+  });
+
+  test("resizes, clamps, resets, pins, hides, and reorders columns", () => {
+    const resized: DataGridResizeEvent[] = [];
+    const reordered: DataGridReorderEvent[] = [];
+    const grid = useDataGrid({
+      rows,
+      columns,
+      defaultColumnLayout: { widths: { amount: 140 }, order: ["amount", "name", "actions"] },
+      onColumnResize: (event) => resized.push(event),
+      onColumnReorder: (event) => reordered.push(event),
+    });
+    expect(grid.columns.value.map((column) => column.id)).toEqual(["amount", "name", "actions"]);
+    expect(grid.columnWidths.value.amount).toBe(140);
+    expect(grid.pinnedOffsets.value.right).toEqual({ amount: 0 });
+    expect(grid.gridTemplate.value).toBe("minmax(0, 140px) minmax(80px, 240px) minmax(0, 48px)");
+
+    grid.setColumnWidth("name", 10);
+    expect(grid.columnLayout.value.widths.name).toBe(80);
+    grid.setColumnWidth("name", 999);
+    expect(grid.columnLayout.value.widths.name).toBe(240);
+    grid.setColumnWidth("name", "12rem");
+    expect(grid.columnLayout.value.widths.name).toBe("12rem");
+    expect(resized.at(-1)).toEqual({ columnId: "name", width: 240, previousWidth: 80 });
+    grid.resetColumnWidth("name");
+    expect(grid.columnLayout.value.widths.name).toBeUndefined();
+
+    grid.setColumnPinned("name", "left");
+    expect(grid.pinnedOffsets.value.left).toEqual({ name: 0 });
+    grid.setColumnPinned("amount", null);
+    expect(grid.pinnedOffsets.value.right).toEqual({});
+    grid.setColumnPinned("name", null);
+
+    grid.setColumnHidden("actions", true);
+    expect(grid.hiddenColumns.value.map((column) => column.id)).toEqual([]);
+    grid.toggleColumnVisibility("amount");
+    expect(grid.columns.value.map((column) => column.id)).toEqual(["name", "actions"]);
+    grid.toggleColumnVisibility("name");
+    expect(grid.columns.value.map((column) => column.id)).toEqual(["actions"]);
+    grid.toggleColumnVisibility("actions");
+    expect(grid.columns.value.map((column) => column.id)).toEqual(["actions"]);
+    grid.toggleColumnVisibility("name");
+    expect(grid.columns.value.map((column) => column.id)).toEqual(["name", "actions"]);
+
+    grid.moveColumn("actions", "name", "before");
+    expect(grid.columns.value.map((column) => column.id)).toEqual(["actions", "name"]);
+    expect(reordered.at(-1)).toEqual({
+      columnId: "actions",
+      targetId: "name",
+      position: "before",
+      order: ["amount", "actions", "name"],
+    });
+    grid.reorderColumns("name", "actions", "after");
+    expect(grid.columns.value.map((column) => column.id)).toEqual(["actions", "name"]);
+
+    grid.resetColumnLayout();
+    expect(grid.columns.value.map((column) => column.id)).toEqual(["amount", "name", "actions"]);
+    expect(grid.columnLayout.value.widths.amount).toBe(140);
+    expect(grid.columnLayout.value.pinned).toEqual({});
+  });
+
+  test("persists uncontrolled layout only when gridId is set and ignores stale ids", async () => {
+    const storage = memoryStorage({
+      [dataGridLayoutStorageKey("budget")]: JSON.stringify({
+        widths: { name: 180, stale: 90 },
+        pinned: { amount: null, stale: "left" },
+        order: ["stale", "actions"],
+        hidden: ["stale"],
+      }),
+    });
+    const previous = globalThis.localStorage;
+    Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
+    try {
+      const changes: DataGridColumnLayout[] = [];
+      const grid = useDataGrid({
+        rows,
+        columns,
+        gridId: "budget",
+        onColumnLayoutChange: (layout) => changes.push(layout),
+      });
+      expect(grid.columns.value.map((column) => column.id)).toEqual(["actions", "name", "amount"]);
+      expect(grid.columnLayout.value.widths).toEqual({ name: 180 });
+      expect(grid.columnLayout.value.pinned).toEqual({ amount: null });
+      grid.setColumnWidth("name", 200, { persist: false });
+      expect(grid.columns.value.find((column) => column.id === "name")?.width).toBe(200);
+      expect(JSON.parse(storage.getItem(dataGridLayoutStorageKey("budget")) ?? "{}").widths.name).toBe(180);
+      grid.setColumnWidth("name", 210);
+      expect(JSON.parse(storage.getItem(dataGridLayoutStorageKey("budget")) ?? "{}").widths.name).toBe(210);
+      expect(changes.length).toBeGreaterThan(0);
+    } finally {
+      if (previous === undefined) {
+        delete (globalThis as { localStorage?: Storage }).localStorage;
+      } else {
+        Object.defineProperty(globalThis, "localStorage", { value: previous, configurable: true });
+      }
+    }
+
+    const noGridId = useDataGrid({ rows, columns });
+    noGridId.setColumnWidth("name", 170);
+    expect(noGridId.columnLayout.value.widths.name).toBe(170);
+  });
+
+  test("respects controlled column layout", () => {
+    const layout = ref<DataGridColumnLayout>({
+      widths: { name: 150 },
+      pinned: {},
+      order: ["name", "amount", "actions"],
+      hidden: [],
+    });
+    const changes: DataGridColumnLayout[] = [];
+    const grid = useDataGrid({
+      rows,
+      columns,
+      columnLayout: layout,
+      onColumnLayoutChange: (next) => {
+        changes.push(next);
+        layout.value = next;
+      },
+    });
+    expect(grid.columnLayout.value.widths.name).toBe(150);
+    grid.setColumnWidth("name", 190);
+    expect(changes.at(-1)?.widths.name).toBe(190);
+    expect(grid.columns.value.find((column) => column.id === "name")?.width).toBe(190);
+  });
+
+  test("does not touch storage when unavailable", () => {
+    const previous = globalThis.localStorage;
+    Object.defineProperty(globalThis, "localStorage", {
+      get() {
+        throw new Error("blocked");
+      },
+      configurable: true,
+    });
+    try {
+      const grid = useDataGrid({ rows, columns, gridId: "blocked" });
+      grid.setColumnWidth("name", 160);
+      expect(grid.columnLayout.value.widths.name).toBe(160);
+    } finally {
+      if (previous === undefined) {
+        delete (globalThis as { localStorage?: Storage }).localStorage;
+      } else {
+        Object.defineProperty(globalThis, "localStorage", { value: previous, configurable: true });
+      }
+    }
   });
 });

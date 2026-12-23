@@ -1,10 +1,19 @@
 <script setup lang="ts" generic="T">
+import type { StyleValue } from "vue";
+
 import { useDataGridContext } from "@/lib/data-grid/context";
 import { columnValue } from "@/lib/data-grid/rowModel";
+import type { DataGridColumn, DataGridRowClass } from "@/lib/data-grid/types";
 
 import DataGridCell from "./DataGridCell.vue";
 
-const props = defineProps<{ row: T; rowIndex: number; rowId: string }>();
+const props = defineProps<{
+  row: T;
+  rowIndex: number;
+  rowId: string;
+  cellClass?: (row: T, column: DataGridColumn<T>, index: number) => DataGridRowClass;
+  cellStyle?: (row: T, column: DataGridColumn<T>, index: number) => StyleValue;
+}>();
 
 const grid = useDataGridContext<T>();
 </script>
@@ -14,7 +23,7 @@ const grid = useDataGridContext<T>();
     role="row"
     :aria-rowindex="rowIndex + 2"
     :data-row-id="rowId"
-    class="data-grid-row border-default hover:bg-elevated/40 grid border-b"
+    class="data-grid-row group border-default hover:bg-elevated/40 grid border-b"
     :style="{ gridTemplateColumns: 'var(--data-grid-columns)' }">
     <DataGridCell
       v-for="(column, columnIndex) in grid.columns.value"
@@ -24,7 +33,9 @@ const grid = useDataGridContext<T>();
       :column="column"
       :column-index="columnIndex"
       :row-id="rowId"
-      :value="columnValue(row, column)">
+      :value="columnValue(row, column)"
+      :class="props.cellClass?.(row, column, columnIndex)"
+      :style="props.cellStyle?.(row, column, columnIndex)">
       <slot
         :name="`cell-${column.id}`"
         :row="row"

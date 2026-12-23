@@ -1,11 +1,13 @@
 <script setup lang="ts" generic="T">
 import { computed, nextTick, provide, ref, type StyleValue } from "vue";
 
-import { DATA_GRID_CONTEXT, type DataGridContext } from "@/lib/data-grid/context";
+import { DATA_GRID_CONTEXT, type DataGridContext, type DataGridDropTarget } from "@/lib/data-grid/context";
+import { clampColumnWidth, numericLength } from "@/lib/data-grid/layout";
 import { columnValue } from "@/lib/data-grid/rowModel";
 import type {
   DataGridCellEvent,
   DataGridColumn,
+  DataGridColumnLayout,
   DataGridDensity,
   DataGridFocus,
   DataGridGetRowId,
@@ -29,11 +31,17 @@ const props = withDefaults(
     loading?: boolean;
     density?: DataGridDensity;
     sort?: DataGridSort;
+    gridId?: string;
+    columnLayout?: DataGridColumnLayout;
+    defaultColumnLayout?: Partial<DataGridColumnLayout>;
+    columnResizeLabel?: string;
     emptyText?: string;
     ariaLabel?: string;
     stickyHeader?: boolean;
     rowClass?: (row: T, index: number) => DataGridRowClass;
     rowStyle?: (row: T, index: number) => StyleValue;
+    cellClass?: (row: T, column: DataGridColumn<T>, index: number) => DataGridRowClass;
+    cellStyle?: (row: T, column: DataGridColumn<T>, index: number) => StyleValue;
   }>(),
   { loading: false, stickyHeader: true },
 );
@@ -41,6 +49,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   "update:sort": [sort: DataGridSort];
   "update:density": [density: DataGridDensity];
+  "update:column-layout": [layout: DataGridColumnLayout];
+  "column-layout-change": [layout: DataGridColumnLayout];
   sort: [sort: DataGridSort];
   density: [density: DataGridDensity];
   "cell-activate": [cell: DataGridCellEvent<T>];
@@ -49,6 +59,8 @@ const emit = defineEmits<{
 }>();
 
 const root = ref<HTMLElement | null>(null);
+const draggingColumnId = ref<string | null>(null);
+const dropTarget = ref<DataGridDropTarget | null>(null);
 
 const grid = useDataGrid<T>({
   rows: () => props.rows,
@@ -56,6 +68,9 @@ const grid = useDataGrid<T>({
   getRowId: props.getRowId,
   sort: () => props.sort,
   density: () => props.density,
+  gridId: props.gridId,
+  columnLayout: () => props.columnLayout,
+  defaultColumnLayout: props.defaultColumnLayout,
   onSortChange: (sort) => {
     emit("update:sort", sort);
     emit("sort", sort);
@@ -63,6 +78,10 @@ const grid = useDataGrid<T>({
   onDensityChange: (density) => {
     emit("update:density", density);
     emit("density", density);
+  },
+  onColumnLayoutChange: (layout) => {
+    emit("update:column-layout", layout);
+    emit("column-layout-change", layout);
   },
   onCellActivate: (cell) => emit("cell-activate", cell),
   onCellCancel: (cell) => emit("cell-cancel", cell),
@@ -87,12 +106,57 @@ function handleCellKeydown(event: KeyboardEvent, rowIndex: number, colIndex: num
   }
 }
 
+function measureContentWidth(element: HTMLElement): number {
+  const previousWidth = element.style.width;
+  const previousMinWidth = element.style.minWidth;
+  const previousMaxWidth = element.style.maxWidth;
+  element.style.width = "max-content";
+  element.style.minWidth = "0";
+  element.style.maxWidth = "none";
+  const width = element.getBoundingClientRect().width;
+  element.style.width = previousWidth;
+  element.style.minWidth = previousMinWidth;
+  element.style.maxWidth = previousMaxWidth;
+  return width;
+}
+
+function autoFitColumn(columnId: string): void {
+  const container = root.value;
+  const column = grid.allColumns.value.find((entry) => entry.id === columnId);
+  if (!container || !column) {
+    return;
+  }
+  const elements = Array.from(
+    container.querySelectorAll<HTMLElement>("[data-grid-header-cell], [data-grid-column]"),
+  ).filter((element) => element.dataset.gridHeaderCell === columnId || element.dataset.gridColumn === columnId);
+  if (elements.length === 0) {
+    return;
+  }
+  const measured = elements.reduce((max, element) => Math.max(max, measureContentWidth(element)), 0);
+  if (measured <= 0) {
+    return;
+  }
+  const min = numericLength(column.minWidth) ?? 64;
+  const max = numericLength(column.maxWidth) ?? 1200;
+  grid.setColumnWidth(columnId, Math.ceil(clampColumnWidth(measured, min, max)));
+}
+
 const context: DataGridContext<T> = {
   ...grid,
   loading: computed(() => props.loading),
   stickyHeader: computed(() => props.stickyHeader),
+  draggingColumnId,
+  dropTarget,
+  columnResizeLabel: computed(() => props.columnResizeLabel),
   onCellKeydown: handleCellKeydown,
   focusCellElement,
+  autoFitColumn,
+  setDraggingColumn: (columnId) => {
+    draggingColumnId.value = columnId;
+  },
+  setDropTarget: (target) => {
+    dropTarget.value = target;
+  },
 };
 
 provide(DATA_GRID_CONTEXT, context as unknown as DataGridContext<unknown>);
@@ -108,6 +172,8 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
         :density="grid.density.value"
         :sort="grid.sort.value"
         :rows="grid.sortedRows.value"
+        :columns="grid.columns.value"
+        :layout="grid.columnLayout.value"
         :set-density="grid.setDensity" />
     </DataGridToolbar>
     <div class="relative overflow-auto">
@@ -144,7 +210,9 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
             :row-index="rowIndex"
             :row-id="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
             :class="props.rowClass?.(row, rowIndex)"
-            :style="props.rowStyle?.(row, rowIndex)">
+            :style="props.rowStyle?.(row, rowIndex)"
+            :cell-class="props.cellClass"
+            :cell-style="props.cellStyle">
             <template v-for="(column, columnIndex) in grid.columns.value" :key="column.id" #[`cell-${column.id}`]>
               <slot
                 :name="`cell-${column.id}`"

@@ -55,3 +55,15 @@ tr.bajet-reorder-before > td {
 tr.bajet-reorder-after > td {
   box-shadow: inset 0 -2px 0 0 var(--ui-primary);
 }
+
+.data-grid-reorder-before {
+  box-shadow: inset 2px 0 0 0 var(--ui-primary);
+}
+
+.data-grid-reorder-after {
+  box-shadow: inset -2px 0 0 0 var(--ui-primary);
+}
+
+.data-grid-dragging {
+  opacity: 0.45;
+}

@@ -27,6 +27,18 @@ const alignClass = computed(() => {
   return "text-left";
 });
 const densityClass = computed(() => (grid.density.value === "compact" ? "px-2 py-1 text-xs" : "px-2 py-1.5 text-sm"));
+const pinnedStyle = computed(() => {
+  const side = props.column.pinned;
+  if (!side) {
+    return undefined;
+  }
+  const offset =
+    side === "left"
+      ? (grid.pinnedOffsets.value.left[props.column.id] ?? 0)
+      : (grid.pinnedOffsets.value.right[props.column.id] ?? 0);
+  return { [side]: `${offset}px` };
+});
+const pinnedClass = computed(() => (props.column.pinned ? "sticky z-10 bg-default" : ""));
 
 function isInteractive(target: EventTarget | null): boolean {
   return (
@@ -61,8 +73,10 @@ function onClick(event: MouseEvent): void {
     :aria-rowindex="rowIndex + 2"
     :tabindex="active ? 0 : -1"
     :data-grid-cell="`${rowIndex}:${columnIndex}`"
+    :data-grid-column="column.id"
     class="data-grid-cell focus-visible:ring-primary outline-none focus-visible:ring-2 focus-visible:ring-inset"
-    :class="[alignClass, densityClass]"
+    :class="[alignClass, densityClass, pinnedClass]"
+    :style="pinnedStyle"
     @focus="onFocus"
     @keydown="onKeydown"
     @click="onClick">

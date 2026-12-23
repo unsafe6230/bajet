@@ -2,7 +2,19 @@ import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter,
 
 import type { GridKeyEvent, GridKeyResult, GridNavigationOptions } from "./keyboard";
 import { clampFocus, handleGridKeydown } from "./keyboard";
-import { DATA_GRID_COLUMNS_VAR, buildGridTemplate } from "./layout";
+import {
+  DATA_GRID_COLUMNS_VAR,
+  buildGridTemplate,
+  clampColumnWidth,
+  loadColumnLayout,
+  normalizeColumnLayout,
+  pruneColumnLayout,
+  reorderColumnIds,
+  resolveColumnLayout,
+  saveColumnLayout,
+  type DataGridPinnedOffsets,
+  type ResolvedDataGridColumn,
+} from "./layout";
 import {
   buildRowIds,
   columnValue,
@@ -16,11 +28,20 @@ import type {
   DataGridActiveCell,
   DataGridCellEvent,
   DataGridColumn,
+  DataGridColumnLayout,
+  DataGridColumnWidth,
   DataGridDensity,
   DataGridFocus,
   DataGridGetRowId,
+  DataGridPinnedSide,
+  DataGridReorderEvent,
+  DataGridResizeEvent,
   DataGridSort,
 } from "./types";
+
+export interface SetColumnWidthOptions {
+  persist?: boolean;
+}
 
 export interface UseDataGridOptions<T> {
   rows: MaybeRefOrGetter<readonly T[]>;
@@ -30,11 +51,17 @@ export interface UseDataGridOptions<T> {
   density?: MaybeRefOrGetter<DataGridDensity | undefined>;
   defaultSort?: DataGridSortInput;
   defaultDensity?: DataGridDensity;
+  gridId?: string;
+  columnLayout?: MaybeRefOrGetter<DataGridColumnLayout | undefined>;
+  defaultColumnLayout?: Partial<DataGridColumnLayout>;
   pageSize?: MaybeRefOrGetter<number | undefined>;
   multiSort?: MaybeRefOrGetter<boolean>;
   isCellDisabled?: (rowIndex: number, colIndex: number) => boolean;
   onSortChange?: (sort: DataGridSort) => void;
   onDensityChange?: (density: DataGridDensity) => void;
+  onColumnLayoutChange?: (layout: DataGridColumnLayout) => void;
+  onColumnResize?: (event: DataGridResizeEvent) => void;
+  onColumnReorder?: (event: DataGridReorderEvent) => void;
   onCellActivate?: (cell: DataGridCellEvent<T>) => void;
   onCellCancel?: (cell: DataGridCellEvent<T>) => void;
   onFocusChange?: (focus: DataGridFocus) => void;
@@ -42,13 +69,20 @@ export interface UseDataGridOptions<T> {
 
 export interface UseDataGridReturn<T> {
   rows: ComputedRef<readonly T[]>;
-  columns: ComputedRef<readonly DataGridColumn<T>[]>;
+  columns: ComputedRef<readonly ResolvedDataGridColumn<T>[]>;
+  visibleColumns: ComputedRef<readonly ResolvedDataGridColumn<T>[]>;
+  orderedColumns: ComputedRef<readonly ResolvedDataGridColumn<T>[]>;
+  allColumns: ComputedRef<readonly ResolvedDataGridColumn<T>[]>;
+  hiddenColumns: ComputedRef<readonly ResolvedDataGridColumn<T>[]>;
   sortedRows: ComputedRef<readonly T[]>;
   rowIds: ComputedRef<readonly string[]>;
   rowCount: ComputedRef<number>;
   columnCount: ComputedRef<number>;
   gridTemplate: ComputedRef<string>;
   gridStyle: ComputedRef<Record<string, string>>;
+  columnLayout: ComputedRef<DataGridColumnLayout>;
+  columnWidths: ComputedRef<Record<string, DataGridColumnWidth>>;
+  pinnedOffsets: ComputedRef<DataGridPinnedOffsets>;
   sort: ComputedRef<DataGridSort>;
   density: ComputedRef<DataGridDensity>;
   focus: Ref<DataGridFocus>;
@@ -60,6 +94,14 @@ export interface UseDataGridReturn<T> {
   setSort: (sort: DataGridSortInput) => void;
   toggleSort: (columnId: string, options?: ToggleSortOptions) => void;
   setDensity: (density: DataGridDensity) => void;
+  setColumnWidth: (columnId: string, width: DataGridColumnWidth, options?: SetColumnWidthOptions) => void;
+  resetColumnWidth: (columnId: string) => void;
+  setColumnPinned: (columnId: string, pinned: DataGridPinnedSide | null) => void;
+  setColumnHidden: (columnId: string, hidden: boolean) => void;
+  toggleColumnVisibility: (columnId: string) => void;
+  moveColumn: (columnId: string, targetId: string, position: "before" | "after") => void;
+  reorderColumns: (columnId: string, targetId: string, position: "before" | "after") => void;
+  resetColumnLayout: () => void;
   cellEventAt: (rowIndex: number, colIndex: number) => DataGridCellEvent<T> | null;
   handleKeydown: (event: GridKeyEvent, focus?: DataGridFocus) => GridKeyResult | null;
 }
@@ -74,13 +116,46 @@ function sameSort(left: DataGridSort, right: DataGridSort): boolean {
   });
 }
 
+function sameOrder(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+function sameRecord<T>(left: Record<string, T>, right: Record<string, T>): boolean {
+  const leftKeys = Object.keys(left).sort();
+  const rightKeys = Object.keys(right).sort();
+  if (!sameOrder(leftKeys, rightKeys)) {
+    return false;
+  }
+  return leftKeys.every((key) => left[key] === right[key]);
+}
+
+function sameLayout(left: DataGridColumnLayout, right: DataGridColumnLayout): boolean {
+  return (
+    sameRecord(left.widths, right.widths) &&
+    sameRecord(left.pinned, right.pinned) &&
+    sameOrder(left.order, right.order) &&
+    sameOrder(left.hidden, right.hidden)
+  );
+}
+
 export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridReturn<T> {
   const internalSort = ref<DataGridSort>(normalizeSort(options.defaultSort));
   const internalDensity = ref<DataGridDensity>(options.defaultDensity ?? "normal");
   const focus = ref<DataGridFocus>({ rowIndex: 0, colIndex: 0 });
 
   const rows = computed(() => toValue(options.rows));
-  const columns = computed(() => toValue(options.columns));
+  const sourceColumns = computed(() => toValue(options.columns));
+
+  function initialLayout(): DataGridColumnLayout {
+    const defaults = normalizeColumnLayout(options.defaultColumnLayout);
+    if (!options.gridId) {
+      return pruneColumnLayout(defaults, sourceColumns.value);
+    }
+    const stored = loadColumnLayout(options.gridId);
+    return pruneColumnLayout(stored ?? defaults, sourceColumns.value);
+  }
+
+  const internalLayout = ref<DataGridColumnLayout>(initialLayout());
 
   const sort = computed<DataGridSort>(() => {
     const controlled = options.sort ? toValue(options.sort) : undefined;
@@ -92,7 +167,32 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     return controlled ?? internalDensity.value;
   });
 
-  const sortedRows = computed(() => sortRows(rows.value, columns.value, sort.value));
+  function controlledLayout(): DataGridColumnLayout | undefined {
+    return options.columnLayout ? toValue(options.columnLayout) : undefined;
+  }
+
+  const columnLayout = computed<DataGridColumnLayout>(() => {
+    const controlled = controlledLayout();
+    const source = controlled === undefined ? internalLayout.value : normalizeColumnLayout(controlled);
+    return pruneColumnLayout(source, sourceColumns.value);
+  });
+
+  const resolvedLayout = computed(() => resolveColumnLayout(sourceColumns.value, columnLayout.value));
+  const columns = computed<readonly ResolvedDataGridColumn<T>[]>(() => resolvedLayout.value.columns);
+  const allColumns = computed<readonly ResolvedDataGridColumn<T>[]>(() => resolvedLayout.value.allColumns);
+  const hiddenColumns = computed<readonly ResolvedDataGridColumn<T>[]>(() => resolvedLayout.value.hiddenColumns);
+  const columnWidths = computed<Record<string, DataGridColumnWidth>>(() => {
+    const widths: Record<string, DataGridColumnWidth> = {};
+    for (const column of allColumns.value) {
+      if (column.width !== undefined) {
+        widths[column.id] = column.width;
+      }
+    }
+    return widths;
+  });
+  const pinnedOffsets = computed<DataGridPinnedOffsets>(() => resolvedLayout.value.offsets);
+
+  const sortedRows = computed(() => sortRows(rows.value, sourceColumns.value, sort.value));
   const rowIds = computed(() => buildRowIds(sortedRows.value, options.getRowId));
   const rowCount = computed(() => sortedRows.value.length);
   const columnCount = computed(() => columns.value.length);
@@ -115,6 +215,109 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     }
     return { rowIndex: focus.value.rowIndex, colIndex: focus.value.colIndex, rowId, row, column };
   });
+
+  function applyLayout(nextInput: Partial<DataGridColumnLayout>, persist = true): void {
+    const next = pruneColumnLayout(nextInput, sourceColumns.value);
+    const changed = !sameLayout(columnLayout.value, next);
+    const controlled = controlledLayout() !== undefined;
+    if (!controlled) {
+      internalLayout.value = next;
+      if (persist && options.gridId) {
+        saveColumnLayout(options.gridId, next);
+      }
+    }
+    if (changed || (controlled && persist)) {
+      options.onColumnLayoutChange?.(next);
+    }
+  }
+
+  function setColumnWidth(columnId: string, width: DataGridColumnWidth, setOptions: SetColumnWidthOptions = {}): void {
+    const column = sourceColumns.value.find((entry) => entry.id === columnId);
+    if (!column) {
+      return;
+    }
+    let nextWidth: DataGridColumnWidth;
+    if (typeof width === "number") {
+      if (!Number.isFinite(width)) {
+        return;
+      }
+      const clamped = clampColumnWidth(width, column.minWidth, column.maxWidth);
+      if (clamped <= 0) {
+        return;
+      }
+      nextWidth = clamped;
+    } else if (width.trim().length === 0) {
+      return;
+    } else {
+      nextWidth = width;
+    }
+    const previousWidth = columnLayout.value.widths[columnId] ?? column.width;
+    const next: DataGridColumnLayout = {
+      ...columnLayout.value,
+      widths: { ...columnLayout.value.widths, [columnId]: nextWidth },
+    };
+    const persist = setOptions.persist !== false;
+    applyLayout(next, persist);
+    if (persist && typeof nextWidth === "number") {
+      options.onColumnResize?.({ columnId, width: nextWidth, previousWidth });
+    }
+  }
+
+  function resetColumnWidth(columnId: string): void {
+    if (!(columnId in columnLayout.value.widths)) {
+      return;
+    }
+    const widths = { ...columnLayout.value.widths };
+    delete widths[columnId];
+    applyLayout({ ...columnLayout.value, widths });
+  }
+
+  function setColumnPinned(columnId: string, pinned: DataGridPinnedSide | null): void {
+    if (!sourceColumns.value.some((column) => column.id === columnId)) {
+      return;
+    }
+    applyLayout({ ...columnLayout.value, pinned: { ...columnLayout.value.pinned, [columnId]: pinned } });
+  }
+
+  function setColumnHidden(columnId: string, hidden: boolean): void {
+    const column = sourceColumns.value.find((entry) => entry.id === columnId);
+    if (!column || column.hideable === false) {
+      return;
+    }
+    const hiddenSet = new Set(columnLayout.value.hidden);
+    if (hidden) {
+      if (hiddenSet.has(columnId) || columns.value.length <= 1) {
+        return;
+      }
+      hiddenSet.add(columnId);
+    } else {
+      if (!hiddenSet.has(columnId)) {
+        return;
+      }
+      hiddenSet.delete(columnId);
+    }
+    const hiddenIds = allColumns.value.map((entry) => entry.id).filter((id) => hiddenSet.has(id));
+    applyLayout({ ...columnLayout.value, hidden: hiddenIds });
+  }
+
+  function toggleColumnVisibility(columnId: string): void {
+    setColumnHidden(columnId, !columnLayout.value.hidden.includes(columnId));
+  }
+
+  function moveColumn(columnId: string, targetId: string, position: "before" | "after"): void {
+    const currentOrder = allColumns.value.map((column) => column.id);
+    const nextOrder = reorderColumnIds(currentOrder, columnId, targetId, position);
+    if (sameOrder(currentOrder, nextOrder)) {
+      return;
+    }
+    applyLayout({ ...columnLayout.value, order: nextOrder });
+    options.onColumnReorder?.({ columnId, targetId, position, order: nextOrder });
+  }
+
+  function resetColumnLayout(): void {
+    const defaults = pruneColumnLayout(options.defaultColumnLayout, sourceColumns.value);
+    applyLayout(defaults);
+  }
 
   function cellEventAt(rowIndex: number, colIndex: number): DataGridCellEvent<T> | null {
     const row = sortedRows.value[rowIndex];
@@ -207,12 +410,19 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
   return {
     rows,
     columns,
+    visibleColumns: columns,
+    orderedColumns: allColumns,
+    allColumns,
+    hiddenColumns,
     sortedRows,
     rowIds,
     rowCount,
     columnCount,
     gridTemplate,
     gridStyle,
+    columnLayout,
+    columnWidths,
+    pinnedOffsets,
     sort,
     density,
     focus,
@@ -224,6 +434,14 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     setSort,
     toggleSort,
     setDensity,
+    setColumnWidth,
+    resetColumnWidth,
+    setColumnPinned,
+    setColumnHidden,
+    toggleColumnVisibility,
+    moveColumn,
+    reorderColumns: moveColumn,
+    resetColumnLayout,
     cellEventAt,
     handleKeydown,
   };

@@ -15,16 +15,47 @@ export type DataGridRowId = string | number;
 
 export type DataGridGetRowId<T> = (row: T, index: number) => DataGridRowId;
 
+export type DataGridPinnedSide = "left" | "right";
+
+export type DataGridColumnWidth = number | string;
+
 export interface DataGridColumn<T = unknown> {
   id: string;
   header: string;
   getValue?: (row: T) => unknown;
   accessor?: (row: T) => unknown;
   align?: DataGridAlign;
-  width?: number | string;
-  minWidth?: number | string;
+  width?: DataGridColumnWidth;
+  minWidth?: DataGridColumnWidth;
+  maxWidth?: DataGridColumnWidth;
+  pinned?: DataGridPinnedSide;
+  hideable?: boolean;
+  resizable?: boolean;
   sortable?: boolean;
   meta?: Record<string, unknown>;
+}
+
+export interface DataGridColumnLayout {
+  widths: Record<string, DataGridColumnWidth>;
+  pinned: Record<string, DataGridPinnedSide | null>;
+  order: string[];
+  hidden: string[];
+}
+
+export interface DataGridResizeEvent {
+  columnId: string;
+  width: number;
+  previousWidth?: DataGridColumnWidth;
+}
+
+export interface DataGridReorderPosition {
+  position: "before" | "after";
+}
+
+export interface DataGridReorderEvent extends DataGridReorderPosition {
+  columnId: string;
+  targetId: string;
+  order: string[];
 }
 
 export interface DataGridFocus {
