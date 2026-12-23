@@ -1,5 +1,16 @@
 <script setup lang="ts" generic="T">
-import { computed, nextTick, provide, ref, shallowRef, useSlots, type StyleValue } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  useSlots,
+  watch,
+  type StyleValue,
+} from "vue";
 
 import { DATA_GRID_CONTEXT, type DataGridContext, type DataGridDropTarget } from "@/lib/data-grid/context";
 import {
@@ -8,7 +19,7 @@ import {
   resolveHeaderGroups,
   type ResolvedHeaderGroup,
 } from "@/lib/data-grid/headerGroups";
-import { clampColumnWidth, numericLength } from "@/lib/data-grid/layout";
+import { clampColumnWidth, cssLength, numericLength } from "@/lib/data-grid/layout";
 import { columnValue } from "@/lib/data-grid/rowModel";
 import type {
   DataGridCellEvent,
@@ -36,6 +47,7 @@ import type {
   DataGridSort,
 } from "@/lib/data-grid/types";
 import { useDataGrid } from "@/lib/data-grid/useDataGrid";
+import { DEFAULT_OVERSCAN, DEFAULT_ROW_HEIGHT, rowIndexToOffset, useDataGridVirtual } from "@/lib/data-grid/virtual";
 import { icons } from "@/lib/icons";
 
 import DataGridContextMenu from "./DataGridContextMenu.vue";
@@ -62,6 +74,13 @@ const props = withDefaults(
     ariaLabel?: string;
     stickyHeader?: boolean;
     stickyFooter?: boolean;
+    virtual?: boolean;
+    rowHeight?: number;
+    overscan?: number;
+    height?: number | string;
+    maxHeight?: number | string;
+    manualSorting?: boolean;
+    totalRows?: number;
     selectionMode?: DataGridSelectionMode;
     selection?: DataGridSelection;
     defaultSelection?: Partial<DataGridSelection>;
@@ -87,7 +106,16 @@ const props = withDefaults(
       position: DataGridRowDropPosition;
     }) => boolean;
   }>(),
-  { loading: false, stickyHeader: true, stickyFooter: true, contextMenu: false },
+  {
+    loading: false,
+    stickyHeader: true,
+    stickyFooter: true,
+    contextMenu: false,
+    virtual: false,
+    rowHeight: DEFAULT_ROW_HEIGHT,
+    overscan: DEFAULT_OVERSCAN,
+    manualSorting: false,
+  },
 );
 
 const emit = defineEmits<{
@@ -121,6 +149,13 @@ const draggingColumnId = ref<string | null>(null);
 const dropTarget = ref<DataGridDropTarget | null>(null);
 const draggingRowId = ref<string | null>(null);
 const rowDropTarget = ref<DataGridRowDropTarget | null>(null);
+const scrollRef = ref<HTMLElement | null>(null);
+const rowScrollTop = ref(0);
+const rowViewportHeight = ref(0);
+const measuredHeaderHeight = ref(0);
+const measuredFooterHeight = ref(0);
+let scrollFrame: number | null = null;
+let resizeObserver: ResizeObserver | null = null;
 
 const grid = useDataGrid<T>({
   rows: () => props.rows,
@@ -128,6 +163,11 @@ const grid = useDataGrid<T>({
   getRowId: props.getRowId,
   sort: () => props.sort,
   density: () => props.density,
+  manualSorting: () => props.manualSorting,
+  totalRows: () => props.totalRows,
+  virtual: () => props.virtual,
+  rowHeight: () => props.rowHeight,
+  overscan: () => props.overscan,
   gridId: props.gridId,
   columnLayout: () => props.columnLayout,
   defaultColumnLayout: props.defaultColumnLayout,
@@ -216,6 +256,70 @@ function onRootPaste(event: ClipboardEvent): void {
   grid.pasteText(text);
 }
 
+function measureViewport(): void {
+  const element = scrollRef.value;
+  if (!element) {
+    return;
+  }
+  const header = element.querySelector<HTMLElement>("[data-grid-header]");
+  const footer = element.querySelector<HTMLElement>("[data-grid-footer]");
+  measuredHeaderHeight.value = header?.offsetHeight ?? 0;
+  measuredFooterHeight.value = footer?.offsetHeight ?? 0;
+  const stickyHeaderHeight = props.stickyHeader ? measuredHeaderHeight.value : 0;
+  const stickyFooterHeight = props.stickyFooter ? measuredFooterHeight.value : 0;
+  rowScrollTop.value = props.stickyHeader
+    ? element.scrollTop
+    : Math.max(0, element.scrollTop - measuredHeaderHeight.value);
+  rowViewportHeight.value = Math.max(0, element.clientHeight - stickyHeaderHeight - stickyFooterHeight);
+}
+
+function scheduleViewportMeasure(): void {
+  if (scrollFrame !== null) {
+    return;
+  }
+  if (typeof requestAnimationFrame !== "function") {
+    measureViewport();
+    return;
+  }
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = null;
+    measureViewport();
+  });
+}
+
+function ensureRowVisible(rowIndex: number): void {
+  if (!virtualActive.value) {
+    return;
+  }
+  const element = scrollRef.value;
+  if (!element) {
+    return;
+  }
+  const rowHeight = grid.rowHeight.value;
+  const rowTop = rowIndexToOffset(rowIndex, rowHeight, grid.rowCount.value);
+  const rowBottom = rowTop + rowHeight;
+  const headerHeight = props.stickyHeader ? measuredHeaderHeight.value : 0;
+  const footerHeight = props.stickyFooter ? measuredFooterHeight.value : 0;
+  const viewportHeight = Math.max(0, element.clientHeight - headerHeight - footerHeight);
+  const viewTop = props.stickyHeader ? element.scrollTop : Math.max(0, element.scrollTop - measuredHeaderHeight.value);
+  let nextScrollTop = element.scrollTop;
+  if (rowTop < viewTop) {
+    nextScrollTop = props.stickyHeader ? rowTop : rowTop + measuredHeaderHeight.value;
+  } else if (rowBottom > viewTop + viewportHeight) {
+    const target = Math.max(0, rowBottom - viewportHeight);
+    nextScrollTop = props.stickyHeader ? target : target + measuredHeaderHeight.value;
+  }
+  if (nextScrollTop !== element.scrollTop) {
+    element.scrollTop = nextScrollTop;
+    measureViewport();
+  }
+}
+
+function focusGridCell(rowIndex: number, colIndex: number): void {
+  ensureRowVisible(rowIndex);
+  void nextTick(() => focusCellElement(rowIndex, colIndex));
+}
+
 function focusCellElement(rowIndex: number, colIndex: number): void {
   const selector = `[data-grid-cell="${rowIndex}:${colIndex}"]`;
   root.value?.querySelector<HTMLElement>(selector)?.focus();
@@ -230,7 +334,7 @@ function handleCellKeydown(event: KeyboardEvent, rowIndex: number, colIndex: num
     event.preventDefault();
   }
   if (result.action === "focus" || (result.action === "tab" && result.leavesGrid !== true)) {
-    void nextTick(() => focusCellElement(result.focus.rowIndex, result.focus.colIndex));
+    focusGridCell(result.focus.rowIndex, result.focus.colIndex);
   }
 }
 
@@ -281,6 +385,67 @@ const headerGroups = computed<readonly ResolvedHeaderGroup[]>(() => {
 const headerRowCount = computed(() => dataGridHeaderRowCount(headerGroups.value));
 
 const slots = useSlots();
+const virtualActive = computed(() => grid.virtual.value && !grid.hasRowHierarchy.value && !slots.expanded);
+const { virtualWindow } = useDataGridVirtual({
+  scrollTop: rowScrollTop,
+  viewportHeight: rowViewportHeight,
+  rowCount: () => grid.rowCount.value,
+  rowHeight: () => grid.rowHeight.value,
+  overscan: () => grid.overscan.value,
+});
+const scrollContainerStyle = computed<StyleValue>(() => {
+  const style: Record<string, string> = {};
+  if (props.height !== undefined) {
+    style.height = cssLength(props.height);
+  }
+  if (props.maxHeight !== undefined) {
+    style.maxHeight = cssLength(props.maxHeight);
+  }
+  return style;
+});
+
+onMounted(() => {
+  const element = scrollRef.value;
+  if (!element) {
+    return;
+  }
+  element.addEventListener("scroll", scheduleViewportMeasure, { passive: true });
+  measureViewport();
+  if (typeof ResizeObserver !== "undefined") {
+    resizeObserver = new ResizeObserver(() => measureViewport());
+    resizeObserver.observe(element);
+  } else if (typeof window !== "undefined") {
+    window.addEventListener("resize", measureViewport);
+  }
+});
+
+onBeforeUnmount(() => {
+  scrollRef.value?.removeEventListener("scroll", scheduleViewportMeasure);
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (typeof window !== "undefined") {
+    window.removeEventListener("resize", measureViewport);
+  }
+  if (scrollFrame !== null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame = null;
+  }
+});
+
+watch(
+  () => [
+    props.height,
+    props.maxHeight,
+    props.virtual,
+    props.stickyHeader,
+    props.stickyFooter,
+    grid.density.value,
+    grid.rowCount.value,
+  ],
+  () => {
+    void nextTick(measureViewport);
+  },
+);
 const contextMenuState = shallowRef<DataGridContextMenuEvent<T> | null>(null);
 const contextMenuEnabled = computed(() => props.contextMenu || Boolean(slots["context-menu"]));
 
@@ -327,7 +492,7 @@ function closeContextMenu(restoreFocus = true): void {
   if (!restoreFocus) {
     return;
   }
-  void nextTick(() => focusCellElement(current.rowIndex, current.colIndex));
+  void nextTick(() => focusGridCell(current.rowIndex, current.colIndex));
 }
 
 function contextMenuStartEdit(initialValue?: unknown): boolean {
@@ -385,10 +550,26 @@ const renderedRows = computed(() => {
     return { node, rowAriaIndex, detailAriaIndex };
   });
 });
+const visibleRows = computed(() => {
+  if (!virtualActive.value) {
+    return renderedRows.value;
+  }
+  const { startIndex, endIndex } = virtualWindow.value;
+  return renderedRows.value.slice(startIndex, endIndex);
+});
+
+function rowStyleFor(node: DataGridRowNode<T>): StyleValue {
+  const custom = props.rowStyle?.(node.row, node.rowIndex);
+  if (!virtualActive.value) {
+    return custom;
+  }
+  return [custom, { height: `${grid.rowHeight.value}px` }];
+}
+
 const ariaRowCount = computed(
   () =>
     headerRowCount.value +
-    grid.rowCount.value +
+    grid.totalRows.value +
     renderedRows.value.filter((entry) => entry.detailAriaIndex !== null).length,
 );
 const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
@@ -408,6 +589,8 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
         :sort="grid.sort.value"
         :rows="grid.sortedRows.value"
         :columns="grid.columns.value"
+        :row-count="grid.rowCount.value"
+        :total-rows="grid.totalRows.value"
         :layout="grid.columnLayout.value"
         :selection="grid.selection.value"
         :selection-mode="grid.selectionMode.value"
@@ -417,7 +600,7 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
         :set-density="grid.setDensity" />
     </DataGridToolbar>
     <div :class="$slots['mobile-card'] ? 'hidden lg:block' : ''">
-      <div class="relative overflow-auto">
+      <div ref="scrollRef" class="relative overflow-auto" :style="scrollContainerStyle">
         <div
           role="grid"
           :aria-label="props.ariaLabel"
@@ -450,7 +633,12 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
             </template>
           </DataGridEmpty>
           <div v-else role="rowgroup">
-            <template v-for="entry in renderedRows" :key="entry.node.rowId">
+            <div
+              v-if="virtualActive && virtualWindow.topOffset > 0"
+              role="presentation"
+              aria-hidden="true"
+              :style="{ height: `${virtualWindow.topOffset}px` }" />
+            <template v-for="entry in visibleRows" :key="entry.node.rowId">
               <DataGridRow
                 :row="entry.node.row"
                 :row-index="entry.node.rowIndex"
@@ -461,7 +649,7 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
                 :toggle-expanded="() => grid.toggleRowExpanded(entry.node.rowId)"
                 :aria-row-index="entry.rowAriaIndex"
                 :class="props.rowClass?.(entry.node.row, entry.node.rowIndex)"
-                :style="props.rowStyle?.(entry.node.row, entry.node.rowIndex)"
+                :style="rowStyleFor(entry.node)"
                 :cell-class="props.cellClass"
                 :cell-style="props.cellStyle">
                 <template v-for="column in grid.columns.value" :key="column.id" #[`cell-${column.id}`]="cellProps">
@@ -489,6 +677,11 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
                 </div>
               </div>
             </template>
+            <div
+              v-if="virtualActive && virtualWindow.bottomOffset > 0"
+              role="presentation"
+              aria-hidden="true"
+              :style="{ height: `${virtualWindow.bottomOffset}px` }" />
           </div>
         </div>
         <DataGridFooter v-if="$slots.footer" :sticky="props.stickyFooter">
@@ -496,6 +689,8 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
             name="footer"
             :rows="grid.sortedRows.value"
             :row-count="grid.rowCount.value"
+            :total-rows="grid.totalRows.value"
+            :sort="grid.sort.value"
             :columns="grid.columns.value"
             :layout="grid.columnLayout.value"
             :selection="grid.selection.value"
@@ -538,6 +733,8 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
             :row="node.row"
             :row-index="node.rowIndex"
             :row-id="node.rowId"
+            :row-count="grid.rowCount.value"
+            :total-rows="grid.totalRows.value"
             :depth="node.depth"
             :has-children="node.hasChildren"
             :expanded="node.expanded"

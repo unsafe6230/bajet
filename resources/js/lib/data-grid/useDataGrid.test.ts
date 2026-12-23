@@ -850,3 +850,99 @@ describe("useDataGrid hierarchy", () => {
     expect(events).toHaveLength(1);
   });
 });
+
+describe("useDataGrid server mode", () => {
+  test("preserves row order when manualSorting while updating sort state", () => {
+    const order = rows.map((row) => row.id);
+    const changes: DataGridSort[] = [];
+    const grid = useDataGrid({
+      rows,
+      columns,
+      getRowId: (row) => row.id,
+      manualSorting: true,
+      defaultSort: [{ columnId: "name", direction: "asc" }],
+      onSortChange: (next) => changes.push(next),
+    });
+    expect(grid.manualSorting.value).toBe(true);
+    expect(grid.sort.value).toEqual([{ columnId: "name", direction: "asc" }]);
+    expect(grid.sortedRows.value.map((row) => row.id)).toEqual(["1", "2"]);
+    expect(rows.map((row) => row.id)).toEqual(order);
+
+    grid.toggleSort("name");
+    expect(grid.sort.value).toEqual([{ columnId: "name", direction: "desc" }]);
+    expect(grid.sortedRows.value.map((row) => row.id)).toEqual(["1", "2"]);
+    expect(changes).toEqual([[{ columnId: "name", direction: "desc" }]]);
+
+    const controlled = useDataGrid({
+      rows,
+      columns,
+      getRowId: (row) => row.id,
+      manualSorting: true,
+      sort: [{ columnId: "name", direction: "asc" }],
+    });
+    controlled.toggleSort("name");
+    expect(controlled.sort.value).toEqual([{ columnId: "name", direction: "asc" }]);
+    expect(controlled.sortedRows.value.map((row) => row.id)).toEqual(["1", "2"]);
+  });
+
+  test("keeps sub row order when manualSorting and hierarchy are both active", () => {
+    interface TreeRow {
+      id: string;
+      name: string;
+      children?: TreeRow[];
+    }
+    const treeRows: TreeRow[] = [
+      {
+        id: "g1",
+        name: "Zeta",
+        children: [
+          { id: "g1b", name: "Beta" },
+          { id: "g1a", name: "Alpha" },
+        ],
+      },
+      { id: "g2", name: "Alpha" },
+    ];
+    const treeColumns: DataGridColumn<TreeRow>[] = [{ id: "name", header: "Name", accessor: (row) => row.name }];
+    const grid = useDataGrid({
+      rows: treeRows,
+      columns: treeColumns,
+      getRowId: (row) => row.id,
+      getSubRows: (row) => row.children,
+      manualSorting: true,
+      defaultSort: [{ columnId: "name", direction: "asc" }],
+      defaultExpanded: { g1: true },
+    });
+    expect(grid.sortedRows.value.map((row) => row.id)).toEqual(["g1", "g1b", "g1a", "g2"]);
+  });
+
+  test("defaults totalRows to the visible row count and accepts an override", () => {
+    const defaultGrid = useDataGrid({ rows, columns, getRowId: (row) => row.id });
+    expect(defaultGrid.rowCount.value).toBe(2);
+    expect(defaultGrid.totalRows.value).toBe(2);
+
+    const paged = useDataGrid({ rows, columns, getRowId: (row) => row.id, totalRows: 125 });
+    expect(paged.rowCount.value).toBe(2);
+    expect(paged.totalRows.value).toBe(125);
+    expect(paged.rowIds.value).toEqual(["1", "2"]);
+
+    const zero = useDataGrid({ rows, columns, totalRows: -5 });
+    expect(zero.totalRows.value).toBe(0);
+    expect(zero.rowCount.value).toBe(2);
+  });
+
+  test("exposes normalized virtual options with defaults", () => {
+    const defaults = useDataGrid({ rows, columns });
+    expect(defaults.virtual.value).toBe(false);
+    expect(defaults.rowHeight.value).toBe(40);
+    expect(defaults.overscan.value).toBe(5);
+
+    const tuned = useDataGrid({ rows, columns, virtual: true, rowHeight: 48, overscan: 2 });
+    expect(tuned.virtual.value).toBe(true);
+    expect(tuned.rowHeight.value).toBe(48);
+    expect(tuned.overscan.value).toBe(2);
+
+    const sanitized = useDataGrid({ rows, columns, virtual: true, rowHeight: 0, overscan: -3 });
+    expect(sanitized.rowHeight.value).toBe(40);
+    expect(sanitized.overscan.value).toBe(0);
+  });
+});

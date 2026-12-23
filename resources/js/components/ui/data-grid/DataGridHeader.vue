@@ -48,7 +48,7 @@ function groupAlignClass(group: ResolvedHeaderGroup): string {
 </script>
 
 <template>
-  <div role="rowgroup" class="bg-default" :class="grid.stickyHeader.value ? 'sticky top-0 z-20' : ''">
+  <div role="rowgroup" data-grid-header class="bg-default" :class="grid.stickyHeader.value ? 'sticky top-0 z-20' : ''">
     <div
       v-if="grid.headerGroups.value.length > 0"
       role="row"

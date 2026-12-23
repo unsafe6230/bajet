@@ -9,3 +9,4 @@ export * from "./rowModel";
 export * from "./selection";
 export * from "./types";
 export * from "./useDataGrid";
+export * from "./virtual";

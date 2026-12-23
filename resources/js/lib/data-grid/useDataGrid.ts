@@ -84,6 +84,7 @@ import type {
   DataGridSelectionMode,
   DataGridSort,
 } from "./types";
+import { normalizeOverscan, normalizeRowHeight } from "./virtual";
 
 export interface SetColumnWidthOptions {
   persist?: boolean;
@@ -102,6 +103,11 @@ export interface UseDataGridOptions<T> {
   defaultColumnLayout?: Partial<DataGridColumnLayout>;
   pageSize?: MaybeRefOrGetter<number | undefined>;
   multiSort?: MaybeRefOrGetter<boolean>;
+  manualSorting?: MaybeRefOrGetter<boolean | undefined>;
+  totalRows?: MaybeRefOrGetter<number | undefined>;
+  virtual?: MaybeRefOrGetter<boolean | undefined>;
+  rowHeight?: MaybeRefOrGetter<number | undefined>;
+  overscan?: MaybeRefOrGetter<number | undefined>;
   isCellDisabled?: (rowIndex: number, colIndex: number) => boolean;
   onSortChange?: (sort: DataGridSort) => void;
   onDensityChange?: (density: DataGridDensity) => void;
@@ -153,6 +159,11 @@ export interface UseDataGridReturn<T> {
   hasRowHierarchy: ComputedRef<boolean>;
   rowIds: ComputedRef<readonly string[]>;
   rowCount: ComputedRef<number>;
+  totalRows: ComputedRef<number>;
+  manualSorting: ComputedRef<boolean>;
+  virtual: ComputedRef<boolean>;
+  rowHeight: ComputedRef<number>;
+  overscan: ComputedRef<number>;
   expanded: ComputedRef<DataGridExpandedState>;
   rowReorder: ComputedRef<boolean>;
   lockedRowIds: ComputedRef<readonly DataGridRowId[]>;
@@ -313,6 +324,17 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     return controlled === undefined ? internalSort.value : normalizeSort(controlled);
   });
 
+  const manualSorting = computed(() =>
+    options.manualSorting === undefined ? false : Boolean(toValue(options.manualSorting)),
+  );
+  const virtual = computed(() => (options.virtual === undefined ? false : Boolean(toValue(options.virtual))));
+  const rowHeight = computed(() =>
+    normalizeRowHeight(options.rowHeight === undefined ? undefined : toValue(options.rowHeight)),
+  );
+  const overscan = computed(() =>
+    normalizeOverscan(options.overscan === undefined ? undefined : toValue(options.overscan)),
+  );
+
   const density = computed<DataGridDensity>(() => {
     const controlled = options.density ? toValue(options.density) : undefined;
     return controlled ?? internalDensity.value;
@@ -355,20 +377,27 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
 
   const rowNodes = computed<DataGridRowNode<T>[]>(() => {
     const sourceSubRows = options.getSubRows;
+    const orderedRows = manualSorting.value ? rows.value : sortRows(rows.value, sourceColumns.value, sort.value);
     const getSubRows = sourceSubRows
-      ? (row: T) => sortRows(sourceSubRows(row) ?? [], sourceColumns.value, sort.value)
+      ? (row: T) => {
+          const children = sourceSubRows(row) ?? [];
+          return manualSorting.value ? children : sortRows(children, sourceColumns.value, sort.value);
+        }
       : undefined;
-    return flattenRows(sortRows(rows.value, sourceColumns.value, sort.value), {
-      getRowId: options.getRowId,
-      getSubRows,
-      expanded: expanded.value,
-    });
+    return flattenRows(orderedRows, { getRowId: options.getRowId, getSubRows, expanded: expanded.value });
   });
   const visibleRows = computed(() => rowNodes.value.map((node) => node.row));
   const sortedRows = visibleRows;
   const hasRowHierarchy = computed(() => rowNodes.value.some((node) => node.hasChildren));
   const rowIds = computed(() => rowIdsFromNodes(rowNodes.value));
   const rowCount = computed(() => rowNodes.value.length);
+  const totalRows = computed(() => {
+    const explicit = options.totalRows === undefined ? undefined : toValue(options.totalRows);
+    if (explicit === undefined || !Number.isFinite(explicit)) {
+      return rowCount.value;
+    }
+    return Math.max(0, Math.floor(explicit));
+  });
   const columnCount = computed(() => columns.value.length);
   const rowReorder = computed(() => Boolean(options.rowReorder ? toValue(options.rowReorder) : false));
   const lockedRowIds = computed<readonly DataGridRowId[]>(() => {
@@ -1018,6 +1047,11 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     hasRowHierarchy,
     rowIds,
     rowCount,
+    totalRows,
+    manualSorting,
+    virtual,
+    rowHeight,
+    overscan,
     expanded,
     rowReorder,
     lockedRowIds,
