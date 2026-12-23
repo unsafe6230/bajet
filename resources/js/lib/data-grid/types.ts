@@ -35,6 +35,14 @@ export interface DataGridColumn<T = unknown> {
   meta?: Record<string, unknown>;
 }
 
+export interface DataGridColumnGroup {
+  id: string;
+  header: string;
+  columns: string[];
+  align?: DataGridAlign;
+  meta?: Record<string, unknown>;
+}
+
 export interface DataGridColumnLayout {
   widths: Record<string, DataGridColumnWidth>;
   pinned: Record<string, DataGridPinnedSide | null>;

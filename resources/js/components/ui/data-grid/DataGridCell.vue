@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 
 import { useDataGridContext } from "@/lib/data-grid/context";
+import { dataGridRowAriaIndex } from "@/lib/data-grid/headerGroups";
 import type { DataGridColumn } from "@/lib/data-grid/types";
 
 const props = defineProps<{
@@ -70,7 +71,7 @@ function onClick(event: MouseEvent): void {
     ref="cellRef"
     role="gridcell"
     :aria-colindex="columnIndex + 1"
-    :aria-rowindex="rowIndex + 2"
+    :aria-rowindex="dataGridRowAriaIndex(rowIndex, grid.headerRowCount.value)"
     :tabindex="active ? 0 : -1"
     :data-grid-cell="`${rowIndex}:${columnIndex}`"
     :data-grid-column="column.id"

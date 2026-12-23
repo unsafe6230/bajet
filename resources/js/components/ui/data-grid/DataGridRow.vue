@@ -2,6 +2,7 @@
 import type { StyleValue } from "vue";
 
 import { useDataGridContext } from "@/lib/data-grid/context";
+import { dataGridRowAriaIndex } from "@/lib/data-grid/headerGroups";
 import { columnValue } from "@/lib/data-grid/rowModel";
 import type { DataGridColumn, DataGridRowClass } from "@/lib/data-grid/types";
 
@@ -21,7 +22,7 @@ const grid = useDataGridContext<T>();
 <template>
   <div
     role="row"
-    :aria-rowindex="rowIndex + 2"
+    :aria-rowindex="dataGridRowAriaIndex(rowIndex, grid.headerRowCount.value)"
     :data-row-id="rowId"
     class="data-grid-row group border-default hover:bg-elevated/40 grid border-b"
     :style="{ gridTemplateColumns: 'var(--data-grid-columns)' }">

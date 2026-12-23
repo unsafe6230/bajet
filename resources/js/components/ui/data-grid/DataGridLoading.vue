@@ -2,6 +2,7 @@
 import { computed } from "vue";
 
 import { useDataGridContext } from "@/lib/data-grid/context";
+import { dataGridRowAriaIndex } from "@/lib/data-grid/headerGroups";
 
 const props = defineProps<{ rowCount: number }>();
 const grid = useDataGridContext();
@@ -16,6 +17,7 @@ const densityClass = computed(() => (grid.density.value === "compact" ? "px-2 py
       v-for="rowIndex in rows"
       :key="rowIndex"
       role="row"
+      :aria-rowindex="dataGridRowAriaIndex(rowIndex, grid.headerRowCount.value)"
       class="data-grid-loading-row border-default grid border-b"
       :style="{ gridTemplateColumns: 'var(--data-grid-columns)' }">
       <div

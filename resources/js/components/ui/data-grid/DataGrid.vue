@@ -2,11 +2,13 @@
 import { computed, nextTick, provide, ref, type StyleValue } from "vue";
 
 import { DATA_GRID_CONTEXT, type DataGridContext, type DataGridDropTarget } from "@/lib/data-grid/context";
+import { dataGridHeaderRowCount, resolveHeaderGroups, type ResolvedHeaderGroup } from "@/lib/data-grid/headerGroups";
 import { clampColumnWidth, numericLength } from "@/lib/data-grid/layout";
 import { columnValue } from "@/lib/data-grid/rowModel";
 import type {
   DataGridCellEvent,
   DataGridColumn,
+  DataGridColumnGroup,
   DataGridColumnLayout,
   DataGridDensity,
   DataGridFocus,
@@ -15,6 +17,7 @@ import type {
   DataGridSort,
 } from "@/lib/data-grid/types";
 import { useDataGrid } from "@/lib/data-grid/useDataGrid";
+import { icons } from "@/lib/icons";
 
 import DataGridEmpty from "./DataGridEmpty.vue";
 import DataGridFooter from "./DataGridFooter.vue";
@@ -38,12 +41,14 @@ const props = withDefaults(
     emptyText?: string;
     ariaLabel?: string;
     stickyHeader?: boolean;
+    stickyFooter?: boolean;
+    headerGroups?: DataGridColumnGroup[];
     rowClass?: (row: T, index: number) => DataGridRowClass;
     rowStyle?: (row: T, index: number) => StyleValue;
     cellClass?: (row: T, column: DataGridColumn<T>, index: number) => DataGridRowClass;
     cellStyle?: (row: T, column: DataGridColumn<T>, index: number) => StyleValue;
   }>(),
-  { loading: false, stickyHeader: true },
+  { loading: false, stickyHeader: true, stickyFooter: true },
 );
 
 const emit = defineEmits<{
@@ -141,10 +146,24 @@ function autoFitColumn(columnId: string): void {
   grid.setColumnWidth(columnId, Math.ceil(clampColumnWidth(measured, min, max)));
 }
 
+const headerGroups = computed<readonly ResolvedHeaderGroup[]>(() => {
+  const groups = props.headerGroups;
+  if (!groups || groups.length === 0) {
+    return [];
+  }
+  const visibleIds = new Set(grid.columns.value.map((column) => column.id));
+  const hasActiveGroup = groups.some((group) => group.columns.some((id) => visibleIds.has(id)));
+  return hasActiveGroup ? resolveHeaderGroups(grid.columns.value, groups) : [];
+});
+const headerRowCount = computed(() => dataGridHeaderRowCount(headerGroups.value));
+
 const context: DataGridContext<T> = {
   ...grid,
   loading: computed(() => props.loading),
   stickyHeader: computed(() => props.stickyHeader),
+  stickyFooter: computed(() => props.stickyFooter),
+  headerGroups,
+  headerRowCount,
   draggingColumnId,
   dropTarget,
   columnResizeLabel: computed(() => props.columnResizeLabel),
@@ -176,61 +195,110 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
         :layout="grid.columnLayout.value"
         :set-density="grid.setDensity" />
     </DataGridToolbar>
-    <div class="relative overflow-auto">
-      <div
-        role="grid"
-        :aria-label="props.ariaLabel"
-        :aria-rowcount="grid.rowCount.value + 1"
-        :aria-colcount="grid.columnCount.value"
-        :aria-busy="props.loading ? 'true' : undefined"
-        :style="grid.gridStyle.value"
-        class="border-default bg-default w-full border-y">
-        <DataGridHeader>
-          <template v-for="(column, index) in grid.columns.value" :key="column.id" #[`header-${column.id}`]>
-            <slot :name="`header-${column.id}`" :column="column" :column-index="index" :index="index">
-              {{ column.header }}
+    <div :class="$slots['mobile-card'] ? 'hidden lg:block' : ''">
+      <div class="relative overflow-auto">
+        <div
+          role="grid"
+          :aria-label="props.ariaLabel"
+          :aria-rowcount="grid.rowCount.value + headerRowCount"
+          :aria-colcount="grid.columnCount.value"
+          :aria-busy="props.loading ? 'true' : undefined"
+          :style="grid.gridStyle.value"
+          class="border-default bg-default w-full border-y">
+          <DataGridHeader>
+            <template v-for="group in headerGroups" :key="group.id" #[`header-group-${group.id}`]>
+              <slot :name="`header-group-${group.id}`" :group="group">
+                {{ group.header }}
+              </slot>
+            </template>
+            <template v-for="(column, index) in grid.columns.value" :key="column.id" #[`header-${column.id}`]>
+              <slot :name="`header-${column.id}`" :column="column" :column-index="index" :index="index">
+                {{ column.header }}
+              </slot>
+            </template>
+          </DataGridHeader>
+          <template v-if="props.loading">
+            <slot name="loading">
+              <DataGridLoading :row-count="skeletonRows" />
             </slot>
           </template>
-        </DataGridHeader>
-        <template v-if="props.loading">
-          <slot name="loading">
-            <DataGridLoading :row-count="skeletonRows" />
+          <DataGridEmpty v-else-if="grid.sortedRows.value.length === 0" :text="props.emptyText">
+            <template v-if="$slots.empty" #default>
+              <slot name="empty" />
+            </template>
+          </DataGridEmpty>
+          <div v-else role="rowgroup">
+            <DataGridRow
+              v-for="(row, rowIndex) in grid.sortedRows.value"
+              :key="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
+              :row="row"
+              :row-index="rowIndex"
+              :row-id="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
+              :class="props.rowClass?.(row, rowIndex)"
+              :style="props.rowStyle?.(row, rowIndex)"
+              :cell-class="props.cellClass"
+              :cell-style="props.cellStyle">
+              <template v-for="(column, columnIndex) in grid.columns.value" :key="column.id" #[`cell-${column.id}`]>
+                <slot
+                  :name="`cell-${column.id}`"
+                  :row="row"
+                  :column="column"
+                  :row-index="rowIndex"
+                  :column-index="columnIndex"
+                  :row-id="grid.rowIds.value[rowIndex]"
+                  :value="columnValue(row, column)">
+                  {{ columnValue(row, column) ?? "" }}
+                </slot>
+              </template>
+            </DataGridRow>
+          </div>
+        </div>
+        <DataGridFooter v-if="$slots.footer" :sticky="props.stickyFooter">
+          <slot
+            name="footer"
+            :rows="grid.sortedRows.value"
+            :row-count="grid.rowCount.value"
+            :columns="grid.columns.value"
+            :layout="grid.columnLayout.value" />
+        </DataGridFooter>
+      </div>
+    </div>
+    <div v-if="$slots['mobile-card']" class="lg:hidden">
+      <div v-if="props.loading" role="list" aria-busy="true" class="border-default bg-default border-y">
+        <slot name="mobile-loading" :row-count="skeletonRows">
+          <div
+            v-for="index in skeletonRows"
+            :key="index"
+            role="listitem"
+            class="border-default border-b px-3 py-3 last:border-b-0">
+            <USkeleton class="h-4 w-2/3" />
+            <USkeleton class="mt-2 h-3 w-1/2" />
+          </div>
+        </slot>
+      </div>
+      <div v-else-if="grid.sortedRows.value.length === 0" role="list" class="border-default bg-default border-y">
+        <div role="listitem">
+          <slot name="mobile-empty">
+            <UEmpty :title="props.emptyText" :icon="icons.empty" size="sm" variant="naked" />
           </slot>
-        </template>
-        <DataGridEmpty v-else-if="grid.sortedRows.value.length === 0" :text="props.emptyText">
-          <template v-if="$slots.empty" #default>
-            <slot name="empty" />
-          </template>
-        </DataGridEmpty>
-        <div v-else role="rowgroup">
-          <DataGridRow
-            v-for="(row, rowIndex) in grid.sortedRows.value"
-            :key="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
+        </div>
+      </div>
+      <div v-else role="list" class="border-default bg-default border-y">
+        <div
+          v-for="(row, rowIndex) in grid.sortedRows.value"
+          :key="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
+          role="listitem"
+          :data-row-id="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
+          class="border-default border-b px-3 py-3 last:border-b-0">
+          <slot
+            name="mobile-card"
             :row="row"
             :row-index="rowIndex"
             :row-id="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
-            :class="props.rowClass?.(row, rowIndex)"
-            :style="props.rowStyle?.(row, rowIndex)"
-            :cell-class="props.cellClass"
-            :cell-style="props.cellStyle">
-            <template v-for="(column, columnIndex) in grid.columns.value" :key="column.id" #[`cell-${column.id}`]>
-              <slot
-                :name="`cell-${column.id}`"
-                :row="row"
-                :column="column"
-                :row-index="rowIndex"
-                :column-index="columnIndex"
-                :row-id="grid.rowIds.value[rowIndex]"
-                :value="columnValue(row, column)">
-                {{ columnValue(row, column) ?? "" }}
-              </slot>
-            </template>
-          </DataGridRow>
+            :columns="grid.columns.value"
+            :layout="grid.columnLayout.value" />
         </div>
       </div>
     </div>
-    <DataGridFooter v-if="$slots.footer">
-      <slot name="footer" :rows="grid.sortedRows.value" :row-count="grid.rowCount.value" />
-    </DataGridFooter>
   </div>
 </template>

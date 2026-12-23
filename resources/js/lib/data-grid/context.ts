@@ -1,5 +1,6 @@
 import { inject, type ComputedRef, type InjectionKey, type Ref } from "vue";
 
+import type { ResolvedHeaderGroup } from "./headerGroups";
 import type { UseDataGridReturn } from "./useDataGrid";
 
 export interface DataGridDropTarget {
@@ -10,6 +11,9 @@ export interface DataGridDropTarget {
 export interface DataGridContext<T = unknown> extends UseDataGridReturn<T> {
   loading: ComputedRef<boolean>;
   stickyHeader: ComputedRef<boolean>;
+  stickyFooter: ComputedRef<boolean>;
+  headerGroups: ComputedRef<readonly ResolvedHeaderGroup[]>;
+  headerRowCount: ComputedRef<number>;
   draggingColumnId: Ref<string | null>;
   dropTarget: Ref<DataGridDropTarget | null>;
   columnResizeLabel: ComputedRef<string | undefined>;
