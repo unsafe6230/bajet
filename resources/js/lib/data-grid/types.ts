@@ -32,6 +32,8 @@ export interface DataGridColumn<T = unknown> {
   hideable?: boolean;
   resizable?: boolean;
   sortable?: boolean;
+  editable?: boolean | ((row: T) => boolean);
+  validate?: (value: unknown, row: T, column: DataGridColumn<T>) => string | null | undefined;
   meta?: Record<string, unknown>;
 }
 
@@ -113,4 +115,63 @@ export interface DataGridCellRange {
 export interface DataGridClipboardEvent {
   text: string;
   cells: string[][];
+}
+
+export interface DataGridEditingCell {
+  rowId: DataGridRowId;
+  columnId: string;
+}
+
+export interface DataGridEditContext<T = unknown> {
+  row: T;
+  rowId: DataGridRowId;
+  rowIndex: number;
+  column: DataGridColumn<T>;
+  columnIndex: number;
+  previousValue: unknown;
+}
+
+export interface DataGridEditCommitEvent<T = unknown> extends DataGridEditContext<T> {
+  value: unknown;
+  draft: unknown;
+}
+
+export interface DataGridEditCancelEvent<T = unknown> extends DataGridEditContext<T> {
+  draft: unknown;
+}
+
+export interface DataGridEditErrorEvent<T = unknown> extends DataGridEditContext<T> {
+  value: unknown;
+  draft: unknown;
+  error: string;
+}
+
+export interface DataGridContextMenuEvent<T = unknown> extends DataGridCellEvent<T> {
+  columnIndex: number;
+  x: number;
+  y: number;
+}
+
+export interface DataGridCellSlotProps<T = unknown> {
+  row: T;
+  rowId: DataGridRowId;
+  rowIndex: number;
+  column: DataGridColumn<T>;
+  columnIndex: number;
+  value: unknown;
+  editing: boolean;
+  isEditable: boolean;
+  draft: unknown;
+  error: string | null;
+  startEdit: (initialValue?: unknown) => boolean;
+  setEditDraft: (value: unknown) => void;
+  commitEdit: (value?: unknown) => boolean;
+  cancelEdit: () => boolean;
+}
+
+export interface DataGridContextMenuSlotProps<T = unknown> extends DataGridContextMenuEvent<T> {
+  close: () => void;
+  startEdit: (initialValue?: unknown) => boolean;
+  isEditing: boolean;
+  selection: DataGridSelection;
 }

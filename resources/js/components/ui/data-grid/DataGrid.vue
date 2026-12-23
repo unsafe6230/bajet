@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T">
-import { computed, nextTick, provide, ref, type StyleValue } from "vue";
+import { computed, nextTick, provide, ref, shallowRef, useSlots, type StyleValue } from "vue";
 
 import { DATA_GRID_CONTEXT, type DataGridContext, type DataGridDropTarget } from "@/lib/data-grid/context";
 import { dataGridHeaderRowCount, resolveHeaderGroups, type ResolvedHeaderGroup } from "@/lib/data-grid/headerGroups";
@@ -11,7 +11,12 @@ import type {
   DataGridColumn,
   DataGridColumnGroup,
   DataGridColumnLayout,
+  DataGridContextMenuEvent,
   DataGridDensity,
+  DataGridEditCancelEvent,
+  DataGridEditCommitEvent,
+  DataGridEditingCell,
+  DataGridEditErrorEvent,
   DataGridFocus,
   DataGridGetRowId,
   DataGridRowClass,
@@ -22,6 +27,7 @@ import type {
 import { useDataGrid } from "@/lib/data-grid/useDataGrid";
 import { icons } from "@/lib/icons";
 
+import DataGridContextMenu from "./DataGridContextMenu.vue";
 import DataGridEmpty from "./DataGridEmpty.vue";
 import DataGridFooter from "./DataGridFooter.vue";
 import DataGridHeader from "./DataGridHeader.vue";
@@ -53,8 +59,12 @@ const props = withDefaults(
     rowStyle?: (row: T, index: number) => StyleValue;
     cellClass?: (row: T, column: DataGridColumn<T>, index: number) => DataGridRowClass;
     cellStyle?: (row: T, column: DataGridColumn<T>, index: number) => StyleValue;
+    editing?: DataGridEditingCell | null;
+    defaultEditing?: DataGridEditingCell | null;
+    contextMenu?: boolean;
+    contextMenuLabel?: string;
   }>(),
-  { loading: false, stickyHeader: true, stickyFooter: true },
+  { loading: false, stickyHeader: true, stickyFooter: true, contextMenu: false },
 );
 
 const emit = defineEmits<{
@@ -71,6 +81,13 @@ const emit = defineEmits<{
   "selection-change": [selection: DataGridSelection];
   copy: [event: DataGridClipboardEvent];
   paste: [event: DataGridClipboardEvent];
+  "update:editing": [editing: DataGridEditingCell | null];
+  "editing-change": [editing: DataGridEditingCell | null];
+  "edit-start": [event: DataGridEditCommitEvent<T>];
+  "edit-commit": [event: DataGridEditCommitEvent<T>];
+  "edit-cancel": [event: DataGridEditCancelEvent<T>];
+  "edit-error": [event: DataGridEditErrorEvent<T>];
+  "context-menu": [event: DataGridContextMenuEvent<T>];
 }>();
 
 const root = ref<HTMLElement | null>(null);
@@ -113,6 +130,16 @@ const grid = useDataGrid<T>({
     void writeClipboardText(event.text);
   },
   onPaste: (event) => emit("paste", event),
+  editing: () => props.editing,
+  defaultEditing: props.defaultEditing,
+  onEditingChange: (editing) => {
+    emit("update:editing", editing);
+    emit("editing-change", editing);
+  },
+  onEditStart: (event) => emit("edit-start", event),
+  onEditCommit: (event) => emit("edit-commit", event),
+  onEditCancel: (event) => emit("edit-cancel", event),
+  onEditError: (event) => emit("edit-error", event),
 });
 
 async function writeClipboardText(text: string): Promise<void> {
@@ -214,6 +241,66 @@ const headerGroups = computed<readonly ResolvedHeaderGroup[]>(() => {
 });
 const headerRowCount = computed(() => dataGridHeaderRowCount(headerGroups.value));
 
+const slots = useSlots();
+const contextMenuState = shallowRef<DataGridContextMenuEvent<T> | null>(null);
+const contextMenuEnabled = computed(() => props.contextMenu || Boolean(slots["context-menu"]));
+
+function preserveOrSelectContextCell(cell: DataGridCellEvent<T>): void {
+  const mode = grid.selectionMode.value;
+  if (mode === "cell" || mode === "range") {
+    if (!grid.isCellSelected(cell.rowIndex, cell.colIndex, cell.rowId)) {
+      grid.selectCell({ rowIndex: cell.rowIndex, colIndex: cell.colIndex });
+    }
+    return;
+  }
+  if (mode === "row" && !grid.isRowSelected(cell.rowId)) {
+    grid.selectRow(cell.rowId);
+  }
+}
+
+function openContextMenu(event: MouseEvent, rowIndex: number, colIndex: number): boolean {
+  if (!contextMenuEnabled.value) {
+    return false;
+  }
+  const cell = grid.cellEventAt(rowIndex, colIndex);
+  if (!cell) {
+    return false;
+  }
+  grid.setFocus({ rowIndex, colIndex });
+  preserveOrSelectContextCell(cell);
+  const menuEvent: DataGridContextMenuEvent<T> = {
+    ...cell,
+    columnIndex: cell.colIndex,
+    x: event.clientX,
+    y: event.clientY,
+  };
+  contextMenuState.value = menuEvent;
+  emit("context-menu", menuEvent);
+  return true;
+}
+
+function closeContextMenu(restoreFocus = true): void {
+  const current = contextMenuState.value;
+  if (!current) {
+    return;
+  }
+  contextMenuState.value = null;
+  if (!restoreFocus) {
+    return;
+  }
+  void nextTick(() => focusCellElement(current.rowIndex, current.colIndex));
+}
+
+function contextMenuStartEdit(initialValue?: unknown): boolean {
+  const current = contextMenuState.value;
+  if (!current) {
+    return false;
+  }
+  const target = { rowId: current.rowId, columnId: current.column.id };
+  closeContextMenu(false);
+  return grid.startEdit(target, initialValue);
+}
+
 const context: DataGridContext<T> = {
   ...grid,
   loading: computed(() => props.loading),
@@ -225,6 +312,7 @@ const context: DataGridContext<T> = {
   dropTarget,
   columnResizeLabel: computed(() => props.columnResizeLabel),
   onCellKeydown: handleCellKeydown,
+  openContextMenu,
   focusCellElement,
   autoFitColumn,
   setDraggingColumn: (columnId) => {
@@ -306,15 +394,11 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
               :style="props.rowStyle?.(row, rowIndex)"
               :cell-class="props.cellClass"
               :cell-style="props.cellStyle">
-              <template v-for="(column, columnIndex) in grid.columns.value" :key="column.id" #[`cell-${column.id}`]>
-                <slot
-                  :name="`cell-${column.id}`"
-                  :row="row"
-                  :column="column"
-                  :row-index="rowIndex"
-                  :column-index="columnIndex"
-                  :row-id="grid.rowIds.value[rowIndex]"
-                  :value="columnValue(row, column)">
+              <template
+                v-for="(column, columnIndex) in grid.columns.value"
+                :key="column.id"
+                #[`cell-${column.id}`]="cellProps">
+                <slot :name="`cell-${column.id}`" v-bind="cellProps">
                   {{ columnValue(row, column) ?? "" }}
                 </slot>
               </template>
@@ -372,9 +456,40 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
             :selection="grid.selection.value"
             :selection-mode="grid.selectionMode.value"
             :select-all="grid.selectAll"
-            :clear-selection="grid.clearSelection" />
+            :clear-selection="grid.clearSelection"
+            :editing="grid.editing.value"
+            :edit-draft="grid.editDraft.value"
+            :edit-error="grid.editError.value"
+            :is-cell-editable="grid.isCellEditable"
+            :start-edit="grid.startEdit"
+            :set-edit-draft="grid.setEditDraft"
+            :commit-edit="grid.commitEdit"
+            :cancel-edit="grid.cancelEdit" />
         </div>
       </div>
     </div>
+    <DataGridContextMenu
+      :state="contextMenuState"
+      :selection="grid.selection.value"
+      :label="props.contextMenuLabel"
+      @close="closeContextMenu">
+      <template #default="{ close }">
+        <slot
+          v-if="contextMenuState"
+          name="context-menu"
+          :row="contextMenuState.row"
+          :row-id="contextMenuState.rowId"
+          :row-index="contextMenuState.rowIndex"
+          :column="contextMenuState.column"
+          :column-index="contextMenuState.columnIndex"
+          :value="contextMenuState.value"
+          :x="contextMenuState.x"
+          :y="contextMenuState.y"
+          :selection="grid.selection.value"
+          :is-editing="grid.isEditing(contextMenuState.rowId, contextMenuState.column.id)"
+          :start-edit="contextMenuStartEdit"
+          :close="close" />
+      </template>
+    </DataGridContextMenu>
   </div>
 </template>

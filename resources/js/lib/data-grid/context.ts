@@ -18,6 +18,7 @@ export interface DataGridContext<T = unknown> extends UseDataGridReturn<T> {
   dropTarget: Ref<DataGridDropTarget | null>;
   columnResizeLabel: ComputedRef<string | undefined>;
   onCellKeydown: (event: KeyboardEvent, rowIndex: number, colIndex: number) => void;
+  openContextMenu: (event: MouseEvent, rowIndex: number, colIndex: number) => boolean;
   focusCellElement: (rowIndex: number, colIndex: number) => void;
   autoFitColumn: (columnId: string) => void;
   setDraggingColumn: (columnId: string | null) => void;

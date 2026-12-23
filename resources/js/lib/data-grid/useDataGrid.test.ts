@@ -451,3 +451,220 @@ describe("useDataGrid selection", () => {
     ]);
   });
 });
+
+describe("useDataGrid editing", () => {
+  interface EditRow {
+    id: string;
+    name: string;
+    amount: number;
+  }
+
+  const editRows: EditRow[] = [
+    { id: "1", name: "Beta", amount: 10 },
+    { id: "2", name: "Alpha", amount: 20 },
+  ];
+
+  const editColumns: DataGridColumn<EditRow>[] = [
+    { id: "name", header: "Name", accessor: (row) => row.name, editable: true },
+    {
+      id: "amount",
+      header: "Amount",
+      accessor: (row) => row.amount,
+      editable: (row) => row.amount > 0,
+      validate: (value) => (typeof value === "number" && value >= 0 ? null : "Nominal tidak valid"),
+    },
+    { id: "actions", header: "", editable: false },
+  ];
+
+  test("starts editing only editable cells and aligns focus", () => {
+    const started: unknown[] = [];
+    const grid = useDataGrid({
+      rows: editRows,
+      columns: editColumns,
+      getRowId: (row) => row.id,
+      onEditStart: (event) => started.push(event),
+    });
+    expect(grid.startEdit({ rowIndex: 0, colIndex: 2 })).toBe(false);
+    expect(grid.startEdit({ rowId: "2", columnId: "name" })).toBe(true);
+    expect(grid.editing.value).toEqual({ rowId: "2", columnId: "name" });
+    expect(grid.editDraft.value).toBe("Alpha");
+    expect(grid.focus.value).toEqual({ rowIndex: 1, colIndex: 0 });
+    expect(grid.isEditing("2", "name")).toBe(true);
+    expect(grid.isCellEditable(editRows[0]!, editColumns[0]!)).toBe(true);
+    expect(started).toHaveLength(1);
+    expect(started[0]).toMatchObject({
+      row: editRows[1],
+      rowId: "2",
+      rowIndex: 1,
+      column: editColumns[0],
+      columnIndex: 0,
+      value: "Alpha",
+      draft: "Alpha",
+      previousValue: "Alpha",
+    });
+  });
+
+  test("supports default editing and explicit initial values", () => {
+    const grid = useDataGrid({
+      rows: editRows,
+      columns: editColumns,
+      getRowId: (row) => row.id,
+      defaultEditing: { rowId: "1", columnId: "amount" },
+    });
+    expect(grid.editing.value).toEqual({ rowId: "1", columnId: "amount" });
+    expect(grid.editDraft.value).toBe(10);
+    expect(grid.startEdit({ rowId: "1", columnId: "amount" }, 99)).toBe(true);
+    expect(grid.editDraft.value).toBe(99);
+  });
+
+  test("keeps editing and reports errors when validation fails", () => {
+    const errors: unknown[] = [];
+    const commits: unknown[] = [];
+    const changes: unknown[] = [];
+    const grid = useDataGrid({
+      rows: editRows,
+      columns: editColumns,
+      getRowId: (row) => row.id,
+      onEditError: (event) => errors.push(event),
+      onEditCommit: (event) => commits.push(event),
+      onEditingChange: (editing) => changes.push(editing),
+    });
+    expect(grid.startEdit({ rowIndex: 0, colIndex: 1 })).toBe(true);
+    expect(grid.editDraft.value).toBe(10);
+    grid.setEditDraft(-5);
+    expect(grid.commitEdit()).toBe(false);
+    expect(grid.editing.value).not.toBeNull();
+    expect(grid.editError.value).toBe("Nominal tidak valid");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      rowId: "1",
+      columnIndex: 1,
+      previousValue: 10,
+      value: -5,
+      draft: -5,
+      error: "Nominal tidak valid",
+    });
+    expect(grid.commitEdit("bad")).toBe(false);
+    expect(grid.editError.value).toBe("Nominal tidak valid");
+    grid.setEditDraft(50);
+    expect(grid.editError.value).toBeNull();
+    expect(grid.commitEdit()).toBe(true);
+    expect(grid.editing.value).toBeNull();
+    expect(grid.editDraft.value).toBeUndefined();
+    expect(grid.editError.value).toBeNull();
+    expect(commits).toHaveLength(1);
+    expect(commits[0]).toMatchObject({ rowId: "1", previousValue: 10, value: 50, draft: 50 });
+    expect((commits[0] as { column: DataGridColumn<EditRow> }).column.id).toBe("amount");
+    expect(changes).toEqual([{ rowId: "1", columnId: "amount" }, null]);
+    expect(grid.commitEdit()).toBe(false);
+  });
+
+  test("cancels editing with the current draft and clears state", () => {
+    const canceled: unknown[] = [];
+    const grid = useDataGrid({
+      rows: editRows,
+      columns: editColumns,
+      getRowId: (row) => row.id,
+      onEditCancel: (event) => canceled.push(event),
+    });
+    grid.startEdit({ rowId: "1", columnId: "name" });
+    grid.setEditDraft("Draft");
+    expect(grid.cancelEdit()).toBe(true);
+    expect(grid.editing.value).toBeNull();
+    expect(grid.editDraft.value).toBeUndefined();
+    expect(grid.editError.value).toBeNull();
+    expect(canceled).toHaveLength(1);
+    expect(canceled[0]).toMatchObject({ rowId: "1", previousValue: "Beta", draft: "Draft" });
+    expect(grid.cancelEdit()).toBe(false);
+  });
+
+  test("accepts controlled editing state and honors default selection clearing", async () => {
+    const editing = ref<{ rowId: string | number; columnId: string } | null>(null);
+    const changes: Array<{ rowId: string | number; columnId: string } | null> = [];
+    const commits: unknown[] = [];
+    const grid = useDataGrid({
+      rows: editRows,
+      columns: editColumns,
+      getRowId: (row) => row.id,
+      editing,
+      onEditingChange: (next) => {
+        changes.push(next);
+        editing.value = next;
+      },
+      onEditCommit: (event) => commits.push(event),
+    });
+    grid.startEdit({ rowIndex: 0, colIndex: 0 });
+    expect(editing.value).toEqual({ rowId: "1", columnId: "name" });
+    expect(grid.editing.value).toEqual({ rowId: "1", columnId: "name" });
+    expect(grid.editDraft.value).toBe("Beta");
+    grid.setEditDraft("Changed");
+    expect(grid.commitEdit()).toBe(true);
+    expect(editing.value).toBeNull();
+    expect(grid.editing.value).toBeNull();
+    expect(changes).toEqual([{ rowId: "1", columnId: "name" }, null]);
+    expect(commits).toHaveLength(1);
+  });
+
+  test("clears editing when the row or column disappears", async () => {
+    const currentRows = ref<EditRow[]>(editRows);
+    const currentColumns = ref<DataGridColumn<EditRow>[]>(editColumns);
+    const changes: Array<{ rowId: string | number; columnId: string } | null> = [];
+    const grid = useDataGrid({
+      rows: currentRows,
+      columns: currentColumns,
+      getRowId: (row) => row.id,
+      onEditingChange: (editing) => changes.push(editing),
+    });
+    grid.startEdit({ rowId: "2", columnId: "name" });
+    expect(grid.editing.value).not.toBeNull();
+    currentRows.value = editRows.slice(0, 1);
+    await nextTick();
+    expect(grid.editing.value).toBeNull();
+    expect(grid.editDraft.value).toBeUndefined();
+    expect(changes.at(-1)).toBeNull();
+
+    currentRows.value = editRows;
+    grid.startEdit({ rowId: "1", columnId: "amount" });
+    expect(grid.editing.value).not.toBeNull();
+    currentColumns.value = editColumns.filter((column) => column.id !== "amount");
+    await nextTick();
+    expect(grid.editing.value).toBeNull();
+    expect(changes.at(-1)).toBeNull();
+  });
+
+  test("starts editing with Enter or F2 and cancels with Escape", () => {
+    const activated: string[] = [];
+    const canceled: string[] = [];
+    const started: string[] = [];
+    const editCanceled: unknown[] = [];
+    const grid = useDataGrid({
+      rows: editRows,
+      columns: editColumns,
+      getRowId: (row) => row.id,
+      onCellActivate: (cell) => activated.push(cell.column.id),
+      onCellCancel: (cell) => canceled.push(cell.column.id),
+      onEditStart: (event) => started.push(`${event.rowId}:${event.column.id}`),
+      onEditCancel: (event) => editCanceled.push(event),
+    });
+    expect(grid.handleKeydown({ key: "Enter" })?.action).toBe("activate");
+    expect(activated).toEqual(["name"]);
+    expect(started).toEqual(["1:name"]);
+    expect(grid.isEditing("1", "name")).toBe(true);
+    expect(grid.handleKeydown({ key: "Enter" })?.action).toBe("activate");
+    expect(started).toEqual(["1:name"]);
+    expect(grid.handleKeydown({ key: "Escape" })?.action).toBe("cancel");
+    expect(grid.editing.value).toBeNull();
+    expect(editCanceled).toHaveLength(1);
+    expect(canceled).toEqual([]);
+    expect(grid.handleKeydown({ key: "Escape" })?.action).toBe("cancel");
+    expect(canceled).toEqual(["name"]);
+
+    grid.setFocus({ rowIndex: 0, colIndex: 2 });
+    grid.handleKeydown({ key: "F2" });
+    expect(grid.editing.value).toBeNull();
+    grid.setFocus({ rowIndex: 0, colIndex: 0 });
+    grid.handleKeydown({ key: "F2" });
+    expect(grid.isEditing("1", "name")).toBe(true);
+    expect(started).toHaveLength(2);
+  });
+});

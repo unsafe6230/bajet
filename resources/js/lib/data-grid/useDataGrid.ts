@@ -1,6 +1,15 @@
 import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from "vue";
 
 import { clipboardEventWithContext, parseTSV } from "./clipboard";
+import {
+  isColumnEditable,
+  normalizeEditingCell,
+  resolveEditingTarget,
+  sameEditingCell,
+  validateEditValue,
+  type DataGridEditTarget,
+  type ResolvedDataGridEditing,
+} from "./editing";
 import type { GridKeyEvent, GridKeyResult, GridNavigationOptions } from "./keyboard";
 import { clampFocus, handleGridKeydown } from "./keyboard";
 import {
@@ -49,6 +58,11 @@ import type {
   DataGridColumnLayout,
   DataGridColumnWidth,
   DataGridDensity,
+  DataGridEditCancelEvent,
+  DataGridEditCommitEvent,
+  DataGridEditContext,
+  DataGridEditErrorEvent,
+  DataGridEditingCell,
   DataGridFocus,
   DataGridGetRowId,
   DataGridPinnedSide,
@@ -92,6 +106,13 @@ export interface UseDataGridOptions<T> {
   onSelectionChange?: (selection: DataGridSelection) => void;
   onCopy?: (event: DataGridClipboardEvent) => void;
   onPaste?: (event: DataGridClipboardEvent) => void;
+  editing?: MaybeRefOrGetter<DataGridEditingCell | null | undefined>;
+  defaultEditing?: DataGridEditingCell | null;
+  onEditingChange?: (editing: DataGridEditingCell | null) => void;
+  onEditStart?: (event: DataGridEditCommitEvent<T>) => void;
+  onEditCommit?: (event: DataGridEditCommitEvent<T>) => void;
+  onEditCancel?: (event: DataGridEditCancelEvent<T>) => void;
+  onEditError?: (event: DataGridEditErrorEvent<T>) => void;
 }
 
 export interface UseDataGridReturn<T> {
@@ -118,6 +139,16 @@ export interface UseDataGridReturn<T> {
   selection: ComputedRef<DataGridSelection>;
   selectionRange: ComputedRef<DataGridCellRange | null>;
   gridBounds: ComputedRef<GridNavigationOptions>;
+  editing: ComputedRef<DataGridEditingCell | null>;
+  editDraft: Ref<unknown>;
+  editError: Ref<string | null>;
+  isEditing: (rowId: DataGridRowId, columnId: string) => boolean;
+  isCellEditable: (row: T, column: DataGridColumn<T>) => boolean;
+  startEdit: (target: DataGridEditTarget, initialValue?: unknown) => boolean;
+  setEditDraft: (value: unknown) => void;
+  commitEdit: (value?: unknown) => boolean;
+  cancelEdit: () => boolean;
+  clearEditError: () => void;
   isActiveCell: (rowIndex: number, colIndex: number) => boolean;
   isCellSelected: (rowIndex: number, colIndex: number, rowId?: DataGridRowId) => boolean;
   isRowSelected: (rowId: DataGridRowId) => boolean;
@@ -309,6 +340,117 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
 
   const selectionRange = computed<DataGridCellRange | null>(() => cellRange(selection.value));
 
+  const internalEditing = ref<DataGridEditingCell | null>(normalizeEditingCell(options.defaultEditing));
+  const editDraft = ref<unknown>(undefined);
+  const editError = ref<string | null>(null);
+
+  function controlledEditing(): DataGridEditingCell | null | undefined {
+    return options.editing ? toValue(options.editing) : undefined;
+  }
+
+  function resolveEditing(cell: DataGridEditingCell | null): ResolvedDataGridEditing<T> | null {
+    if (!cell) {
+      return null;
+    }
+    return resolveEditingTarget(cell, sortedRows.value, rowIds.value, columns.value);
+  }
+
+  const editing = computed<DataGridEditingCell | null>(() => {
+    const controlled = controlledEditing();
+    const source = controlled === undefined ? internalEditing.value : controlled;
+    if (!source) {
+      return null;
+    }
+    return resolveEditing(source)?.cell ?? null;
+  });
+
+  function applyEditing(nextInput: DataGridEditingCell | null): void {
+    const next = normalizeEditingCell(nextInput);
+    if (sameEditingCell(editing.value, next)) {
+      return;
+    }
+    if (controlledEditing() === undefined) {
+      internalEditing.value = next;
+    }
+    options.onEditingChange?.(next);
+  }
+
+  function editContext(resolved: ResolvedDataGridEditing<T>): DataGridEditContext<T> {
+    return {
+      row: resolved.row,
+      rowId: resolved.rowId,
+      rowIndex: resolved.rowIndex,
+      column: resolved.column,
+      columnIndex: resolved.columnIndex,
+      previousValue: resolved.previousValue,
+    };
+  }
+
+  function startEdit(target: DataGridEditTarget, initialValue?: unknown): boolean {
+    const resolved = resolveEditingTarget(target, sortedRows.value, rowIds.value, columns.value);
+    if (!resolved || !isColumnEditable(resolved.column, resolved.row)) {
+      return false;
+    }
+    applyEditing(resolved.cell);
+    editDraft.value = initialValue === undefined ? resolved.previousValue : initialValue;
+    editError.value = null;
+    setFocus({ rowIndex: resolved.rowIndex, colIndex: resolved.columnIndex });
+    options.onEditStart?.({ ...editContext(resolved), value: editDraft.value, draft: editDraft.value });
+    return true;
+  }
+
+  function setEditDraft(value: unknown): void {
+    editDraft.value = value;
+    editError.value = null;
+  }
+
+  function clearEditError(): void {
+    editError.value = null;
+  }
+
+  function commitEdit(value: unknown = editDraft.value): boolean {
+    const resolved = resolveEditing(editing.value);
+    if (!resolved) {
+      return false;
+    }
+    const nextValue = value === undefined ? editDraft.value : value;
+    const error = validateEditValue(nextValue, resolved.row, resolved.column);
+    editDraft.value = nextValue;
+    if (error) {
+      editError.value = error;
+      options.onEditError?.({ ...editContext(resolved), value: nextValue, draft: nextValue, error });
+      return false;
+    }
+    const event: DataGridEditCommitEvent<T> = { ...editContext(resolved), value: nextValue, draft: nextValue };
+    applyEditing(null);
+    editDraft.value = undefined;
+    editError.value = null;
+    options.onEditCommit?.(event);
+    return true;
+  }
+
+  function cancelEdit(): boolean {
+    const resolved = resolveEditing(editing.value);
+    if (!resolved) {
+      return false;
+    }
+    const event: DataGridEditCancelEvent<T> = { ...editContext(resolved), draft: editDraft.value };
+    applyEditing(null);
+    editDraft.value = undefined;
+    editError.value = null;
+    options.onEditCancel?.(event);
+    return true;
+  }
+
+  function isEditing(rowId: DataGridRowId, columnId: string): boolean {
+    const current = editing.value;
+    return current !== null && sameEditingCell(current, { rowId, columnId });
+  }
+
+  function isCellEditable(row: T, column: DataGridColumn<T>): boolean {
+    return isColumnEditable(column, row);
+  }
+
   const activeCell = computed<DataGridActiveCell<T> | null>(() => {
     const row = sortedRows.value[focus.value.rowIndex];
     const column = columns.value[focus.value.colIndex];
@@ -429,7 +571,7 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     if (row === undefined || column === undefined || rowId === undefined) {
       return null;
     }
-    return { rowIndex, colIndex, rowId, row, column, value: columnValue(row, column) };
+    return { rowIndex, colIndex, rowId, row, column, value: columnValue<T>(row, column) };
   }
 
   function isActiveCell(rowIndex: number, colIndex: number): boolean {
@@ -641,10 +783,17 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
       const cell = cellEventAt(result.focus.rowIndex, result.focus.colIndex);
       if (cell) {
         options.onCellActivate?.(cell);
+        if (!editing.value && isColumnEditable(cell.column, cell.row)) {
+          startEdit({ rowIndex: cell.rowIndex, colIndex: cell.colIndex });
+        }
       }
       return result;
     }
     if (result.action === "cancel") {
+      if (editing.value) {
+        cancelEdit();
+        return result;
+      }
       const cell = cellEventAt(result.focus.rowIndex, result.focus.colIndex);
       if (cell) {
         options.onCellCancel?.(cell);
@@ -652,6 +801,36 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     }
     return result;
   }
+
+  watch(
+    editing,
+    (next, previous) => {
+      if (sameEditingCell(next, previous)) {
+        return;
+      }
+      editError.value = null;
+      editDraft.value = next ? (resolveEditing(next)?.previousValue ?? undefined) : undefined;
+    },
+    { flush: "sync", immediate: true },
+  );
+
+  watch(
+    [rowIds, columns, selectionMode],
+    () => {
+      const controlled = controlledEditing();
+      const raw = controlled === undefined ? internalEditing.value : controlled;
+      if (!raw || resolveEditing(raw)) {
+        return;
+      }
+      if (controlled === undefined) {
+        internalEditing.value = null;
+      }
+      editDraft.value = undefined;
+      editError.value = null;
+      options.onEditingChange?.(null);
+    },
+    { flush: "sync" },
+  );
 
   watch([rowCount, columnCount], () => {
     const clamped = clampFocus(focus.value, { rowCount: rowCount.value, columnCount: columnCount.value });
@@ -694,6 +873,16 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     selection,
     selectionRange,
     gridBounds,
+    editing,
+    editDraft,
+    editError,
+    isEditing,
+    isCellEditable,
+    startEdit,
+    setEditDraft,
+    commitEdit,
+    cancelEdit,
+    clearEditError,
     isActiveCell,
     isCellSelected,
     isRowSelected,

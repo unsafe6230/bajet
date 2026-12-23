@@ -40,16 +40,11 @@ const rowSelected = computed(() => grid.selectionMode.value === "row" && grid.is
       :value="columnValue(row, column)"
       :class="props.cellClass?.(row, column, columnIndex)"
       :style="props.cellStyle?.(row, column, columnIndex)">
-      <slot
-        :name="`cell-${column.id}`"
-        :row="row"
-        :row-index="rowIndex"
-        :column="column"
-        :column-index="columnIndex"
-        :row-id="rowId"
-        :value="columnValue(row, column)">
-        {{ columnValue(row, column) ?? "" }}
-      </slot>
+      <template #default="cellProps">
+        <slot :name="`cell-${column.id}`" v-bind="cellProps">
+          {{ columnValue(row, column) ?? "" }}
+        </slot>
+      </template>
     </DataGridCell>
   </div>
 </template>

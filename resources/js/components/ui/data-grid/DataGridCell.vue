@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref } from "vue";
 
 import { useDataGridContext } from "@/lib/data-grid/context";
 import { dataGridRowAriaIndex } from "@/lib/data-grid/headerGroups";
-import type { DataGridCellPosition, DataGridColumn } from "@/lib/data-grid/types";
+import type { DataGridCellPosition, DataGridCellSlotProps, DataGridColumn } from "@/lib/data-grid/types";
 
 const props = defineProps<{
   row: T;
@@ -22,6 +22,33 @@ let lastColIndex = -1;
 
 const active = computed(() => grid.isActiveCell(props.rowIndex, props.columnIndex));
 const selected = computed(() => grid.isCellSelected(props.rowIndex, props.columnIndex, props.rowId));
+const editing = computed(() => grid.isEditing(props.rowId, props.column.id));
+const editable = computed(() => grid.isCellEditable(props.row, props.column));
+const editingClass = computed(() => {
+  if (!editing.value) {
+    return "";
+  }
+  return grid.editError.value
+    ? "ring-error bg-error/5 ring-2 ring-inset"
+    : "ring-primary bg-primary/5 ring-1 ring-inset";
+});
+const slotProps = computed<DataGridCellSlotProps<T>>(() => ({
+  row: props.row,
+  rowId: props.rowId,
+  rowIndex: props.rowIndex,
+  column: props.column,
+  columnIndex: props.columnIndex,
+  value: props.value,
+  editing: editing.value,
+  isEditable: editable.value,
+  draft: editing.value ? grid.editDraft.value : undefined,
+  error: editing.value ? grid.editError.value : null,
+  startEdit: (initialValue?: unknown) =>
+    grid.startEdit({ rowIndex: props.rowIndex, colIndex: props.columnIndex }, initialValue),
+  setEditDraft: grid.setEditDraft,
+  commitEdit: grid.commitEdit,
+  cancelEdit: grid.cancelEdit,
+}));
 const alignClass = computed(() => {
   if (props.column.align === "right") {
     return "text-right tabular-nums";
@@ -166,6 +193,16 @@ function onKeydown(event: KeyboardEvent): void {
   grid.onCellKeydown(event, props.rowIndex, props.columnIndex);
 }
 
+function onContextMenu(event: MouseEvent): void {
+  if (isInteractive(event.target)) {
+    return;
+  }
+  if (grid.openContextMenu(event, props.rowIndex, props.columnIndex)) {
+    event.preventDefault();
+    cellRef.value?.focus();
+  }
+}
+
 function onClick(event: MouseEvent): void {
   const position = { rowIndex: props.rowIndex, colIndex: props.columnIndex };
   grid.setFocus(position);
@@ -198,12 +235,13 @@ onBeforeUnmount(stopDrag);
     :data-grid-cell="`${rowIndex}:${columnIndex}`"
     :data-grid-column="column.id"
     class="data-grid-cell focus-visible:ring-primary outline-none focus-visible:ring-2 focus-visible:ring-inset"
-    :class="[alignClass, densityClass, pinnedClass, selectedClass]"
+    :class="[alignClass, densityClass, pinnedClass, selectedClass, editingClass]"
     :style="pinnedStyle"
     @focus="onFocus"
     @keydown="onKeydown"
     @pointerdown="onPointerDown"
-    @click="onClick">
-    <slot />
+    @click="onClick"
+    @contextmenu="onContextMenu">
+    <slot v-bind="slotProps" />
   </div>
 </template>
