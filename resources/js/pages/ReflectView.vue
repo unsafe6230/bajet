@@ -182,23 +182,16 @@ function cashFlowSeriesColor(category: string): string {
               <UButton
                 :icon="icons.previous"
                 color="neutral"
-                variant="outline"
                 :aria-label="t('budget.monthPrev')"
                 @click="goMonth(-1)" />
               <UDropdownMenu :items="monthMenuItems" :content="{ align: 'start' }">
                 <UButton
                   color="neutral"
-                  variant="ghost"
                   :label="monthLabel(month)"
                   :trailing-icon="icons.chevronDown"
                   :aria-label="t('budget.pickMonth')" />
               </UDropdownMenu>
-              <UButton
-                :icon="icons.next"
-                color="neutral"
-                variant="outline"
-                :aria-label="t('budget.monthNext')"
-                @click="goMonth(1)" />
+              <UButton :icon="icons.next" color="neutral" :aria-label="t('budget.monthNext')" @click="goMonth(1)" />
             </UFieldGroup>
           </div>
         </div>
