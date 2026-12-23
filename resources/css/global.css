@@ -91,3 +91,13 @@ tr.bajet-reorder-after > td {
 [data-grid-cell-editor]:active {
   background-color: transparent;
 }
+
+[data-grid-cell-editor],
+[data-grid-cell-editor]:hover,
+[data-grid-cell-editor]:focus,
+[data-grid-cell-editor]:focus-visible,
+[data-grid-cell-editor]:active {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
