@@ -141,6 +141,40 @@ function goToday(): void {
   updateQuery(view.value, value);
 }
 
+let wheelAccum = 0;
+let wheelLocked = false;
+let wheelLockTimer: number | null = null;
+
+function resetWheelLock(): void {
+  if (wheelLockTimer !== null) {
+    window.clearTimeout(wheelLockTimer);
+  }
+  wheelLockTimer = window.setTimeout(() => {
+    wheelLocked = false;
+    wheelLockTimer = null;
+  }, 180);
+}
+
+function onMonthWheel(event: WheelEvent): void {
+  if (event.ctrlKey) {
+    return;
+  }
+  event.preventDefault();
+  if (wheelLocked) {
+    resetWheelLock();
+    return;
+  }
+  wheelAccum += event.deltaY;
+  if (Math.abs(wheelAccum) < 24) {
+    return;
+  }
+  const direction = wheelAccum > 0 ? 1 : -1;
+  wheelAccum = 0;
+  wheelLocked = true;
+  shift(direction);
+  resetWheelLock();
+}
+
 function selectDate(date: string): void {
   selectedDate.value = date;
   selectedEvent.value = null;
@@ -262,7 +296,12 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => window.addEventListener("keydown", onKeydown));
-onUnmounted(() => window.removeEventListener("keydown", onKeydown));
+onUnmounted(() => {
+  window.removeEventListener("keydown", onKeydown);
+  if (wheelLockTimer !== null) {
+    window.clearTimeout(wheelLockTimer);
+  }
+});
 </script>
 
 <template>
@@ -302,15 +341,16 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
           :icon="icons.warning"
           :title="t('common.error')"
           :actions="[{ label: t('common.retry'), onClick: () => calendar.refetch() }]" />
-        <MonthGrid
-          v-if="view === 'month'"
-          :days="days"
-          :events="grouped"
-          :selected-date="selectedDate"
-          :month="anchor.getUTCMonth()"
-          :today="today"
-          @select-date="selectDate"
-          @select-event="selectEvent" />
+        <div v-if="view === 'month'" @wheel="onMonthWheel">
+          <MonthGrid
+            :days="days"
+            :events="grouped"
+            :selected-date="selectedDate"
+            :month="anchor.getUTCMonth()"
+            :today="today"
+            @select-date="selectDate"
+            @select-event="selectEvent" />
+        </div>
         <YearGrid
           v-else
           :year="anchor.getUTCFullYear()"
