@@ -508,7 +508,6 @@ useShortcuts({
             <UndoButtons class="hidden lg:flex" />
             <UButton
               color="neutral"
-              variant="outline"
               :icon="icons.move"
               :label="t('transaction.transfer')"
               @click="transferOpen = true" />
@@ -538,25 +537,23 @@ useShortcuts({
             class="w-44" />
         </UFieldGroup>
         <UFieldGroup>
-          <UBadge color="neutral" variant="subtle" :label="t('transaction.filterCategory')" />
+          <UBadge color="neutral" variant="soft" :label="t('transaction.filterCategory')" />
           <USelectMenu
             v-model="categoryFilter"
             :items="categoryOptions"
             label-key="label"
             value-key="value"
             search-input
-            variant="outline"
             :aria-label="t('transaction.filterCategory')"
             class="w-44" />
         </UFieldGroup>
         <UFieldGroup>
-          <UBadge color="neutral" variant="subtle" :label="t('transaction.filterState')" />
+          <UBadge color="neutral" variant="soft" :label="t('transaction.filterState')" />
           <USelectMenu
             v-model="stateFilter"
             :items="stateOptions"
             label-key="label"
             value-key="value"
-            variant="outline"
             :aria-label="t('transaction.filterState')"
             class="w-40" />
         </UFieldGroup>
