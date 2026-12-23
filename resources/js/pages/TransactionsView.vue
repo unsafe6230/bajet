@@ -528,9 +528,8 @@ useShortcuts({
           :aria-label="t('common.search')"
           class="w-56" />
         <UFieldGroup>
-          <UBadge color="neutral" variant="subtle" :label="t('transaction.filterAccount')" />
+          <UBadge color="neutral" variant="soft" :label="t('transaction.filterAccount')" />
           <USelectMenu
-            variant="outline"
             v-model="accountFilter"
             :items="accountOptions"
             label-key="label"
@@ -539,23 +538,25 @@ useShortcuts({
             class="w-44" />
         </UFieldGroup>
         <UFieldGroup>
-          <UBadge color="neutral" variant="outline" :label="t('transaction.filterCategory')" />
+          <UBadge color="neutral" variant="subtle" :label="t('transaction.filterCategory')" />
           <USelectMenu
             v-model="categoryFilter"
             :items="categoryOptions"
             label-key="label"
             value-key="value"
             search-input
+            variant="outline"
             :aria-label="t('transaction.filterCategory')"
             class="w-44" />
         </UFieldGroup>
         <UFieldGroup>
-          <UBadge color="neutral" variant="outline" :label="t('transaction.filterState')" />
+          <UBadge color="neutral" variant="subtle" :label="t('transaction.filterState')" />
           <USelectMenu
             v-model="stateFilter"
             :items="stateOptions"
             label-key="label"
             value-key="value"
+            variant="outline"
             :aria-label="t('transaction.filterState')"
             class="w-40" />
         </UFieldGroup>
