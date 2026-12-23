@@ -88,3 +88,29 @@ export interface DataGridRowClassMap {
 }
 
 export type DataGridRowClass = string | DataGridRowClassMap | ReadonlyArray<string | DataGridRowClassMap>;
+
+export interface DataGridCellPosition {
+  rowIndex: number;
+  colIndex: number;
+}
+
+export type DataGridSelectionMode = "none" | "cell" | "range" | "row";
+
+export interface DataGridSelection {
+  anchor: DataGridCellPosition | null;
+  focus: DataGridCellPosition | null;
+  rows: DataGridRowId[];
+  rowAnchor?: DataGridRowId | null;
+}
+
+export interface DataGridCellRange {
+  startRow: number;
+  endRow: number;
+  startCol: number;
+  endCol: number;
+}
+
+export interface DataGridClipboardEvent {
+  text: string;
+  cells: string[][];
+}

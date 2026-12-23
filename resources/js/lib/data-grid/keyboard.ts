@@ -23,7 +23,7 @@ export interface GridKeyEvent {
   altKey?: boolean;
 }
 
-export type GridKeyAction = "focus" | "activate" | "cancel" | "tab";
+export type GridKeyAction = "focus" | "activate" | "cancel" | "tab" | "copy" | "select-all";
 
 export interface GridKeyResult {
   action: GridKeyAction;

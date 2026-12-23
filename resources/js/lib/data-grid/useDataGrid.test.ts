@@ -4,11 +4,13 @@ import { nextTick, ref } from "vue";
 
 import { dataGridLayoutStorageKey, type DataGridLayoutStorage } from "./layout";
 import type {
+  DataGridClipboardEvent,
   DataGridColumn,
   DataGridColumnLayout,
   DataGridDensity,
   DataGridReorderEvent,
   DataGridResizeEvent,
+  DataGridSelection,
   DataGridSort,
 } from "./types";
 import { useDataGrid } from "./useDataGrid";
@@ -273,5 +275,179 @@ describe("useDataGrid", () => {
         Object.defineProperty(globalThis, "localStorage", { value: previous, configurable: true });
       }
     }
+  });
+});
+
+describe("useDataGrid selection", () => {
+  test("supports uncontrolled cell, range, select-all, and clipboard events", () => {
+    const changes: DataGridSelection[] = [];
+    const copied: DataGridClipboardEvent[] = [];
+    const pasted: DataGridClipboardEvent[] = [];
+    const grid = useDataGrid({
+      rows,
+      columns,
+      getRowId: (row) => row.id,
+      selectionMode: "range",
+      onSelectionChange: (selection) => changes.push(selection),
+      onCopy: (event) => copied.push(event),
+      onPaste: (event) => pasted.push(event),
+    });
+    expect(grid.selectionMode.value).toBe("range");
+    expect(grid.selection.value).toEqual({ anchor: null, focus: null, rows: [] });
+
+    grid.selectCell({ rowIndex: 0, colIndex: 0 });
+    expect(grid.selection.value).toEqual({
+      anchor: { rowIndex: 0, colIndex: 0 },
+      focus: { rowIndex: 0, colIndex: 0 },
+      rows: [],
+    });
+    expect(grid.isCellSelected(0, 0)).toBe(true);
+
+    grid.extendSelection({ rowIndex: 1, colIndex: 1 });
+    expect(grid.selectionRange.value).toEqual({ startRow: 0, endRow: 1, startCol: 0, endCol: 1 });
+    expect(grid.isCellSelected(1, 1)).toBe(true);
+    expect(grid.isCellSelected(1, 2)).toBe(false);
+
+    expect(grid.copySelection()?.cells).toEqual([
+      ["Beta", ""],
+      ["Alpha", ""],
+    ]);
+    expect(copied).toHaveLength(1);
+    expect(copied[0]?.text).toBe("Beta\t\nAlpha\t");
+
+    grid.pasteText("x\ty\nz\tw");
+    expect(pasted).toHaveLength(1);
+    expect(pasted[0]?.cells).toEqual([
+      ["x", "y"],
+      ["z", "w"],
+    ]);
+
+    grid.selectAll();
+    expect(grid.selectionRange.value).toEqual({ startRow: 0, endRow: 1, startCol: 0, endCol: 2 });
+    grid.clearSelection();
+    expect(grid.selection.value).toEqual({ anchor: null, focus: null, rows: [] });
+    expect(changes.length).toBeGreaterThanOrEqual(4);
+  });
+
+  test("respects controlled selection and clamps on data changes", async () => {
+    const controlled = ref<DataGridSelection>({
+      anchor: { rowIndex: 0, colIndex: 0 },
+      focus: { rowIndex: 0, colIndex: 0 },
+      rows: [],
+    });
+    const changes: DataGridSelection[] = [];
+    const grid = useDataGrid({
+      rows,
+      columns,
+      selectionMode: "range",
+      selection: controlled,
+      onSelectionChange: (selection) => {
+        changes.push(selection);
+        controlled.value = selection;
+      },
+    });
+    grid.extendSelection({ rowIndex: 1, colIndex: 2 });
+    expect(changes.at(-1)?.focus).toEqual({ rowIndex: 1, colIndex: 2 });
+    expect(grid.selectionRange.value).toEqual({ startRow: 0, endRow: 1, startCol: 0, endCol: 2 });
+
+    const stuck = useDataGrid({
+      rows,
+      columns,
+      selectionMode: "range",
+      selection: () => ({ anchor: { rowIndex: 0, colIndex: 0 }, focus: { rowIndex: 0, colIndex: 0 }, rows: [] }),
+    });
+    stuck.extendSelection({ rowIndex: 1, colIndex: 1 });
+    expect(stuck.selection.value.focus).toEqual({ rowIndex: 0, colIndex: 0 });
+
+    const currentRows = ref<Row[]>(rows);
+    const currentColumns = ref<DataGridColumn<Row>[]>(columns);
+    const clamped = useDataGrid({
+      rows: currentRows,
+      columns: currentColumns,
+      selectionMode: "range",
+      defaultSelection: { anchor: { rowIndex: 0, colIndex: 0 }, focus: { rowIndex: 1, colIndex: 2 } },
+    });
+    currentRows.value = rows.slice(0, 1);
+    currentColumns.value = columns.slice(0, 2);
+    await nextTick();
+    expect(clamped.selection.value.focus).toEqual({ rowIndex: 0, colIndex: 1 });
+
+    const rowGrid = useDataGrid({
+      rows: currentRows,
+      columns,
+      getRowId: (row) => row.id,
+      selectionMode: "row",
+      defaultSelection: { rows: ["1", "2"] },
+    });
+    expect(rowGrid.selection.value.rows).toEqual(["1"]);
+  });
+
+  test("clears incompatible state when selection mode changes", async () => {
+    const mode = ref<"none" | "cell" | "range" | "row">("range");
+    const grid = useDataGrid({
+      rows,
+      columns,
+      selectionMode: mode,
+      defaultSelection: { anchor: { rowIndex: 0, colIndex: 0 }, focus: { rowIndex: 1, colIndex: 1 } },
+    });
+    expect(grid.selectionRange.value).not.toBeNull();
+    mode.value = "row";
+    await nextTick();
+    expect(grid.selection.value).toEqual({ anchor: null, focus: null, rows: [], rowAnchor: null });
+    mode.value = "none";
+    await nextTick();
+    expect(grid.selection.value).toEqual({ anchor: null, focus: null, rows: [] });
+  });
+
+  test("handles selection keyboard shortcuts and row selection", () => {
+    const copied: DataGridClipboardEvent[] = [];
+    const grid = useDataGrid({
+      rows,
+      columns,
+      getRowId: (row) => row.id,
+      selectionMode: "range",
+      onCopy: (event) => copied.push(event),
+    });
+    grid.handleKeydown({ key: "ArrowRight", shiftKey: true });
+    expect(grid.selection.value).toEqual({
+      anchor: { rowIndex: 0, colIndex: 0 },
+      focus: { rowIndex: 0, colIndex: 1 },
+      rows: [],
+    });
+    grid.handleKeydown({ key: "ArrowDown", shiftKey: true });
+    expect(grid.selection.value.focus).toEqual({ rowIndex: 1, colIndex: 1 });
+    grid.handleKeydown({ key: "ArrowLeft" });
+    expect(grid.selection.value).toEqual({
+      anchor: { rowIndex: 1, colIndex: 0 },
+      focus: { rowIndex: 1, colIndex: 0 },
+      rows: [],
+    });
+
+    const selectAll = grid.handleKeydown({ key: "a", ctrlKey: true });
+    expect(selectAll?.action).toBe("select-all");
+    expect(selectAll?.preventDefault).toBe(true);
+    expect(grid.selectionRange.value).toEqual({ startRow: 0, endRow: 1, startCol: 0, endCol: 2 });
+
+    const copy = grid.handleKeydown({ key: "c", metaKey: true });
+    expect(copy?.action).toBe("copy");
+    expect(copy?.preventDefault).toBe(true);
+    expect(copied).toHaveLength(1);
+
+    const rowGrid = useDataGrid({ rows, columns, getRowId: (row) => row.id, selectionMode: "row" });
+    rowGrid.handleKeydown({ key: "ArrowDown" });
+    expect(rowGrid.focus.value).toEqual({ rowIndex: 1, colIndex: 0 });
+    expect(rowGrid.selection.value.rows).toEqual(["2"]);
+    expect(rowGrid.isRowSelected("2")).toBe(true);
+    rowGrid.handleKeydown({ key: "ArrowUp", shiftKey: true });
+    expect(rowGrid.selection.value.rows).toEqual(["1", "2"]);
+    expect(rowGrid.selection.value.rowAnchor).toBe("2");
+    rowGrid.toggleRow("1");
+    expect(rowGrid.selection.value.rows).toEqual(["2"]);
+    rowGrid.selectAll();
+    expect(rowGrid.selection.value.rows).toEqual(["1", "2"]);
+    expect(rowGrid.copySelection()?.cells).toEqual([
+      ["Beta", "", ""],
+      ["Alpha", "", ""],
+    ]);
   });
 });

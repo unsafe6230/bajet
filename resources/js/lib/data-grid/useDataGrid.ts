@@ -1,5 +1,6 @@
 import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from "vue";
 
+import { clipboardEventWithContext, parseTSV } from "./clipboard";
 import type { GridKeyEvent, GridKeyResult, GridNavigationOptions } from "./keyboard";
 import { clampFocus, handleGridKeydown } from "./keyboard";
 import {
@@ -24,9 +25,26 @@ import {
   type DataGridSortInput,
   type ToggleSortOptions,
 } from "./rowModel";
+import {
+  cellRange,
+  emptySelection,
+  extendSelection as extendSelectionState,
+  isCellSelected as isCellSelectedState,
+  isRowSelected as isRowSelectedState,
+  moveSelection,
+  normalizeSelectionForMode,
+  selectAllRows,
+  selectCell as selectCellState,
+  selectRow as selectRowState,
+  toggleRow as toggleRowState,
+  type SelectRowOptions,
+} from "./selection";
 import type {
   DataGridActiveCell,
   DataGridCellEvent,
+  DataGridCellPosition,
+  DataGridCellRange,
+  DataGridClipboardEvent,
   DataGridColumn,
   DataGridColumnLayout,
   DataGridColumnWidth,
@@ -36,6 +54,9 @@ import type {
   DataGridPinnedSide,
   DataGridReorderEvent,
   DataGridResizeEvent,
+  DataGridRowId,
+  DataGridSelection,
+  DataGridSelectionMode,
   DataGridSort,
 } from "./types";
 
@@ -62,9 +83,15 @@ export interface UseDataGridOptions<T> {
   onColumnLayoutChange?: (layout: DataGridColumnLayout) => void;
   onColumnResize?: (event: DataGridResizeEvent) => void;
   onColumnReorder?: (event: DataGridReorderEvent) => void;
+  selectionMode?: MaybeRefOrGetter<DataGridSelectionMode | undefined>;
+  selection?: MaybeRefOrGetter<DataGridSelection | undefined>;
+  defaultSelection?: Partial<DataGridSelection>;
   onCellActivate?: (cell: DataGridCellEvent<T>) => void;
   onCellCancel?: (cell: DataGridCellEvent<T>) => void;
   onFocusChange?: (focus: DataGridFocus) => void;
+  onSelectionChange?: (selection: DataGridSelection) => void;
+  onCopy?: (event: DataGridClipboardEvent) => void;
+  onPaste?: (event: DataGridClipboardEvent) => void;
 }
 
 export interface UseDataGridReturn<T> {
@@ -87,8 +114,22 @@ export interface UseDataGridReturn<T> {
   density: ComputedRef<DataGridDensity>;
   focus: Ref<DataGridFocus>;
   activeCell: ComputedRef<DataGridActiveCell<T> | null>;
+  selectionMode: ComputedRef<DataGridSelectionMode>;
+  selection: ComputedRef<DataGridSelection>;
+  selectionRange: ComputedRef<DataGridCellRange | null>;
   gridBounds: ComputedRef<GridNavigationOptions>;
   isActiveCell: (rowIndex: number, colIndex: number) => boolean;
+  isCellSelected: (rowIndex: number, colIndex: number, rowId?: DataGridRowId) => boolean;
+  isRowSelected: (rowId: DataGridRowId) => boolean;
+  setSelection: (selection: DataGridSelection) => void;
+  clearSelection: () => void;
+  selectAll: () => void;
+  selectCell: (position: DataGridCellPosition) => void;
+  extendSelection: (position: DataGridCellPosition) => void;
+  selectRow: (rowId: DataGridRowId, options?: SelectRowOptions) => void;
+  toggleRow: (rowId: DataGridRowId) => void;
+  copySelection: () => DataGridClipboardEvent | null;
+  pasteText: (text: string) => DataGridClipboardEvent | null;
   setFocus: (focus: DataGridFocus) => void;
   focusCell: (rowIndex: number, colIndex: number) => void;
   setSort: (sort: DataGridSortInput) => void;
@@ -137,6 +178,46 @@ function sameLayout(left: DataGridColumnLayout, right: DataGridColumnLayout): bo
     sameOrder(left.hidden, right.hidden)
   );
 }
+
+function defaultSelection(partial?: Partial<DataGridSelection>): DataGridSelection {
+  const selection: DataGridSelection = {
+    anchor: partial?.anchor ? { ...partial.anchor } : null,
+    focus: partial?.focus ? { ...partial.focus } : null,
+    rows: partial?.rows ? [...partial.rows] : [],
+  };
+  if (partial?.rowAnchor !== undefined) {
+    selection.rowAnchor = partial.rowAnchor;
+  }
+  return selection;
+}
+
+function samePosition(left: DataGridCellPosition | null, right: DataGridCellPosition | null): boolean {
+  if (left === null || right === null) {
+    return left === right;
+  }
+  return left.rowIndex === right.rowIndex && left.colIndex === right.colIndex;
+}
+
+function sameSelection(left: DataGridSelection, right: DataGridSelection): boolean {
+  if (!samePosition(left.anchor, right.anchor) || !samePosition(left.focus, right.focus)) {
+    return false;
+  }
+  if ((left.rowAnchor ?? null) !== (right.rowAnchor ?? null)) {
+    return false;
+  }
+  return sameOrder(left.rows.map(String), right.rows.map(String));
+}
+
+const NAVIGATION_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
 
 export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridReturn<T> {
   const internalSort = ref<DataGridSort>(normalizeSort(options.defaultSort));
@@ -205,6 +286,28 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     pageSize: options.pageSize ? toValue(options.pageSize) : undefined,
     isCellDisabled: options.isCellDisabled,
   }));
+
+  const selectionMode = computed<DataGridSelectionMode>(() => toValue(options.selectionMode) ?? "none");
+
+  function controlledSelection(): DataGridSelection | undefined {
+    return options.selection ? toValue(options.selection) : undefined;
+  }
+
+  function selectionBounds(): { rowCount: number; columnCount: number; rowIds: readonly DataGridRowId[] } {
+    return { rowCount: rowCount.value, columnCount: columnCount.value, rowIds: rowIds.value };
+  }
+
+  const internalSelection = ref<DataGridSelection>(
+    normalizeSelectionForMode(defaultSelection(options.defaultSelection), selectionMode.value, selectionBounds()),
+  );
+
+  const selection = computed<DataGridSelection>(() => {
+    const controlled = controlledSelection();
+    const source = controlled === undefined ? internalSelection.value : (controlled ?? emptySelection());
+    return normalizeSelectionForMode(source, selectionMode.value, selectionBounds());
+  });
+
+  const selectionRange = computed<DataGridCellRange | null>(() => cellRange(selection.value));
 
   const activeCell = computed<DataGridActiveCell<T> | null>(() => {
     const row = sortedRows.value[focus.value.rowIndex];
@@ -346,6 +449,115 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     setFocus({ rowIndex, colIndex });
   }
 
+  function applySelection(nextInput: DataGridSelection): void {
+    const next = normalizeSelectionForMode(nextInput, selectionMode.value, selectionBounds());
+    if (sameSelection(selection.value, next)) {
+      return;
+    }
+    const controlled = controlledSelection();
+    if (controlled === undefined) {
+      internalSelection.value = next;
+    }
+    options.onSelectionChange?.(next);
+  }
+
+  function setSelection(next: DataGridSelection): void {
+    applySelection(next);
+  }
+
+  function clearSelection(): void {
+    applySelection(emptySelection());
+  }
+
+  function selectAll(): void {
+    if (selectionMode.value === "range") {
+      if (rowCount.value <= 0 || columnCount.value <= 0) {
+        applySelection(emptySelection());
+        return;
+      }
+      applySelection({
+        anchor: { rowIndex: 0, colIndex: 0 },
+        focus: { rowIndex: rowCount.value - 1, colIndex: columnCount.value - 1 },
+        rows: [],
+      });
+      return;
+    }
+    if (selectionMode.value === "row") {
+      applySelection(selectAllRows(rowIds.value));
+      return;
+    }
+    if (selectionMode.value === "cell") {
+      applySelection(selectCellState(selection.value, focus.value));
+    }
+  }
+
+  function isCellSelected(rowIndex: number, colIndex: number, rowId?: DataGridRowId): boolean {
+    return isCellSelectedState(
+      selection.value,
+      selectionMode.value,
+      rowIndex,
+      colIndex,
+      rowId ?? rowIds.value[rowIndex],
+    );
+  }
+
+  function isRowSelected(rowId: DataGridRowId): boolean {
+    return isRowSelectedState(selection.value, rowId);
+  }
+
+  function selectCell(position: DataGridCellPosition): void {
+    if (selectionMode.value !== "cell" && selectionMode.value !== "range") {
+      return;
+    }
+    applySelection(selectCellState(selection.value, position));
+  }
+
+  function extendSelection(position: DataGridCellPosition): void {
+    if (selectionMode.value === "range") {
+      applySelection(extendSelectionState(selection.value, position));
+      return;
+    }
+    selectCell(position);
+  }
+
+  function selectRow(rowId: DataGridRowId, rowOptions: SelectRowOptions = {}): void {
+    if (selectionMode.value !== "row") {
+      return;
+    }
+    applySelection(selectRowState(selection.value, rowId, { ...rowOptions, rowIds: rowIds.value }));
+  }
+
+  function toggleRow(rowId: DataGridRowId): void {
+    if (selectionMode.value !== "row") {
+      return;
+    }
+    applySelection(toggleRowState(selection.value, rowId));
+  }
+
+  function copySelection(): DataGridClipboardEvent | null {
+    if (selectionMode.value === "none") {
+      return null;
+    }
+    const event = clipboardEventWithContext(selection.value, sortedRows.value, columns.value, {
+      mode: selectionMode.value,
+      rowIds: rowIds.value,
+    });
+    if (event) {
+      options.onCopy?.(event);
+    }
+    return event;
+  }
+
+  function pasteText(text: string): DataGridClipboardEvent | null {
+    if (selectionMode.value === "none" || text.length === 0) {
+      return null;
+    }
+    const cells = parseTSV(text);
+    const event: DataGridClipboardEvent = { text, cells };
+    options.onPaste?.(event);
+    return event;
+  }
+
   function setSort(next: DataGridSortInput): void {
     const normalized = normalizeSort(next);
     if (sameSort(sort.value, normalized)) {
@@ -374,12 +586,53 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     options.onDensityChange?.(next);
   }
 
+  function handleSelectionNavigation(event: GridKeyEvent, previous: DataGridFocus, target: DataGridFocus): void {
+    if (selectionMode.value === "none" || !NAVIGATION_KEYS.has(event.key)) {
+      return;
+    }
+    const mode = selectionMode.value;
+    const next = moveSelection(selection.value, mode, target, {
+      extend: event.shiftKey === true,
+      origin: previous,
+      rowIds: rowIds.value,
+    });
+    applySelection(next);
+  }
+
+  function handleSelectionShortcut(event: GridKeyEvent): GridKeyResult | null {
+    if (selectionMode.value === "none" || (!event.ctrlKey && !event.metaKey) || event.altKey) {
+      return null;
+    }
+    const key = event.key.toLowerCase();
+    if (key === "a" && (selectionMode.value === "range" || selectionMode.value === "row")) {
+      selectAll();
+      return { action: "select-all", focus: focus.value, preventDefault: true };
+    }
+    if (key === "c") {
+      const payload = copySelection();
+      if (payload) {
+        return { action: "copy", focus: focus.value, preventDefault: true };
+      }
+    }
+    return null;
+  }
+
   function handleKeydown(event: GridKeyEvent, at?: DataGridFocus): GridKeyResult | null {
-    const result = handleGridKeydown(event, at ?? focus.value, gridBounds.value);
+    const previous = at ?? focus.value;
+    const shortcut = handleSelectionShortcut(event);
+    if (shortcut) {
+      return shortcut;
+    }
+    const result = handleGridKeydown(event, previous, gridBounds.value);
     if (!result) {
       return null;
     }
-    if (result.action === "focus" || (result.action === "tab" && result.leavesGrid !== true)) {
+    if (result.action === "focus") {
+      setFocus(result.focus);
+      handleSelectionNavigation(event, previous, result.focus);
+      return result;
+    }
+    if (result.action === "tab" && result.leavesGrid !== true) {
       setFocus(result.focus);
       return result;
     }
@@ -407,6 +660,16 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     }
   });
 
+  watch([rowCount, columnCount, rowIds, selectionMode], () => {
+    if (controlledSelection() !== undefined) {
+      return;
+    }
+    const normalized = normalizeSelectionForMode(internalSelection.value, selectionMode.value, selectionBounds());
+    if (!sameSelection(internalSelection.value, normalized)) {
+      internalSelection.value = normalized;
+    }
+  });
+
   return {
     rows,
     columns,
@@ -427,8 +690,22 @@ export function useDataGrid<T>(options: UseDataGridOptions<T>): UseDataGridRetur
     density,
     focus,
     activeCell,
+    selectionMode,
+    selection,
+    selectionRange,
     gridBounds,
     isActiveCell,
+    isCellSelected,
+    isRowSelected,
+    setSelection,
+    clearSelection,
+    selectAll,
+    selectCell,
+    extendSelection,
+    selectRow,
+    toggleRow,
+    copySelection,
+    pasteText,
     setFocus,
     focusCell,
     setSort,

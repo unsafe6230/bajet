@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T">
-import type { StyleValue } from "vue";
+import { computed, type StyleValue } from "vue";
 
 import { useDataGridContext } from "@/lib/data-grid/context";
 import { dataGridRowAriaIndex } from "@/lib/data-grid/headerGroups";
@@ -17,6 +17,7 @@ const props = defineProps<{
 }>();
 
 const grid = useDataGridContext<T>();
+const rowSelected = computed(() => grid.selectionMode.value === "row" && grid.isRowSelected(props.rowId));
 </script>
 
 <template>
@@ -24,7 +25,9 @@ const grid = useDataGridContext<T>();
     role="row"
     :aria-rowindex="dataGridRowAriaIndex(rowIndex, grid.headerRowCount.value)"
     :data-row-id="rowId"
-    class="data-grid-row group border-default hover:bg-elevated/40 grid border-b"
+    :aria-selected="grid.selectionMode.value === 'row' ? (rowSelected ? 'true' : 'false') : undefined"
+    class="data-grid-row group border-default grid border-b"
+    :class="rowSelected ? 'bg-primary/10' : 'hover:bg-elevated/40'"
     :style="{ gridTemplateColumns: 'var(--data-grid-columns)' }">
     <DataGridCell
       v-for="(column, columnIndex) in grid.columns.value"

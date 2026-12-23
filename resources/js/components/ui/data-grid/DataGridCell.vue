@@ -1,9 +1,9 @@
 <script setup lang="ts" generic="T">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 
 import { useDataGridContext } from "@/lib/data-grid/context";
 import { dataGridRowAriaIndex } from "@/lib/data-grid/headerGroups";
-import type { DataGridColumn } from "@/lib/data-grid/types";
+import type { DataGridCellPosition, DataGridColumn } from "@/lib/data-grid/types";
 
 const props = defineProps<{
   row: T;
@@ -16,8 +16,12 @@ const props = defineProps<{
 
 const grid = useDataGridContext<T>();
 const cellRef = ref<HTMLElement | null>(null);
+let dragging = false;
+let lastRowIndex = -1;
+let lastColIndex = -1;
 
 const active = computed(() => grid.isActiveCell(props.rowIndex, props.columnIndex));
+const selected = computed(() => grid.isCellSelected(props.rowIndex, props.columnIndex, props.rowId));
 const alignClass = computed(() => {
   if (props.column.align === "right") {
     return "text-right tabular-nums";
@@ -39,12 +43,116 @@ const pinnedStyle = computed(() => {
       : (grid.pinnedOffsets.value.right[props.column.id] ?? 0);
   return { [side]: `${offset}px` };
 });
-const pinnedClass = computed(() => (props.column.pinned ? "sticky z-10 bg-default" : ""));
+const pinnedClass = computed(() => {
+  if (!props.column.pinned) {
+    return "";
+  }
+  return selected.value ? "sticky z-10 bg-muted" : "sticky z-10 bg-default";
+});
+const selectedClass = computed(() => {
+  if (!selected.value) {
+    return "";
+  }
+  if (grid.selectionMode.value === "row") {
+    return props.column.pinned ? "ring-primary/40 ring-1 ring-inset" : "";
+  }
+  return props.column.pinned ? "ring-primary/40 ring-1 ring-inset" : "bg-primary/10";
+});
 
 function isInteractive(target: EventTarget | null): boolean {
   return (
     target instanceof Element && target.closest("input, textarea, select, button, a, [contenteditable='true']") !== null
   );
+}
+
+function cellAtPoint(x: number, y: number): DataGridCellPosition | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  const cell = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-grid-cell]");
+  if (!cell) {
+    return null;
+  }
+  const raw = cell.dataset.gridCell;
+  if (!raw) {
+    return null;
+  }
+  const [rowText, colText] = raw.split(":");
+  const rowIndex = Number(rowText);
+  const colIndex = Number(colText);
+  if (!Number.isInteger(rowIndex) || !Number.isInteger(colIndex)) {
+    return null;
+  }
+  return { rowIndex, colIndex };
+}
+
+function preventSelectStart(event: Event): void {
+  event.preventDefault();
+}
+
+function removeDragListeners(): void {
+  window.removeEventListener("pointermove", onPointerMove);
+  window.removeEventListener("pointerup", onDragEnd);
+  window.removeEventListener("pointercancel", onDragEnd);
+  window.removeEventListener("selectstart", preventSelectStart);
+}
+
+function stopDrag(): void {
+  if (!dragging) {
+    return;
+  }
+  dragging = false;
+  removeDragListeners();
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (!dragging) {
+    return;
+  }
+  const target = cellAtPoint(event.clientX, event.clientY);
+  if (!target || (target.rowIndex === lastRowIndex && target.colIndex === lastColIndex)) {
+    return;
+  }
+  lastRowIndex = target.rowIndex;
+  lastColIndex = target.colIndex;
+  grid.extendSelection(target);
+}
+
+function onDragEnd(): void {
+  stopDrag();
+}
+
+function startDrag(): void {
+  if (dragging) {
+    return;
+  }
+  dragging = true;
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onDragEnd);
+  window.addEventListener("pointercancel", onDragEnd);
+  window.addEventListener("selectstart", preventSelectStart);
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (event.button !== 0 || isInteractive(event.target)) {
+    return;
+  }
+  const mode = grid.selectionMode.value;
+  if (mode !== "cell" && mode !== "range") {
+    return;
+  }
+  const position = { rowIndex: props.rowIndex, colIndex: props.columnIndex };
+  grid.setFocus(position);
+  if (mode === "range" && event.shiftKey) {
+    grid.extendSelection(position);
+  } else {
+    grid.selectCell(position);
+  }
+  if (mode === "range") {
+    lastRowIndex = props.rowIndex;
+    lastColIndex = props.columnIndex;
+    startDrag();
+  }
 }
 
 function onFocus(): void {
@@ -59,11 +167,24 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function onClick(event: MouseEvent): void {
-  grid.setFocus({ rowIndex: props.rowIndex, colIndex: props.columnIndex });
-  if (!isInteractive(event.target)) {
-    cellRef.value?.focus();
+  const position = { rowIndex: props.rowIndex, colIndex: props.columnIndex };
+  grid.setFocus(position);
+  if (isInteractive(event.target)) {
+    return;
+  }
+  cellRef.value?.focus();
+  if (grid.selectionMode.value === "row") {
+    if (event.shiftKey) {
+      grid.selectRow(props.rowId, { range: true });
+    } else if (event.ctrlKey || event.metaKey) {
+      grid.toggleRow(props.rowId);
+    } else {
+      grid.selectRow(props.rowId);
+    }
   }
 }
+
+onBeforeUnmount(stopDrag);
 </script>
 
 <template>
@@ -72,14 +193,16 @@ function onClick(event: MouseEvent): void {
     role="gridcell"
     :aria-colindex="columnIndex + 1"
     :aria-rowindex="dataGridRowAriaIndex(rowIndex, grid.headerRowCount.value)"
+    :aria-selected="grid.selectionMode.value !== 'none' ? (selected ? 'true' : 'false') : undefined"
     :tabindex="active ? 0 : -1"
     :data-grid-cell="`${rowIndex}:${columnIndex}`"
     :data-grid-column="column.id"
     class="data-grid-cell focus-visible:ring-primary outline-none focus-visible:ring-2 focus-visible:ring-inset"
-    :class="[alignClass, densityClass, pinnedClass]"
+    :class="[alignClass, densityClass, pinnedClass, selectedClass]"
     :style="pinnedStyle"
     @focus="onFocus"
     @keydown="onKeydown"
+    @pointerdown="onPointerDown"
     @click="onClick">
     <slot />
   </div>

@@ -7,6 +7,7 @@ import { clampColumnWidth, numericLength } from "@/lib/data-grid/layout";
 import { columnValue } from "@/lib/data-grid/rowModel";
 import type {
   DataGridCellEvent,
+  DataGridClipboardEvent,
   DataGridColumn,
   DataGridColumnGroup,
   DataGridColumnLayout,
@@ -14,6 +15,8 @@ import type {
   DataGridFocus,
   DataGridGetRowId,
   DataGridRowClass,
+  DataGridSelection,
+  DataGridSelectionMode,
   DataGridSort,
 } from "@/lib/data-grid/types";
 import { useDataGrid } from "@/lib/data-grid/useDataGrid";
@@ -42,6 +45,9 @@ const props = withDefaults(
     ariaLabel?: string;
     stickyHeader?: boolean;
     stickyFooter?: boolean;
+    selectionMode?: DataGridSelectionMode;
+    selection?: DataGridSelection;
+    defaultSelection?: Partial<DataGridSelection>;
     headerGroups?: DataGridColumnGroup[];
     rowClass?: (row: T, index: number) => DataGridRowClass;
     rowStyle?: (row: T, index: number) => StyleValue;
@@ -61,6 +67,10 @@ const emit = defineEmits<{
   "cell-activate": [cell: DataGridCellEvent<T>];
   "cell-cancel": [cell: DataGridCellEvent<T>];
   "focus-change": [focus: DataGridFocus];
+  "update:selection": [selection: DataGridSelection];
+  "selection-change": [selection: DataGridSelection];
+  copy: [event: DataGridClipboardEvent];
+  paste: [event: DataGridClipboardEvent];
 }>();
 
 const root = ref<HTMLElement | null>(null);
@@ -76,6 +86,9 @@ const grid = useDataGrid<T>({
   gridId: props.gridId,
   columnLayout: () => props.columnLayout,
   defaultColumnLayout: props.defaultColumnLayout,
+  selectionMode: () => props.selectionMode,
+  selection: () => props.selection,
+  defaultSelection: props.defaultSelection,
   onSortChange: (sort) => {
     emit("update:sort", sort);
     emit("sort", sort);
@@ -91,7 +104,51 @@ const grid = useDataGrid<T>({
   onCellActivate: (cell) => emit("cell-activate", cell),
   onCellCancel: (cell) => emit("cell-cancel", cell),
   onFocusChange: (focus) => emit("focus-change", focus),
+  onSelectionChange: (selection) => {
+    emit("update:selection", selection);
+    emit("selection-change", selection);
+  },
+  onCopy: (event) => {
+    emit("copy", event);
+    void writeClipboardText(event.text);
+  },
+  onPaste: (event) => emit("paste", event),
 });
+
+async function writeClipboardText(text: string): Promise<void> {
+  if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    return;
+  }
+}
+
+function onRootCopy(event: ClipboardEvent): void {
+  if (grid.selectionMode.value === "none") {
+    return;
+  }
+  const payload = grid.copySelection();
+  if (!payload) {
+    return;
+  }
+  event.clipboardData?.setData("text/plain", payload.text);
+  event.preventDefault();
+}
+
+function onRootPaste(event: ClipboardEvent): void {
+  if (grid.selectionMode.value === "none") {
+    return;
+  }
+  const text = event.clipboardData?.getData("text/plain") ?? "";
+  if (!text) {
+    return;
+  }
+  event.preventDefault();
+  grid.pasteText(text);
+}
 
 function focusCellElement(rowIndex: number, colIndex: number): void {
   const selector = `[data-grid-cell="${rowIndex}:${colIndex}"]`;
@@ -184,7 +241,12 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
 </script>
 
 <template>
-  <div ref="root" class="data-grid flex min-w-0 flex-col" :data-density="grid.density.value">
+  <div
+    ref="root"
+    class="data-grid flex min-w-0 flex-col"
+    :data-density="grid.density.value"
+    @copy="onRootCopy"
+    @paste="onRootPaste">
     <DataGridToolbar v-if="$slots.toolbar">
       <slot
         name="toolbar"
@@ -193,6 +255,11 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
         :rows="grid.sortedRows.value"
         :columns="grid.columns.value"
         :layout="grid.columnLayout.value"
+        :selection="grid.selection.value"
+        :selection-mode="grid.selectionMode.value"
+        :select-all="grid.selectAll"
+        :clear-selection="grid.clearSelection"
+        :is-row-selected="grid.isRowSelected"
         :set-density="grid.setDensity" />
     </DataGridToolbar>
     <div :class="$slots['mobile-card'] ? 'hidden lg:block' : ''">
@@ -202,6 +269,7 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
           :aria-label="props.ariaLabel"
           :aria-rowcount="grid.rowCount.value + headerRowCount"
           :aria-colcount="grid.columnCount.value"
+          :aria-multiselectable="grid.selectionMode.value !== 'none' ? true : undefined"
           :aria-busy="props.loading ? 'true' : undefined"
           :style="grid.gridStyle.value"
           class="border-default bg-default w-full border-y">
@@ -259,7 +327,11 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
             :rows="grid.sortedRows.value"
             :row-count="grid.rowCount.value"
             :columns="grid.columns.value"
-            :layout="grid.columnLayout.value" />
+            :layout="grid.columnLayout.value"
+            :selection="grid.selection.value"
+            :selection-mode="grid.selectionMode.value"
+            :select-all="grid.selectAll"
+            :clear-selection="grid.clearSelection" />
         </DataGridFooter>
       </div>
     </div>
@@ -296,7 +368,11 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
             :row-index="rowIndex"
             :row-id="grid.rowIds.value[rowIndex] ?? String(rowIndex)"
             :columns="grid.columns.value"
-            :layout="grid.columnLayout.value" />
+            :layout="grid.columnLayout.value"
+            :selection="grid.selection.value"
+            :selection-mode="grid.selectionMode.value"
+            :select-all="grid.selectAll"
+            :clear-selection="grid.clearSelection" />
         </div>
       </div>
     </div>
