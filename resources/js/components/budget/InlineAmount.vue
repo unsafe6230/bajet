@@ -3,7 +3,10 @@ import { computed, ref } from "vue";
 
 import { formatAmountInput, formatMoney, minorFromWire, parseAmountInput } from "@/lib/money";
 
-const props = defineProps<{ value: string; label: string; disabled?: boolean }>();
+const props = withDefaults(defineProps<{ value: string; label: string; disabled?: boolean; doubleClick?: boolean }>(), {
+  disabled: false,
+  doubleClick: false,
+});
 const emit = defineEmits<{ save: [minor: number] }>();
 
 const editing = ref(false);
@@ -31,6 +34,18 @@ function commit(): void {
 
 function cancel(): void {
   editing.value = false;
+}
+
+function onClick(event: MouseEvent): void {
+  if (!props.doubleClick || event.detail === 0) {
+    start();
+  }
+}
+
+function onDblclick(): void {
+  if (props.doubleClick) {
+    start();
+  }
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -68,5 +83,6 @@ function onKeydown(event: KeyboardEvent): void {
     :aria-label="label"
     :disabled="disabled"
     :label="displayed"
-    @click="start" />
+    @click="onClick"
+    @dblclick="onDblclick" />
 </template>

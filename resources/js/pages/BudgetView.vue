@@ -1498,6 +1498,7 @@ function forwardWheel(event: WheelEvent): void {
               v-else-if="row.category"
               :value="row.category.assigned_minor"
               :label="`${t('budget.columnAssigned')} ${row.name}`"
+              double-click
               @save="(minor: number) => assignRow(row, minor)" />
           </template>
 
@@ -1750,7 +1751,7 @@ function forwardWheel(event: WheelEvent): void {
       <UCard
         class="absolute w-80 shadow-xl"
         :style="{ left: `${contextLeft}px`, top: `${contextTop}px` }"
-        :ui="{ body: 'space-y-3 p-3' }">
+        :ui="{ body: 'space-y-2 p-2.5 sm:p-2.5' }">
         <UInput
           ref="contextInput"
           v-model="contextEdit.name"
