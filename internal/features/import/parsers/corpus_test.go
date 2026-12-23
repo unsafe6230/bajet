@@ -46,7 +46,7 @@ func TestCorpus(t *testing.T) {
 	if testing.Short() {
 		t.Skip("corpus parse skipped under -short")
 	}
-	fixtures := readJSON[[]fixture](t, filepath.Join(corpusDir, "manifest.json"))
+	fixtures := readJSON[[]fixture](t, corpusManifest(t))
 	passwords := readJSON[map[string]string](t, filepath.Join(corpusDir, "passwords.json"))
 
 	summary := make(map[string]*bankSummary)
@@ -160,6 +160,15 @@ func parseFixture(
 	return statement
 }
 
+func corpusManifest(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(corpusDir, "manifest.json")
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		t.Skip("testdata/corpus is local-only; corpus tests skipped")
+	}
+	return path
+}
+
 func readJSON[T any](t *testing.T, path string) T {
 	t.Helper()
 	raw, err := os.ReadFile(path)
@@ -177,7 +186,7 @@ func TestEveryFixtureHasAParser(t *testing.T) {
 	if testing.Short() {
 		t.Skip("corpus manifest read skipped under -short")
 	}
-	fixtures := readJSON[[]fixture](t, filepath.Join(corpusDir, "manifest.json"))
+	fixtures := readJSON[[]fixture](t, corpusManifest(t))
 	known := make(map[string]bool)
 	for _, bank := range parsers.Banks() {
 		known[bank] = true

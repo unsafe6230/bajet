@@ -8,9 +8,6 @@ useDefault = true
 [allowlist]
 description = "Committed artefacts that look like credentials but are fixtures or hashes"
 paths = [
-  # Synthetic bank statements used as parser fixtures; they contain account
-  # numbers of real-looking but fabricated statements, never credentials.
-  '''testdata/corpus/.*''',
   # Integrity hashes (sha512), not secrets.
   '''bun\.lock''',
   '''go\.sum''',

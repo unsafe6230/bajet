@@ -22,6 +22,9 @@ coverage/
 # reference media, kept on this machine only
 /artifacts/
 
+# local-only bank statement fixtures
+/testdata/corpus/
+
 # os / editor
 .DS_Store
 .idea/
