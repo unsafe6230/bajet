@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T">
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref } from "vue";
 
 import { useDataGridContext } from "@/lib/data-grid/context";
 import { dataGridRowAriaIndex } from "@/lib/data-grid/headerGroups";
@@ -212,6 +212,22 @@ function onFocus(): void {
   grid.setFocus({ rowIndex: props.rowIndex, colIndex: props.columnIndex });
 }
 
+function onFocusOut(event: FocusEvent): void {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.matches("[data-grid-cell-editor]")) {
+    return;
+  }
+  if (event.relatedTarget instanceof Node && cellRef.value?.contains(event.relatedTarget)) {
+    return;
+  }
+  void nextTick(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) {
+      cellRef.value?.focus();
+    }
+  });
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || isInteractive(event.target)) {
     return;
@@ -265,6 +281,7 @@ onBeforeUnmount(stopDrag);
     :class="[alignClass, densityClass, pinnedClass, selectedClass, editingClass]"
     :style="pinnedStyle"
     @focus="onFocus"
+    @focusout="onFocusOut"
     @keydown="onKeydown"
     @pointerdown="onPointerDown"
     @click="onClick"
