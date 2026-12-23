@@ -6,7 +6,6 @@ import { useRoute, useRouter } from "vue-router";
 import EventChip from "@/components/calendar/EventChip.vue";
 import MonthGrid from "@/components/calendar/MonthGrid.vue";
 import ReminderModal from "@/components/calendar/ReminderModal.vue";
-import WeekGrid from "@/components/calendar/WeekGrid.vue";
 import YearGrid from "@/components/calendar/YearGrid.vue";
 import { t } from "@/i18n/id";
 import AppLayout from "@/layouts/AppLayout.vue";
@@ -20,7 +19,6 @@ import {
   monthDays,
   parseISO,
   shiftCalendarDate,
-  weekDays,
   type CalendarEvent,
   type CalendarView,
 } from "@/lib/calendar";
@@ -38,10 +36,7 @@ const toast = useToast();
 const budgetId = useRouteBudgetId();
 const today = ref(todayISO());
 
-const view = computed<CalendarView>(() => {
-  const raw = String(route.query.view ?? "month");
-  return raw === "week" || raw === "year" ? raw : "month";
-});
+const view = computed<CalendarView>(() => (String(route.query.view ?? "month") === "year" ? "year" : "month"));
 const anchorDate = computed(() => {
   const raw = typeof route.query.date === "string" ? route.query.date : "";
   return isValidISODate(raw) ? raw : today.value;
@@ -59,15 +54,7 @@ const remove = useDeleteReminderMutation();
 
 const events = computed(() => calendarEvents(calendar.data.value));
 const grouped = computed(() => eventsByDate(events.value));
-const days = computed(() => {
-  if (view.value === "week") {
-    return weekDays(anchor.value);
-  }
-  if (view.value === "year") {
-    return [];
-  }
-  return monthDays(anchor.value);
-});
+const days = computed(() => (view.value === "year" ? [] : monthDays(anchor.value)));
 
 const selectedDate = ref(anchorDate.value);
 watch(anchorDate, (value) => {
@@ -94,7 +81,6 @@ const linkedCategory = computed(() => {
 });
 
 const viewOptions = computed(() => [
-  { label: t("calendar.week"), value: "week" },
   { label: t("calendar.month"), value: "month" },
   { label: t("calendar.year"), value: "year" },
 ]);
@@ -102,9 +88,6 @@ const viewOptions = computed(() => [
 const title = computed(() => {
   if (view.value === "year") {
     return String(anchor.value.getUTCFullYear());
-  }
-  if (view.value === "week") {
-    return `${shortDate(range.value.from)} – ${shortDate(range.value.to)}`;
   }
   return monthLabel(anchorDate.value.slice(0, 7));
 });
@@ -262,8 +245,6 @@ function onKeydown(event: KeyboardEvent): void {
     goToday();
   } else if (key === "m") {
     setView("month");
-  } else if (key === "w") {
-    setView("week");
   } else if (key === "y") {
     setView("year");
   } else if (key === "n") {
@@ -327,14 +308,6 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
           :events="grouped"
           :selected-date="selectedDate"
           :month="anchor.getUTCMonth()"
-          :today="today"
-          @select-date="selectDate"
-          @select-event="selectEvent" />
-        <WeekGrid
-          v-else-if="view === 'week'"
-          :days="days"
-          :events="grouped"
-          :selected-date="selectedDate"
           :today="today"
           @select-date="selectDate"
           @select-event="selectEvent" />

@@ -1,6 +1,6 @@
 import type { CalendarData, CalendarReminder, CalendarSchedule } from "@/lib/contracts/reminders";
 
-export type CalendarView = "week" | "month" | "year";
+export type CalendarView = "month" | "year";
 
 export interface CalendarEvent {
   key: string;
@@ -65,11 +65,6 @@ export function endOfMonth(value: Date): Date {
   return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth() + 1, 0));
 }
 
-export function weekDays(value: Date): Date[] {
-  const start = startOfWeek(value);
-  return Array.from({ length: 7 }, (_, index) => addDays(start, index));
-}
-
 export function monthDays(value: Date): Date[] {
   const start = startOfWeek(startOfMonth(value));
   return Array.from({ length: 42 }, (_, index) => addDays(start, index));
@@ -86,10 +81,6 @@ export function yearDays(value: Date): Date[] {
 }
 
 export function calendarRange(view: CalendarView, value: Date): { from: string; to: string } {
-  if (view === "week") {
-    const days = weekDays(value);
-    return { from: isoDate(days[0] as Date), to: isoDate(days[6] as Date) };
-  }
   if (view === "year") {
     return { from: `${value.getUTCFullYear()}-01-01`, to: `${value.getUTCFullYear()}-12-31` };
   }
@@ -98,9 +89,6 @@ export function calendarRange(view: CalendarView, value: Date): { from: string; 
 }
 
 export function shiftCalendarDate(view: CalendarView, value: Date, delta: number): Date {
-  if (view === "week") {
-    return addDays(value, delta * 7);
-  }
   if (view === "year") {
     return addYears(value, delta);
   }

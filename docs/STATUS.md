@@ -97,7 +97,7 @@ Tanggal: 2026-12-23. Fase terakhir: **P33 (DataGrid komposit dan migrasi Transak
   mengikuti timezone budget.
 - Mutasi pengingat tercatat di undo tree (`reminder.create/update/delete/complete`)
   dan snapshot undo memuat tabel `reminders`.
-- UI kalender `/:budgetId/calendar` dengan tampilan minggu, bulan (grid 6
+- UI kalender `/:budgetId/calendar` dengan tampilan bulan (grid 6
   minggu), dan tahun (12 mini-bulan); panel detail menampilkan pos dan status
   target/funding dari month view; modal buat/ubah, tandai selesai, hapus, toast,
   optimistic invalidation, shortcut `t/m/w/y`, panah, `n`, dan `Esc`. Menu

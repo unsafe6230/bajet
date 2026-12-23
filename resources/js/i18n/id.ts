@@ -733,7 +733,6 @@ const messages = {
   "nav.calendar": "Kalender",
   "calendar.title": "Kalender",
   "calendar.view": "Tampilan kalender",
-  "calendar.week": "Minggu",
   "calendar.month": "Bulan",
   "calendar.year": "Tahun",
   "calendar.prev": "Sebelumnya",

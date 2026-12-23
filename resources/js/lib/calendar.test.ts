@@ -9,7 +9,6 @@ import {
   monthDays,
   parseISO,
   shiftCalendarDate,
-  weekDays,
 } from "./calendar";
 import type { CalendarData } from "./contracts/reminders";
 
@@ -21,19 +20,6 @@ describe("calendar date helpers", () => {
     expect(isValidISODate("2026-13-01")).toBe(false);
   });
 
-  test("week starts on Monday and has seven days", () => {
-    const days = weekDays(parseISO("2026-12-22"));
-    expect(days.map(isoDate)).toEqual([
-      "2026-12-21",
-      "2026-12-22",
-      "2026-12-23",
-      "2026-12-24",
-      "2026-12-25",
-      "2026-12-26",
-      "2026-12-27",
-    ]);
-  });
-
   test("month grid covers six weeks and contains the whole month", () => {
     const days = monthDays(parseISO("2026-02-15"));
     expect(days.length).toBe(42);
@@ -42,10 +28,8 @@ describe("calendar date helpers", () => {
   });
 
   test("range and navigation follow the view", () => {
-    expect(calendarRange("week", parseISO("2026-12-22"))).toEqual({ from: "2026-12-21", to: "2026-12-27" });
     expect(calendarRange("year", parseISO("2026-12-22"))).toEqual({ from: "2026-01-01", to: "2026-12-31" });
     expect(isoDate(shiftCalendarDate("month", parseISO("2026-01-31"), 1))).toBe("2026-02-28");
-    expect(isoDate(shiftCalendarDate("week", parseISO("2026-12-28"), 1))).toBe("2027-01-04");
     expect(isoDate(shiftCalendarDate("year", parseISO("2024-02-29"), 1))).toBe("2025-02-28");
   });
 });
