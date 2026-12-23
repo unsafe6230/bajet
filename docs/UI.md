@@ -192,7 +192,7 @@ warna memakai token semantik Nuxt UI (`bg-default`, `bg-elevated`, `text-error`,
 | Layout beranda | `UDashboardGroup` + `UDashboardSidebar` + `UDashboardPanel` + `UDashboardNavbar` + `UDashboardToolbar` |
 | Sidebar/nav | `UNavigationMenu` di dalam `UDashboardSidebar`, `UDashboardSidebarToggle` |
 | Konten terpusat (auth, setup) | `UContainer` + `UCard` |
-| Tabel data | `UTable` (`v-model:row-selection`, `#<kolom>-cell` slot, `:loading`) |
+| Tabel data | `DataGrid` untuk register transaksi (`gridId`, seleksi, clipboard, resize kolom, `#cell-<kolom>` slot) atau `UTable` (`v-model:row-selection`, `#<kolom>-cell` slot, `:loading`) |
 | Tab pilihan | `UTabs` (`variant="pill"`, `:content="false"`) |
 | Baris kosong | `UEmpty` (icon, title, action; `variant="naked"` bila di dalam `UCard`) |
 | Tombol | `UButton` (+ `UFieldGroup` untuk tombol bulan) |
@@ -259,6 +259,44 @@ warna memakai token semantik Nuxt UI (`bg-default`, `bg-elevated`, `text-error`,
 Baris grup memakai `expanded` + `row.original.children`; subtotal grup dihitung
 di `queries/budget.ts`, bukan di template. `meta.class.tr` dipakai untuk
 menyorot baris terpilih dan latar baris grup; sel Sisa memakai `AvailablePill`.
+
+### Grid data (`DataGrid`)
+
+`DataGrid` (`components/ui/data-grid/DataGrid.vue`) dipakai untuk register
+transaksi; `UTable` tetap untuk tabel ringkas lain. Slot sel bernama
+`#cell-<id>` dengan props `{ row, rowId, rowIndex, ... }` (`row` adalah data
+baris, bukan `row.original`).
+
+```vue
+<DataGrid
+  :rows="items"
+  :columns="columns"
+  :get-row-id="rowId"
+  :loading="query.isPending.value"
+  :empty-text="t('transaction.none')"
+  :aria-label="t('transaction.title')"
+  grid-id="transactions"
+  sticky-header
+  selection-mode="range"
+>
+  <template #cell-amount="{ row }">
+    <InlineTextCell ... />
+  </template>
+</DataGrid>
+```
+
+- `gridId` menyimpan lebar, urutan, pin, dan kolom tersembunyi di localStorage
+  (`bajet:data-grid:v1:<gridId>`); `defaultColumnLayout` mengatur awal.
+- `selection-mode="range"` menyalakan seleksi sel dan salin TSV. Sel berisi
+  tombol/input tetap interaktif sehingga double-click edit inline dan menu baris
+  bekerja; jangan menonaktifkan seleksi global.
+- Menu konteks lewat slot `#context-menu` (`row`, `rowId`, `close`,
+  `startEdit`), atau bungkus dengan `UContextMenu` dan capture
+  `[data-row-id]`; baris grid berupa `div`, bukan `tbody tr`.
+- Edit bawaan memakai `editable` + slot sel (`editing`, `draft`,
+  `commitEdit`), atau komponen edit inline seperti `InlineTextCell`.
+- `loading` menampilkan skeleton, `empty-text` menampilkan `DataGridEmpty`.
+  Layar yang punya kartu mobile terpisah tetap memakai cabang `isWide`.
 
 ### Form dalam modal
 

@@ -9,6 +9,7 @@ import InlineTextCell from "@/components/ledger/InlineTextCell.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import TransactionModal from "@/components/transactions/TransactionModal.vue";
 import TransferModal from "@/components/transactions/TransferModal.vue";
+import DataGrid from "@/components/ui/data-grid/DataGrid.vue";
 import UndoButtons from "@/components/undo/UndoButtons.vue";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { t } from "@/i18n/id";
@@ -16,6 +17,7 @@ import AppLayout from "@/layouts/AppLayout.vue";
 import { accountKindLabelKey } from "@/lib/accounts";
 import { useRouteBudgetId } from "@/lib/budgetRoute";
 import type { Transaction } from "@/lib/contracts/ledger";
+import type { DataGridColumn, DataGridRowClass } from "@/lib/data-grid/types";
 import { currentMonth, shortDate } from "@/lib/dates";
 import { icons } from "@/lib/icons";
 import { formatAmountInput, formatMinor, formatMoney, minorFromWire, minorToWire, parseAmountInput } from "@/lib/money";
@@ -31,13 +33,6 @@ import {
   useTransactionsQuery,
   useUpdateTransactionMutation,
 } from "@/queries/ledger";
-
-interface TransactionColumn {
-  id: string;
-  header: string;
-  accessorKey?: string;
-  meta?: { class?: { th?: string; td?: string } };
-}
 
 const route = useRoute();
 const router = useRouter();
@@ -96,55 +91,49 @@ watch(accountFilter, (value) => {
   }
 });
 
-const columns = computed<TransactionColumn[]>(() => {
-  const list: TransactionColumn[] = [
+const columns = computed<DataGridColumn<Transaction>[]>(() => {
+  const list: DataGridColumn<Transaction>[] = [
     {
       id: "occurred_on",
       header: t("common.date"),
-      accessorKey: "occurred_on",
-      meta: { class: { th: "w-28", td: "whitespace-nowrap" } },
+      getValue: (row) => shortDate(row.occurred_on),
+      width: 112,
+      minWidth: 96,
     },
-    { id: "payee", header: t("transaction.payee") },
-    {
-      id: "category",
-      header: t("transaction.category"),
-      meta: { class: { th: "hidden md:table-cell", td: "hidden md:table-cell" } },
-    },
+    { id: "payee", header: t("transaction.payee"), getValue: payeeDisplay, minWidth: 160 },
+    { id: "category", header: t("transaction.category"), getValue: categoryDisplay, minWidth: 160 },
   ];
   if (!selectedAccount.value) {
-    list.push({
-      id: "account",
-      header: t("transaction.account"),
-      meta: { class: { th: "hidden lg:table-cell", td: "hidden lg:table-cell" } },
-    });
+    list.push({ id: "account", header: t("transaction.account"), getValue: accountName, minWidth: 140 });
   }
   list.push(
-    {
-      id: "memo",
-      header: t("transaction.memoColumn"),
-      meta: { class: { th: "hidden md:table-cell", td: "hidden md:table-cell" } },
-    },
+    { id: "memo", header: t("transaction.memoColumn"), getValue: (row) => row.memo, minWidth: 140 },
     {
       id: "amount",
       header: t("common.amount"),
-      meta: { class: { th: "text-right sm:hidden", td: "whitespace-nowrap text-right sm:hidden" } },
+      align: "right",
+      getValue: (row) => formatMoney(row.amount),
+      width: 128,
+      minWidth: 96,
     },
     {
       id: "outflow",
       header: t("transaction.outflowColumn"),
-      meta: {
-        class: { th: "hidden w-32 text-right sm:table-cell", td: "hidden whitespace-nowrap text-right sm:table-cell" },
-      },
+      align: "right",
+      getValue: (row) => (isOutflow(row) ? absoluteAmount(row.amount) : ""),
+      width: 128,
+      minWidth: 96,
     },
     {
       id: "inflow",
       header: t("transaction.inflowColumn"),
-      meta: {
-        class: { th: "hidden w-32 text-right sm:table-cell", td: "hidden whitespace-nowrap text-right sm:table-cell" },
-      },
+      align: "right",
+      getValue: (row) => (!isOutflow(row) ? absoluteAmount(row.amount) : ""),
+      width: 128,
+      minWidth: 96,
     },
-    { id: "state", header: "", meta: { class: { th: "w-12 text-center", td: "text-center" } } },
-    { id: "actions", header: "", meta: { class: { th: "w-10", td: "w-10" } } },
+    { id: "state", header: "", align: "center", width: 48, minWidth: 48, resizable: false },
+    { id: "actions", header: "", width: 40, minWidth: 40, resizable: false },
   );
   return list;
 });
@@ -408,16 +397,23 @@ const contextMenuItems = computed<ContextMenuItem[][]>(() =>
 );
 
 function captureTransactionContext(event: MouseEvent): void {
-  const rowElement = (event.target as HTMLElement | null)?.closest("tbody tr");
-  if (!rowElement) {
+  const rowElement = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-row-id]");
+  const rowId = rowElement?.dataset.rowId;
+  if (!rowId) {
     return;
   }
-  const body = rowElement.parentElement;
-  if (!body) {
-    return;
+  contextTransaction.value = items.value.find((transaction) => transaction.public_id === rowId) ?? null;
+}
+
+function rowId(transaction: Transaction): string {
+  return transaction.public_id;
+}
+
+function transactionCellClass(_row: Transaction, column: DataGridColumn<Transaction>): DataGridRowClass {
+  if (column.align === "right" || column.id === "occurred_on" || column.id === "state" || column.id === "actions") {
+    return "whitespace-nowrap";
   }
-  const index = Array.from(body.children).indexOf(rowElement);
-  contextTransaction.value = items.value[index] ?? null;
+  return "";
 }
 
 function payeeName(transaction: Transaction): string {
@@ -556,56 +552,57 @@ useShortcuts({
       </div>
 
       <UContextMenu v-if="isWide" :items="contextMenuItems" :ui="{ content: 'w-52' }">
-        <div
-          class="border-default bg-default overflow-x-auto border-y"
-          @contextmenu.capture="captureTransactionContext">
-          <UTable
-            :data="items"
+        <div @contextmenu.capture="captureTransactionContext">
+          <DataGrid
+            :rows="items"
             :columns="columns"
+            :get-row-id="rowId"
             :loading="transactions.isPending.value"
-            :empty="t('transaction.none')"
-            :ui="{
-              th: 'px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted',
-              td: 'px-2 py-1.5 align-middle',
-            }">
-            <template #occurred_on-cell="{ row }">
+            :empty-text="t('transaction.none')"
+            :aria-label="t('transaction.title')"
+            grid-id="transactions"
+            sticky-header
+            selection-mode="range"
+            :default-column-layout="{ hidden: ['amount'] }"
+            :cell-class="transactionCellClass">
+            <template #cell-occurred_on="{ row }">
               <InlineTextCell
-                :display="shortDate(row.original.occurred_on)"
-                :value="row.original.occurred_on"
+                :display="shortDate(row.occurred_on)"
+                :value="row.occurred_on"
                 :label="t('common.date')"
                 type="date"
                 tone="muted"
                 double-click
-                @save="(value: string) => patchDate(row.original, value)" />
+                @save="(value: string) => patchDate(row, value)" />
             </template>
 
-            <template #payee-cell="{ row }">
+            <template #cell-payee="{ row }">
               <InlineSelectCell
-                :display="payeeDisplay(row.original)"
-                :value="row.original.payee_public_id ?? ''"
+                :display="payeeDisplay(row)"
+                :value="row.payee_public_id ?? ''"
                 :label="t('transaction.payee')"
                 :items="inlinePayeeItems"
                 :placeholder="t('transaction.payeePlaceholder')"
-                :disabled="isTransfer(row.original)"
-                :create-item="!isTransfer(row.original)"
+                :disabled="isTransfer(row)"
+                :create-item="!isTransfer(row)"
                 double-click
-                @save="(value: string) => patchPayee(row.original, value)"
-                @create="(name: string) => createInlinePayee(row.original, name)" />
+                @save="(value: string) => patchPayee(row, value)"
+                @create="(name: string) => createInlinePayee(row, name)" />
             </template>
 
-            <template #category-cell="{ row }">
+            <template #cell-category="{ row }">
               <div class="flex flex-wrap items-center gap-1">
                 <InlineSelectCell
-                  :display="categoryDisplay(row.original)"
-                  :value="row.original.category_public_id ?? ''"
+                  :display="categoryDisplay(row)"
+                  :value="row.category_public_id ?? ''"
                   :label="t('transaction.category')"
                   :items="inlineCategoryItems"
                   :placeholder="t('transaction.category')"
-                  :disabled="isTransfer(row.original) || isSplit(row.original)"
+                  :disabled="isTransfer(row) || isSplit(row)"
                   double-click
-                  @save="(value: string) => patchCategory(row.original, value)" />
+                  @save="(value: string) => patchCategory(row, value)" />
                 <UBadge
-                  v-if="isInflow(row.original) && !hasCategory(row.original)"
+                  v-if="isInflow(row) && !hasCategory(row)"
                   color="success"
                   variant="subtle"
                   size="sm"
@@ -613,79 +610,79 @@ useShortcuts({
               </div>
             </template>
 
-            <template #account-cell="{ row }">
+            <template #cell-account="{ row }">
               <InlineSelectCell
-                :display="accountName(row.original)"
-                :value="row.original.account_public_id"
+                :display="accountName(row)"
+                :value="row.account_public_id"
                 :label="t('transaction.account')"
                 :items="inlineAccountItems"
-                :disabled="isTransfer(row.original)"
+                :disabled="isTransfer(row)"
                 double-click
-                @save="(value: string) => patchAccount(row.original, value)" />
+                @save="(value: string) => patchAccount(row, value)" />
             </template>
 
-            <template #memo-cell="{ row }">
+            <template #cell-memo="{ row }">
               <InlineTextCell
-                :display="row.original.memo || t('common.emptyValue')"
-                :value="row.original.memo"
+                :display="row.memo || t('common.emptyValue')"
+                :value="row.memo"
                 :label="t('transaction.memoColumn')"
                 tone="muted"
                 double-click
-                @save="(value: string) => patchMemo(row.original, value)" />
+                @save="(value: string) => patchMemo(row, value)" />
             </template>
 
-            <template #amount-cell="{ row }">
+            <template #cell-amount="{ row }">
               <InlineTextCell
-                :display="formatMoney(row.original.amount)"
-                :value="amountInput(row.original)"
+                :display="formatMoney(row.amount)"
+                :value="amountInput(row)"
                 :label="t('common.amount')"
                 type="decimal"
                 align="right"
-                :tone="isOutflow(row.original) ? 'default' : 'inflow'"
+                :tone="isOutflow(row) ? 'default' : 'inflow'"
                 double-click
-                @save="(value: string) => patchAmount(row.original, value)" />
+                @save="(value: string) => patchAmount(row, value)" />
             </template>
 
-            <template #outflow-cell="{ row }">
+            <template #cell-outflow="{ row }">
               <InlineTextCell
-                :display="isOutflow(row.original) ? absoluteAmount(row.original.amount) : ''"
-                :value="isOutflow(row.original) ? amountInput(row.original) : ''"
+                :display="isOutflow(row) ? absoluteAmount(row.amount) : ''"
+                :value="isOutflow(row) ? amountInput(row) : ''"
                 :label="t('transaction.outflowColumn')"
                 type="decimal"
                 align="right"
-                :disabled="isSplit(row.original)"
+                :disabled="isSplit(row)"
                 double-click
-                @save="(value: string) => patchSignedAmount(row.original, value, 'outflow')" />
+                @save="(value: string) => patchSignedAmount(row, value, 'outflow')" />
             </template>
 
-            <template #inflow-cell="{ row }">
+            <template #cell-inflow="{ row }">
               <InlineTextCell
-                :display="!isOutflow(row.original) ? absoluteAmount(row.original.amount) : ''"
-                :value="!isOutflow(row.original) ? amountInput(row.original) : ''"
+                :display="!isOutflow(row) ? absoluteAmount(row.amount) : ''"
+                :value="!isOutflow(row) ? amountInput(row) : ''"
                 :label="t('transaction.inflowColumn')"
                 type="decimal"
                 align="right"
                 tone="inflow"
-                :disabled="isSplit(row.original)"
+                :disabled="isSplit(row)"
                 double-click
-                @save="(value: string) => patchSignedAmount(row.original, value, 'inflow')" />
+                @save="(value: string) => patchSignedAmount(row, value, 'inflow')" />
             </template>
 
-            <template #state-cell="{ row }">
-              <UTooltip :text="stateLabel(row.original.state)">
+            <template #cell-state="{ row }">
+              <UTooltip :text="stateLabel(row.state)">
                 <UButton
-                  :icon="stateIcon(row.original.state)"
-                  :aria-label="stateToggleLabel(row.original)"
+                  :icon="stateIcon(row.state)"
+                  :aria-label="stateToggleLabel(row)"
                   color="neutral"
-                  :variant="row.original.state === 'uncleared' ? 'ghost' : 'soft'"
-                  :disabled="row.original.state === 'reconciled'"
+                  :variant="row.state === 'uncleared' ? 'ghost' : 'soft'"
+                  :disabled="row.state === 'reconciled'"
                   size="xs"
-                  @click="toggleCleared(row.original)" />
+                  @click="toggleCleared(row)" />
               </UTooltip>
             </template>
 
-            <template #actions-cell="{ row }">
-              <UDropdownMenu :items="rowMenu(row.original)" :content="{ align: 'end' }">
+            <template #cell-actions="{ row }">
+              <UDropdownMenu :items="rowMenu(row)" :content="{ align: 'end' }">
                 <UButton
                   :icon="icons.more"
                   color="neutral"
@@ -694,7 +691,7 @@ useShortcuts({
                   :aria-label="t('common.actions')" />
               </UDropdownMenu>
             </template>
-          </UTable>
+          </DataGrid>
         </div>
       </UContextMenu>
 

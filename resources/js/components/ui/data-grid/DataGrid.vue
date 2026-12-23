@@ -23,11 +23,13 @@ import { clampColumnWidth, cssLength, numericLength } from "@/lib/data-grid/layo
 import { columnValue } from "@/lib/data-grid/rowModel";
 import type {
   DataGridCellEvent,
+  DataGridCellSlotProps,
   DataGridClipboardEvent,
   DataGridColumn,
   DataGridColumnGroup,
   DataGridColumnLayout,
   DataGridContextMenuEvent,
+  DataGridContextMenuSlotProps,
   DataGridDensity,
   DataGridEditCancelEvent,
   DataGridEditCommitEvent,
@@ -57,6 +59,20 @@ import DataGridHeader from "./DataGridHeader.vue";
 import DataGridLoading from "./DataGridLoading.vue";
 import DataGridRow from "./DataGridRow.vue";
 import DataGridToolbar from "./DataGridToolbar.vue";
+
+defineSlots<{
+  [key: `cell-${string}`]: (props: DataGridCellSlotProps<T>) => unknown;
+  [key: `header-${string}`]: (props: Record<string, unknown>) => unknown;
+  toolbar?: (props: Record<string, unknown>) => unknown;
+  loading?: () => unknown;
+  empty?: () => unknown;
+  expanded?: (props: Record<string, unknown>) => unknown;
+  footer?: (props: Record<string, unknown>) => unknown;
+  "mobile-card"?: (props: Record<string, unknown>) => unknown;
+  "mobile-loading"?: (props: { rowCount: number }) => unknown;
+  "mobile-empty"?: () => unknown;
+  "context-menu"?: (props: DataGridContextMenuSlotProps<T>) => unknown;
+}>();
 
 const props = withDefaults(
   defineProps<{
@@ -232,8 +248,12 @@ async function writeClipboardText(text: string): Promise<void> {
   }
 }
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']") !== null;
+}
+
 function onRootCopy(event: ClipboardEvent): void {
-  if (grid.selectionMode.value === "none") {
+  if (grid.selectionMode.value === "none" || isEditableTarget(event.target)) {
     return;
   }
   const payload = grid.copySelection();
@@ -245,15 +265,18 @@ function onRootCopy(event: ClipboardEvent): void {
 }
 
 function onRootPaste(event: ClipboardEvent): void {
-  if (grid.selectionMode.value === "none") {
+  if (grid.selectionMode.value === "none" || isEditableTarget(event.target)) {
     return;
   }
   const text = event.clipboardData?.getData("text/plain") ?? "";
   if (!text) {
     return;
   }
+  const payload = grid.pasteText(text);
+  if (!payload) {
+    return;
+  }
   event.preventDefault();
-  grid.pasteText(text);
 }
 
 function measureViewport(): void {
@@ -769,6 +792,7 @@ const skeletonRows = computed(() => Math.max(grid.rowCount.value, 5));
           :row-id="contextMenuState.rowId"
           :row-index="contextMenuState.rowIndex"
           :column="contextMenuState.column"
+          :col-index="contextMenuState.colIndex"
           :column-index="contextMenuState.columnIndex"
           :value="contextMenuState.value"
           :x="contextMenuState.x"
