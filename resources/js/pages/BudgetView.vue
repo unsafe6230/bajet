@@ -77,7 +77,6 @@ const columns: DataGridColumn<BudgetRow>[] = [
   { id: "assigned", header: t("budget.columnAssigned"), align: "right", width: 128, minWidth: 110 },
   { id: "activity", header: t("budget.columnActivity"), align: "right", width: 120, minWidth: 100 },
   { id: "available", header: t("budget.columnAvailable"), align: "right", width: 136, minWidth: 110 },
-  { id: "actions", header: "", width: 40, minWidth: 40, resizable: false },
 ];
 
 const route = useRoute();
@@ -502,12 +501,88 @@ const contextLeft = computed(() => Math.max(8, Math.min((contextEdit.value?.x ??
 const contextTop = computed(() => Math.max(8, Math.min((contextEdit.value?.y ?? 0) + 4, window.innerHeight - 150)));
 
 function openContext(edit: ContextEdit): void {
+  closeCellMenu();
   contextEdit.value = edit;
   void nextTick(() => contextInput.value?.inputRef?.focus());
 }
 
 function closeContext(): void {
   contextEdit.value = null;
+}
+
+interface CellMenuItem {
+  label: string;
+  icon: string;
+  disabled?: boolean;
+  onSelect: () => void;
+}
+
+interface CellMenuState {
+  x: number;
+  y: number;
+  items: CellMenuItem[];
+}
+
+const cellMenu = ref<CellMenuState | null>(null);
+const cellMenuLeft = computed(() => Math.max(8, Math.min((cellMenu.value?.x ?? 0) + 4, window.innerWidth - 224)));
+const cellMenuTop = computed(() =>
+  Math.max(
+    8,
+    Math.min((cellMenu.value?.y ?? 0) + 4, window.innerHeight - 48 - (cellMenu.value?.items.length ?? 0) * 36),
+  ),
+);
+
+function openCellMenu(x: number, y: number, items: CellMenuItem[]): void {
+  if (items.length === 0) {
+    return;
+  }
+  closeContext();
+  cellMenu.value = { x, y, items };
+}
+
+function closeCellMenu(): void {
+  cellMenu.value = null;
+}
+
+function runCellMenu(item: CellMenuItem): void {
+  closeCellMenu();
+  item.onSelect();
+}
+
+function cellMenuFor(row: BudgetRow, columnId: string): CellMenuItem[] {
+  if (!row.category) {
+    return [];
+  }
+  const category = row.category;
+  if (columnId === "assigned") {
+    return [
+      { label: t("budget.plan"), icon: icons.target, onSelect: () => planTarget(category) },
+      { label: t("budget.move"), icon: icons.move, onSelect: () => openMove(row.id) },
+    ];
+  }
+  if (columnId === "activity") {
+    return [
+      {
+        label: t("budget.detail"),
+        icon: icons.transactions,
+        onSelect: () => {
+          selectedId.value = category.id;
+        },
+      },
+    ];
+  }
+  if (columnId === "available") {
+    return [
+      { label: t("budget.plan"), icon: icons.target, onSelect: () => planTarget(category) },
+      {
+        label: category.target?.snoozed ? t("budget.unsnooze") : t("budget.snooze"),
+        icon: icons.snooze,
+        onSelect: () => toggleSnooze(category),
+      },
+      { label: t("budget.move"), icon: icons.move, onSelect: () => openMove(row.id) },
+    ];
+  }
+  return [];
 }
 
 function openGroupContext(row: BudgetRow, x: number, y: number): void {
@@ -717,11 +792,16 @@ function captureBudgetContext(event: MouseEvent): void {
     return;
   }
   event.preventDefault();
-  if (row.category) {
-    openCategoryContext(row, event.clientX, event.clientY);
-  } else {
-    openGroupContext(row, event.clientX, event.clientY);
+  const columnId = element?.closest<HTMLElement>("[data-grid-column]")?.dataset.gridColumn ?? "name";
+  if (columnId === "name") {
+    if (row.category) {
+      openCategoryContext(row, event.clientX, event.clientY);
+    } else {
+      openGroupContext(row, event.clientX, event.clientY);
+    }
+    return;
   }
+  openCellMenu(event.clientX, event.clientY, cellMenuFor(row, columnId));
 }
 
 function rowId(row: BudgetRow): string {
@@ -1100,6 +1180,8 @@ useShortcuts({
   previous: () => moveSelection(-1),
   escape: () => {
     selectedId.value = null;
+    closeContext();
+    closeCellMenu();
   },
 });
 
@@ -1520,18 +1602,6 @@ function forwardWheel(event: WheelEvent): void {
             </span>
             <AvailablePill v-else-if="row.category" :value="row.available" :category="row.category" />
           </template>
-
-          <template #cell-actions="{ row }">
-            <UDropdownMenu v-if="!row.pendingGroupId" :items="rowMenuFor(row)" :content="{ align: 'end' }">
-              <UButton
-                :icon="icons.more"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                data-row-actions
-                :aria-label="t('budget.actionsFor', { name: row.name })" />
-            </UDropdownMenu>
-          </template>
         </DataGrid>
       </div>
 
@@ -1773,6 +1843,26 @@ function forwardWheel(event: WheelEvent): void {
             <UButton size="sm" :label="t('common.save')" @click="saveContext" />
           </div>
         </div>
+      </UCard>
+    </div>
+
+    <div v-if="cellMenu" class="fixed inset-0 z-50" role="presentation" @mousedown.self="closeCellMenu">
+      <UCard
+        class="absolute w-52 shadow-xl"
+        :style="{ left: `${cellMenuLeft}px`, top: `${cellMenuTop}px` }"
+        :ui="{ body: 'space-y-1 p-1 sm:p-1' }">
+        <UButton
+          v-for="item in cellMenu.items"
+          :key="item.label"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          block
+          class="justify-start"
+          :icon="item.icon"
+          :label="item.label"
+          :disabled="item.disabled"
+          @click="runCellMenu(item)" />
       </UCard>
     </div>
   </AppLayout>
