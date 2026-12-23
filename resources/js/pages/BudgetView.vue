@@ -455,6 +455,7 @@ function submitGroupCreate(): void {
 
 function startCategoryCreate(groupId: string): void {
   addingCategoryGroupId.value = groupId;
+  expanded.value = { ...expanded.value, [groupId]: true };
   newCategoryName.value = "";
   void nextTick(() => document.querySelector<HTMLInputElement>("[data-new-category-input]")?.focus());
 }
